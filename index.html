@@ -557,6 +557,7 @@ Minha lista de produtos:
                 <th class="col-unidade">Unid. Medida</th>
                 <th class="col-qtd">Qtd.</th>
                 <th class="col-unit">Valor Unit.</th>
+                <th class="col-desconto-item">Desconto do produto</th>
                 <th class="col-total">Valor Total</th>
                 <th class="col-entrega">Entrega</th>
                 <th class="col-acao"></th>
@@ -567,7 +568,7 @@ Minha lista de produtos:
             </tbody>
             <tfoot>
               <tr class="total-row">
-                <td colspan="6" class="total-label">VALOR TOTAL DA COTAÇÃO</td>
+                <td colspan="7" class="total-label">VALOR TOTAL DA COTAÇÃO</td>
                 <td class="total-value" id="totalGeral">R$ 0,00</td>
                 <td colspan="2" class="total-row-acao"></td>
               </tr>
@@ -594,7 +595,7 @@ Minha lista de produtos:
             <p><span>Total com desconto</span><strong id="cotTotalComDesconto">R$ 0,00</strong></p>
           </div>
           <p class="cotacao-desconto-erro" id="cotDescontoErro" role="alert" hidden></p>
-          <p class="cotacao-desconto-ajuda">Aplicado ao total do orçamento. No PDF, aparece somente quando houver desconto.</p>
+          <p class="cotacao-desconto-ajuda">Desconto geral aplicado após os descontos dos produtos. Em R$, o desconto do produto vale para a linha inteira. No PDF, descontos aparecem somente quando aplicados.</p>
         </div>
       </div>
 

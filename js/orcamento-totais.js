@@ -14,10 +14,12 @@ function centavos(valor) {
 export function calcularTotaisOrcamento(itens = [], desconto = {}) {
   let subtotalCentavos = 0;
   for (const item of itens) {
-    subtotalCentavos += centavos(
-      item.valorTotal ??
-        Number(item.quantidade || 0) * Number(item.valorUnitario || 0),
-    );
+    subtotalCentavos += item.descontoItem
+      ? calcularItemOrcamento(item).totalCentavos
+      : centavos(
+          item.valorTotal ??
+            Number(item.quantidade || 0) * Number(item.valorUnitario || 0),
+        );
     if (!Number.isSafeInteger(subtotalCentavos))
       throw Error("Total do orçamento excede o limite permitido.");
   }
@@ -58,9 +60,30 @@ export function calcularTotaisOrcamento(itens = [], desconto = {}) {
 export function lerTotaisOrcamento(cotacao = {}) {
   const totais = calcularTotaisOrcamento(cotacao.itens || [], cotacao.desconto);
   // PDFs de orçamentos antigos mantêm o total salvo quando não há desconto.
-  if (!totais.descontoCentavos && cotacao.valorTotal != null) {
+  if (
+    !totais.descontoCentavos &&
+    !(cotacao.itens || []).some((i) => i.descontoItem) &&
+    cotacao.valorTotal != null
+  ) {
     const totalCentavos = centavos(cotacao.valorTotal);
     return { ...totais, totalCentavos, valorTotal: totalCentavos / 100 };
   }
   return totais;
+}
+
+// Em R$, o abatimento vale para a linha inteira: quantidade × preço unitário.
+export function calcularItemOrcamento(item) {
+  const brutoCentavos = centavos(
+    Number(item.quantidade || 0) * Number(item.valorUnitario || 0),
+  );
+  const totais = calcularTotaisOrcamento(
+    [{ valorTotal: brutoCentavos / 100 }],
+    item.descontoItem,
+  );
+  return {
+    ...totais,
+    brutoCentavos,
+    descontoItemCentavos: totais.descontoCentavos,
+    descontoItem: totais.desconto,
+  };
 }

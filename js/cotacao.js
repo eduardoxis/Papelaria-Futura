@@ -12,7 +12,7 @@ import { gerarPDF } from "./pdf.js";
 import { temCargo } from "./auth.js";
 import { startListLoading } from "./loading.js";
 import { montarPaginacao } from "./paginacao.js";
-import { calcularTotaisOrcamento } from "./orcamento-totais.js";
+import { calcularTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
 let _usuario      = null;
 let _dadosUsuario = null;
@@ -44,7 +44,7 @@ function configurarTipoOrcamento(tipo) {
   tabela?.classList.toggle("cotacao-sem-entrega", semEntrega);
   const fimTotal = tabela?.querySelector(".total-row-acao");
   if (fimTotal) fimTotal.colSpan = semEntrega ? 1 : 2;
-  tabela?.querySelectorAll("#tbodyItens td[colspan]").forEach(td => { td.colSpan = semEntrega ? 8 : 9; });
+  tabela?.querySelectorAll("#tbodyItens td[colspan]").forEach(td => { td.colSpan = semEntrega ? 9 : 10; });
   document.querySelectorAll("[data-titulo-orcamento]").forEach(el => { el.textContent = config.titulo; });
   document.querySelectorAll("[data-subtitulo-orcamento]").forEach(el => {
     el.textContent = _tipoOrcamentoAtual === "original"
@@ -880,6 +880,13 @@ function adicionarLinha(dados = {}) {
         placeholder="R$ 0,00"
         data-campo="valorUnitario" value="${dados.valorUnitario ? formatarCampoMoeda(dados.valorUnitario) : ""}" autocomplete="off" />
     </td>
+    <td class="col-desconto-item">
+      <select class="excel-input" data-campo="descontoItemTipo" aria-label="Tipo de desconto do produto" ${dis}>
+        <option value="real">R$ na linha</option><option value="percentual">% no item</option>
+      </select>
+      <input class="excel-input" type="number" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto do produto" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
+      <small class="cot-item-erro" role="alert" hidden></small>
+    </td>
     <td class="col-total cell-total" data-campo="valorTotal">
       ${formatarMoeda(calcularTotal(dados.quantidade, dados.valorUnitario))}
     </td>
@@ -898,6 +905,9 @@ function adicionarLinha(dados = {}) {
     </td>
   `;
 
+  const tipoDesconto = tr.querySelector('[data-campo="descontoItemTipo"]');
+  const valorDesconto = tr.querySelector('[data-campo="descontoItemValor"]');
+  tipoDesconto.value = dados.descontoItem?.tipo === "percentual" ? "percentual" : "real";
   const inputQtd  = tr.querySelector('[data-campo="quantidade"]');
   const inputUnit = tr.querySelector('[data-campo="valorUnitario"]');
   const cellTotal = tr.querySelector('[data-campo="valorTotal"]');
@@ -958,14 +968,23 @@ function adicionarLinha(dados = {}) {
   });
 
   function recalcularLinha() {
-    const qtd   = parsearNumero(inputQtd.value);
-    const unit  = parsearMoeda(inputUnit.value);
-    cellTotal.textContent = formatarMoeda(calcularTotal(qtd, unit));
+    valorDesconto.setCustomValidity("");
+    if(tipoDesconto.value === "percentual") valorDesconto.max="100"; else valorDesconto.removeAttribute("max");
+    const erro = tr.querySelector('.cot-item-erro');
+    try {
+      const t = calcularItemOrcamento({quantidade:parsearNumero(inputQtd.value),valorUnitario:parsearMoeda(inputUnit.value),descontoItem:{tipo:tipoDesconto.value,valor:valorDesconto.value}});
+      cellTotal.textContent = formatarMoeda(t.valorTotal);
+      erro.hidden=true; erro.textContent="";
+    } catch(e) {
+      cellTotal.textContent="—";erro.textContent=e.message;erro.hidden=false;valorDesconto.setCustomValidity(e.message);
+    }
     atualizarTotalGeral();
   }
 
   inputQtd.addEventListener("input", recalcularLinha);
   inputUnit.addEventListener("input", recalcularLinha);
+  tipoDesconto.addEventListener("change", recalcularLinha);
+  valorDesconto.addEventListener("input", recalcularLinha);
 
   inputUnit.addEventListener("blur", () => {
     const val = parsearMoeda(inputUnit.value);
@@ -1015,6 +1034,7 @@ function adicionarLinha(dados = {}) {
   });
 
   tbody.appendChild(tr);
+  recalcularLinha();
   return tr;
 }
 
@@ -1102,7 +1122,7 @@ async function importarItensJson(evento) {
 function mostrarVazio() {
   document.getElementById("tbodyItens").innerHTML = `
     <tr class="excel-empty-row">
-      <td colspan="${ocultarColunaEntrega() ? 8 : 9}" class="excel-empty">
+      <td colspan="${ocultarColunaEntrega() ? 9 : 10}" class="excel-empty">
         <div class="excel-empty-icon">📋</div>
         Nenhum item adicionado. Clique em <strong>Adicionar Item</strong> para começar.
       </td>
@@ -1163,11 +1183,12 @@ function coletarItens() {
     const unidade    = get("unidade")?.value?.trim()     || "";
     const quantidade = parsearNumero(get("quantidade")?.value) || 0;
     const valorUnit  = parsearMoeda(get("valorUnitario")?.value) || 0;
-    const valorTotal = calcularTotal(quantidade, valorUnit);
+    const descontoItem = {tipo:get("descontoItemTipo")?.value || "real",valor:get("descontoItemValor")?.value || 0};
     const entrega    = get("entrega")?.value === "SOB ENCOMENDA" ? "SOB ENCOMENDA" : "IMEDIATA";
 
     if (descricao || quantidade || valorUnit) {
-      itens.push({ item: idx + 1, descricao, marca, unidade, quantidade, valorUnitario: valorUnit, valorTotal, entrega });
+      const t = calcularItemOrcamento({quantidade,valorUnitario:valorUnit,descontoItem});
+      itens.push({ item: idx + 1, descricao, marca, unidade, quantidade, valorUnitario: valorUnit, valorTotal:t.valorTotal, brutoCentavos:t.brutoCentavos, descontoItemCentavos:t.descontoItemCentavos, descontoItem:t.descontoItem, entrega });
     }
   });
   return ordenarItensPorDescricao(itens);
@@ -1494,7 +1515,7 @@ async function abrirCotacaoSomenteLeitura(id) {
   const itens = ordenarItensPorDescricao(c.itens || []);
   if (itens.length === 0) {
     document.getElementById("tbodyItens").innerHTML =
-      `<tr><td colspan="${ocultarColunaEntrega() ? 8 : 9}" class="empty-cell">Nenhum item nesta cotação.</td></tr>`;
+      `<tr><td colspan="${ocultarColunaEntrega() ? 9 : 10}" class="empty-cell">Nenhum item nesta cotação.</td></tr>`;
   } else {
     itens.forEach(item => adicionarLinha(item));
   }

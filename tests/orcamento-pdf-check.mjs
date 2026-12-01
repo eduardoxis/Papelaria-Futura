@@ -114,9 +114,9 @@ globalThis.fetch = async (recurso) => {
 try {
   const resultados = [];
   for (const modelo of ["original", "fw3", "avenida"]) {
-    for (const caso of ["zero", "real", "percentual", "longo"]) {
+    for (const caso of ["zero", "real", "percentual", "longo", "item-real", "item-percentual", "item-longo"]) {
       const itens = Array.from(
-        { length: caso === "longo" ? 55 : 2 },
+        { length: caso.endsWith("longo") ? 55 : 2 },
         (_, i) => ({
           item: i + 1,
           descricao:
@@ -131,10 +131,11 @@ try {
           entrega: "IMEDIATA",
         }),
       );
+      if(caso.startsWith("item-")) itens.forEach((item,i)=>{if(i%2===0)item.descontoItem={tipo:caso==="item-real"?"real":"percentual",valor:10};});
       const desconto =
         caso === "real"
           ? { tipo: "real", valor: 12.34 }
-          : caso === "zero"
+          : (caso === "zero" || caso.startsWith("item-"))
             ? { tipo: "real", valor: 0 }
             : { tipo: "percentual", valor: 10 };
       const totais = calcularTotaisOrcamento(itens, desconto);
@@ -171,13 +172,13 @@ try {
         assert.match(textos, /SUBTOTAL/i);
         assert.ok(textos.includes(moeda(totais.descontoCentavos)));
         if (desconto.tipo === "percentual") assert.ok(textos.includes("10%"));
-      } else
+      } else if(caso.startsWith("item-")) { assert.match(textos,/DESC/i); assert.ok(textos.includes(moeda(1000))||textos.includes(moeda(500))); } else
         assert.doesNotMatch(
           textos,
           /DESCONTO/i,
           "Sem desconto, o documento não deve mostrar a palavra desconto",
         );
-      if (caso === "longo")
+      if (caso.endsWith("longo"))
         assert.ok(gerado.doc.internal.getNumberOfPages() > 1);
       const nome = modelo + "-" + caso + ".pdf";
       fs.writeFileSync(
@@ -205,7 +206,7 @@ try {
     JSON.stringify(resultados, null, 2),
   );
   console.log(
-    "OK PDF/GERAÇÃO: 12 PDFs reais, três modelos com R$, %, sem desconto e múltiplas páginas. " +
+    "OK PDF/GERAÇÃO: 21 PDFs reais, três modelos com R$, %, sem desconto e múltiplas páginas. " +
       pasta,
   );
 } finally {

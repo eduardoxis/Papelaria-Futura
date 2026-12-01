@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  calcularItemOrcamento,
   calcularTotaisOrcamento,
   lerTotaisOrcamento,
 } from "../js/orcamento-totais.js";
@@ -81,3 +82,13 @@ assert.equal(
 console.log(
   "OK ORÇAMENTO/DESCONTO: R$, percentual, centavos, 100%, zero, valores inválidos e compatibilidade com totais antigos.",
 );
+
+const produto = {quantidade:2,valorUnitario:50,valorTotal:100,descontoItem:{tipo:"percentual",valor:10}};
+assert.equal(calcularItemOrcamento(produto).valorTotal,90);
+assert.equal(calcularTotaisOrcamento([produto],{tipo:"percentual",valor:10}).valorTotal,81);
+assert.equal(lerTotaisOrcamento({itens:[produto],valorTotal:100}).valorTotal,90);
+assert.equal(calcularItemOrcamento({...produto,descontoItem:{tipo:"real",valor:10}}).valorTotal,90);
+assert.equal(calcularItemOrcamento({...produto,descontoItem:{tipo:"percentual",valor:100}}).valorTotal,0);
+assert.throws(()=>calcularItemOrcamento({...produto,descontoItem:{tipo:"real",valor:101}}));
+assert.throws(()=>calcularItemOrcamento({...produto,descontoItem:{tipo:"percentual",valor:101}}));
+console.log("OK DESCONTO/ITEM: valor por linha, percentual, zero, 100%, validação e combinação com desconto geral sem duplicidade.");
