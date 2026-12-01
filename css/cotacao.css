@@ -689,7 +689,14 @@
 @media(max-width:768px) { .cotacao-desconto { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:480px) { .cotacao-desconto-campos { grid-template-columns:minmax(0,1fr); } }
 
-#tabelaItens .col-desconto-item { min-width:150px;width:150px; }
-#tabelaItens .col-desconto-item select,#tabelaItens .col-desconto-item input { width:100%;min-height:44px; }
-#tabelaItens .cot-item-erro { display:block;white-space:normal;color:#b91c1c;padding:4px;font-size:12px; }
-#tabelaItens .cot-item-erro[hidden] { display:none; }
+/* Editar o desconto sem acrescentar colunas ou aumentar a altura das linhas. */
+#tabelaItens .cot-item-total {
+  display:block;width:100%;height:46px;margin:0;padding:0;
+  border:0;background:transparent;color:inherit;font:inherit;
+  text-align:inherit;white-space:inherit;cursor:pointer;
+}
+#tabelaItens .cot-item-total:disabled { opacity:1;cursor:default; }
+#tabelaItens .cot-item-total:focus-visible { outline:2px solid var(--blue-500);outline-offset:-2px; }
+.cot-item-desconto-form { display:grid;gap:16px; }
+.cot-item-desconto-form > p { margin:0;overflow-wrap:anywhere; }
+.cot-item-desconto-form .cot-item-erro { color:#b91c1c; }

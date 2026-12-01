@@ -44,7 +44,7 @@ function configurarTipoOrcamento(tipo) {
   tabela?.classList.toggle("cotacao-sem-entrega", semEntrega);
   const fimTotal = tabela?.querySelector(".total-row-acao");
   if (fimTotal) fimTotal.colSpan = semEntrega ? 1 : 2;
-  tabela?.querySelectorAll("#tbodyItens td[colspan]").forEach(td => { td.colSpan = semEntrega ? 9 : 10; });
+  tabela?.querySelectorAll("#tbodyItens td[colspan]").forEach(td => { td.colSpan = semEntrega ? 8 : 9; });
   document.querySelectorAll("[data-titulo-orcamento]").forEach(el => { el.textContent = config.titulo; });
   document.querySelectorAll("[data-subtitulo-orcamento]").forEach(el => {
     el.textContent = _tipoOrcamentoAtual === "original"
@@ -880,15 +880,12 @@ function adicionarLinha(dados = {}) {
         placeholder="R$ 0,00"
         data-campo="valorUnitario" value="${dados.valorUnitario ? formatarCampoMoeda(dados.valorUnitario) : ""}" autocomplete="off" />
     </td>
-    <td class="col-desconto-item">
-      <select class="excel-input" data-campo="descontoItemTipo" aria-label="Tipo de desconto do produto" ${dis}>
-        <option value="real">R$ na linha</option><option value="percentual">% no item</option>
-      </select>
-      <input class="excel-input" type="number" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto do produto" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
-      <small class="cot-item-erro" role="alert" hidden></small>
-    </td>
-    <td class="col-total cell-total" data-campo="valorTotal">
-      ${formatarMoeda(calcularTotal(dados.quantidade, dados.valorUnitario))}
+    <td class="col-total cell-total">
+      <input type="hidden" data-campo="descontoItemTipo" ${dis}>
+      <input type="hidden" data-campo="descontoItemValor" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
+      <button type="button" class="cot-item-total" data-campo="valorTotal" ${dis}>
+        ${formatarMoeda(calcularTotal(dados.quantidade, dados.valorUnitario))}
+      </button>
     </td>
     <td class="col-entrega">
       <select class="excel-input excel-input--center" data-campo="entrega" ${dis}>
@@ -968,18 +965,93 @@ function adicionarLinha(dados = {}) {
   });
 
   function recalcularLinha() {
-    valorDesconto.setCustomValidity("");
-    if(tipoDesconto.value === "percentual") valorDesconto.max="100"; else valorDesconto.removeAttribute("max");
-    const erro = tr.querySelector('.cot-item-erro');
+    let resumo = "Sem desconto";
     try {
       const t = calcularItemOrcamento({quantidade:parsearNumero(inputQtd.value),valorUnitario:parsearMoeda(inputUnit.value),descontoItem:{tipo:tipoDesconto.value,valor:valorDesconto.value}});
       cellTotal.textContent = formatarMoeda(t.valorTotal);
-      erro.hidden=true; erro.textContent="";
+      if (t.descontoItemCentavos > 0) {
+        const percentual = t.descontoItem.tipo === "percentual" ? ` (${t.descontoItem.valor}%)` : "";
+        resumo = `Desconto${percentual}: ${formatarMoeda(t.descontoItemCentavos / 100)}`;
+      }
     } catch(e) {
-      cellTotal.textContent="—";erro.textContent=e.message;erro.hidden=false;valorDesconto.setCustomValidity(e.message);
+      cellTotal.textContent = "—";
+      resumo = e.message;
     }
+    cellTotal.title = `${resumo}. Clique para ajustar o desconto do produto.`;
+    cellTotal.setAttribute("aria-label", `${cellTotal.textContent}. ${resumo}. Ajustar desconto do produto.`);
     atualizarTotalGeral();
   }
+
+  cellTotal.addEventListener("click", () => {
+    if (_modoSomenteLeitura) return;
+    window.abrirModal("Desconto do produto", `
+      <form id="cotItemDescontoForm" class="cot-item-desconto-form">
+        <p>${escHtml(inputDescricao.value || "Produto desta linha")}</p>
+        <div class="field">
+          <label class="field-label" for="cotItemDescontoTipo">Tipo de desconto</label>
+          <select id="cotItemDescontoTipo" class="field-input field-input--plain">
+            <option value="real">Em reais (R$) na linha</option>
+            <option value="percentual">Em percentual (%)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="cotItemDescontoValor" id="cotItemDescontoLabel">Valor do desconto (R$)</label>
+          <input id="cotItemDescontoValor" class="field-input field-input--plain" type="number" min="0" step="0.01" inputmode="decimal" value="${escHtml(valorDesconto.value)}" aria-describedby="cotItemDescontoAjuda cotItemDescontoErro">
+        </div>
+        <p id="cotItemDescontoAjuda">Em R$, o desconto vale para a linha inteira: quantidade × preço unitário. Informe zero para remover.</p>
+        <p id="cotItemDescontoPreview" role="status" aria-live="polite"></p>
+        <p id="cotItemDescontoErro" class="cot-item-erro" role="alert" hidden></p>
+      </form>`, `
+      <button type="button" class="btn-secondary" id="cotItemDescontoCancelar">Cancelar</button>
+      <button type="submit" form="cotItemDescontoForm" class="btn-primary">Aplicar desconto</button>`);
+    const tipo = document.getElementById("cotItemDescontoTipo");
+    const valor = document.getElementById("cotItemDescontoValor");
+    const erro = document.getElementById("cotItemDescontoErro");
+    const preview = document.getElementById("cotItemDescontoPreview");
+    tipo.value = tipoDesconto.value;
+    function conferirDesconto() {
+      valor.setCustomValidity("");
+      if (tipo.value === "percentual") valor.max = "100"; else valor.removeAttribute("max");
+      document.getElementById("cotItemDescontoLabel").textContent = tipo.value === "percentual"
+        ? "Percentual do desconto (%)" : "Valor do desconto (R$)";
+      try {
+        const t = calcularItemOrcamento({
+          quantidade: parsearNumero(inputQtd.value),
+          valorUnitario: parsearMoeda(inputUnit.value),
+          descontoItem: { tipo: tipo.value, valor: valor.value },
+        });
+        preview.textContent = `Total do produto: ${formatarMoeda(t.valorTotal)}`;
+        erro.hidden = true;
+        erro.textContent = "";
+        return t;
+      } catch (e) {
+        valor.setCustomValidity(e.message);
+        erro.textContent = e.message;
+        erro.hidden = false;
+        preview.textContent = "";
+        return null;
+      }
+    }
+    tipo.addEventListener("change", conferirDesconto);
+    valor.addEventListener("input", conferirDesconto);
+    document.getElementById("cotItemDescontoForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const t = conferirDesconto();
+      if (!t || !valor.reportValidity()) return;
+      tipoDesconto.value = t.descontoItem.tipo;
+      valorDesconto.value = t.descontoItem.valor;
+      recalcularLinha();
+      window.fecharModal();
+      cellTotal.focus();
+    });
+    document.getElementById("cotItemDescontoCancelar").onclick = () => {
+      window.fecharModal();
+      cellTotal.focus();
+    };
+    conferirDesconto();
+    valor.focus();
+    valor.select();
+  });
 
   inputQtd.addEventListener("input", recalcularLinha);
   inputUnit.addEventListener("input", recalcularLinha);
@@ -1006,7 +1078,7 @@ function adicionarLinha(dados = {}) {
     const campoAtual = e.target.closest("input[data-campo]");
     if (!campoAtual) return;
 
-    const camposDaLinha = Array.from(tr.querySelectorAll("input[data-campo]"));
+    const camposDaLinha = Array.from(tr.querySelectorAll('input[data-campo]:not([type="hidden"])'));
     const indiceColuna = camposDaLinha.indexOf(campoAtual);
     if (indiceColuna < 0) return;
 
@@ -1019,7 +1091,7 @@ function adicionarLinha(dados = {}) {
       renumerarLinhas();
     }
 
-    const campoDestino = linhaDestino?.querySelectorAll("input[data-campo]")[indiceColuna];
+    const campoDestino = linhaDestino?.querySelectorAll('input[data-campo]:not([type="hidden"])')[indiceColuna];
     if (!campoDestino || campoDestino.disabled) return;
 
     e.preventDefault();
@@ -1122,7 +1194,7 @@ async function importarItensJson(evento) {
 function mostrarVazio() {
   document.getElementById("tbodyItens").innerHTML = `
     <tr class="excel-empty-row">
-      <td colspan="${ocultarColunaEntrega() ? 9 : 10}" class="excel-empty">
+      <td colspan="${ocultarColunaEntrega() ? 8 : 9}" class="excel-empty">
         <div class="excel-empty-icon">📋</div>
         Nenhum item adicionado. Clique em <strong>Adicionar Item</strong> para começar.
       </td>
@@ -1515,7 +1587,7 @@ async function abrirCotacaoSomenteLeitura(id) {
   const itens = ordenarItensPorDescricao(c.itens || []);
   if (itens.length === 0) {
     document.getElementById("tbodyItens").innerHTML =
-      `<tr><td colspan="${ocultarColunaEntrega() ? 9 : 10}" class="empty-cell">Nenhum item nesta cotação.</td></tr>`;
+      `<tr><td colspan="${ocultarColunaEntrega() ? 8 : 9}" class="empty-cell">Nenhum item nesta cotação.</td></tr>`;
   } else {
     itens.forEach(item => adicionarLinha(item));
   }
