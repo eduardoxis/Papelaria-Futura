@@ -71,8 +71,34 @@ export function lerTotaisOrcamento(cotacao = {}) {
   return totais;
 }
 
-// Em R$, o abatimento vale para a linha inteira: quantidade × preço unitário.
+// Registros anteriores sem base preservam o desconto aplicado à linha.
+// Nos novos itens, primeiro descontamos a unidade e depois multiplicamos.
 export function calcularItemOrcamento(item) {
+  if (item.descontoItem?.base === "unitario") {
+    const quantidade = Number(item.quantidade || 0);
+    if (!Number.isFinite(quantidade) || quantidade < 0)
+      throw Error("Quantidade inválida no orçamento.");
+    const unitarioCentavos = centavos(item.valorUnitario || 0);
+    const unidade = calcularTotaisOrcamento(
+      [{ valorTotal: unitarioCentavos / 100 }],
+      item.descontoItem,
+    );
+    const brutoCentavos = centavos((unitarioCentavos / 100) * quantidade);
+    const totalCentavos = centavos(unidade.valorTotal * quantidade);
+    return {
+      ...unidade,
+      subtotalCentavos: brutoCentavos,
+      subtotal: brutoCentavos / 100,
+      totalCentavos,
+      valorTotal: totalCentavos / 100,
+      descontoCentavos: brutoCentavos - totalCentavos,
+      brutoCentavos,
+      valorUnitarioLiquido: unidade.valorTotal,
+      descontoUnitarioCentavos: unidade.descontoCentavos,
+      descontoItemCentavos: brutoCentavos - totalCentavos,
+      descontoItem: { ...unidade.desconto, base: "unitario" },
+    };
+  }
   const brutoCentavos = centavos(
     Number(item.quantidade || 0) * Number(item.valorUnitario || 0),
   );

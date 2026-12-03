@@ -83,12 +83,134 @@ console.log(
   "OK ORÇAMENTO/DESCONTO: R$, percentual, centavos, 100%, zero, valores inválidos e compatibilidade com totais antigos.",
 );
 
-const produto = {quantidade:2,valorUnitario:50,valorTotal:100,descontoItem:{tipo:"percentual",valor:10}};
-assert.equal(calcularItemOrcamento(produto).valorTotal,90);
-assert.equal(calcularTotaisOrcamento([produto],{tipo:"percentual",valor:10}).valorTotal,81);
-assert.equal(lerTotaisOrcamento({itens:[produto],valorTotal:100}).valorTotal,90);
-assert.equal(calcularItemOrcamento({...produto,descontoItem:{tipo:"real",valor:10}}).valorTotal,90);
-assert.equal(calcularItemOrcamento({...produto,descontoItem:{tipo:"percentual",valor:100}}).valorTotal,0);
-assert.throws(()=>calcularItemOrcamento({...produto,descontoItem:{tipo:"real",valor:101}}));
-assert.throws(()=>calcularItemOrcamento({...produto,descontoItem:{tipo:"percentual",valor:101}}));
-console.log("OK DESCONTO/ITEM: valor por linha, percentual, zero, 100%, validação e combinação com desconto geral sem duplicidade.");
+const produto = {
+  quantidade: 2,
+  valorUnitario: 50,
+  valorTotal: 100,
+  descontoItem: { tipo: "percentual", valor: 10 },
+};
+assert.equal(calcularItemOrcamento(produto).valorTotal, 90);
+assert.equal(
+  calcularTotaisOrcamento([produto], { tipo: "percentual", valor: 10 })
+    .valorTotal,
+  81,
+);
+assert.equal(
+  lerTotaisOrcamento({ itens: [produto], valorTotal: 100 }).valorTotal,
+  90,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...produto,
+    descontoItem: { tipo: "real", valor: 10 },
+  }).valorTotal,
+  90,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...produto,
+    descontoItem: { tipo: "percentual", valor: 100 },
+  }).valorTotal,
+  0,
+);
+assert.throws(() =>
+  calcularItemOrcamento({
+    ...produto,
+    descontoItem: { tipo: "real", valor: 101 },
+  }),
+);
+assert.throws(() =>
+  calcularItemOrcamento({
+    ...produto,
+    descontoItem: { tipo: "percentual", valor: 101 },
+  }),
+);
+console.log(
+  "OK DESCONTO/ITEM: valor por linha, percentual, zero, 100%, validação e combinação com desconto geral sem duplicidade.",
+);
+
+const porUnidade = {
+  quantidade: 3,
+  valorUnitario: 10,
+  descontoItem: { tipo: "real", valor: 2, base: "unitario" },
+};
+const resultadoUnitario = calcularItemOrcamento(porUnidade);
+assert.equal(resultadoUnitario.valorTotal, 24);
+assert.equal(resultadoUnitario.valorUnitarioLiquido, 8);
+assert.equal(resultadoUnitario.descontoUnitarioCentavos, 200);
+assert.equal(resultadoUnitario.descontoItemCentavos, 600);
+assert.equal(
+  calcularTotaisOrcamento([porUnidade], { tipo: "percentual", valor: 10 })
+    .valorTotal,
+  21.6,
+);
+assert.equal(
+  calcularItemOrcamento({ ...porUnidade, quantidade: 4 }).valorTotal,
+  32,
+);
+assert.equal(
+  calcularItemOrcamento({ ...porUnidade, valorUnitario: 12 }).valorTotal,
+  30,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...porUnidade,
+    descontoItem: { tipo: "percentual", valor: 20, base: "unitario" },
+  }).valorTotal,
+  24,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...porUnidade,
+    quantidade: 3,
+    valorUnitario: 0.05,
+    descontoItem: { tipo: "percentual", valor: 10, base: "unitario" },
+  }).valorTotal,
+  0.12,
+  "Arredondar a unidade antes de multiplicar",
+);
+assert.equal(
+  calcularItemOrcamento({ ...porUnidade, quantidade: 1.5 }).valorTotal,
+  12,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...porUnidade,
+    descontoItem: { tipo: "percentual", valor: 100, base: "unitario" },
+  }).valorTotal,
+  0,
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...porUnidade,
+    descontoItem: { tipo: "real", valor: 0, base: "unitario" },
+  }).valorTotal,
+  30,
+);
+assert.throws(() =>
+  calcularItemOrcamento({
+    ...porUnidade,
+    descontoItem: { tipo: "real", valor: 11, base: "unitario" },
+  }),
+);
+assert.throws(() => calcularItemOrcamento({ ...porUnidade, quantidade: -1 }));
+assert.equal(
+  lerTotaisOrcamento({
+    itens: [{ ...porUnidade, valorTotal: 28 }],
+    valorTotal: 28,
+  }).valorTotal,
+  24,
+  "Recalcular pela unidade, sem reutilizar total anterior",
+);
+assert.equal(
+  calcularItemOrcamento({
+    ...porUnidade,
+    valorTotal: 24,
+    descontoUnitarioCentavos: 200,
+  }).valorTotal,
+  24,
+  "Não descontar duas vezes ao reabrir",
+);
+console.log(
+  "OK DESCONTO/UNITÁRIO: R$, %, quantidade, preço, centavos, 100%, limite por unidade e históricos preservados.",
+);

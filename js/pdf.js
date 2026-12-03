@@ -58,14 +58,18 @@ function rotuloDescontoOrcamento(totais) {
   return "DESCONTO" + percentual;
 }
 
-function textoDescontoItemPdf(item, rotulo = "\nDESCONTO") {
+function textoDescontoItemPdf(item, rotulo = "\nDESC.") {
   if (!(item.descontoItemCentavos > 0)) return "";
   const percentual = item.descontoItem?.tipo === "percentual"
     ? " (" + Number(item.descontoItem.valor).toLocaleString("pt-BR") + "%)"
     : "";
+  const unitario = item.descontoItem?.base === "unitario";
   const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
-    .format(item.descontoItemCentavos / 100);
-  return rotulo + percentual + ": - " + valor;
+    .format((unitario ? item.descontoUnitarioCentavos : item.descontoItemCentavos) / 100);
+  return rotulo + (unitario ? "/UN." : "/LINHA") + percentual + ": - " + valor;
+}
+function valorUnitarioPdf(item) {
+  return item.descontoItem?.base === "unitario" ? item.valorUnitarioLiquido : item.valorUnitario;
 }
 export async function gerarPDF(cotacao, modelo = "original", retornarArquivo = false) {
   cotacao = {
@@ -78,6 +82,10 @@ export async function gerarPDF(cotacao, modelo = "original", retornarArquivo = f
         valorTotal: t.valorTotal,
         descontoItem: t.descontoItem,
         descontoItemCentavos: t.descontoItemCentavos,
+        ...(t.descontoItem.base === "unitario" ? {
+          valorUnitarioLiquido: t.valorUnitarioLiquido,
+          descontoUnitarioCentavos: t.descontoUnitarioCentavos,
+        } : {}),
       };
     }),
   };
@@ -412,7 +420,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       (it.marca||"-").toUpperCase(),
       formatarUnidadeOrcamento(it.unidade),
       fmtNum(it.quantidade),
-      fmtMoeda(it.valorUnitario),
+      fmtMoeda(valorUnitarioPdf(it)),
       fmtMoeda(it.valorTotal) + textoDescontoItemPdf(it),
     ]);
 
@@ -692,7 +700,7 @@ async function gerarPDFFW3(cotacao, retornarArquivo = false) {
       desenharCabecalho(indice + 1, paginas.length);
       const linhas = itensPagina.map((item, numero) => [
         String(indice * itensPorPagina + numero + 1), fmtQtd(item.quantidade), formatarUnidadeOrcamento(item.unidade),
-        String(item.descricao || "").toUpperCase() + textoDescontoItemPdf(item, "\nDESC. DO ITEM"), fmtMoeda(item.valorUnitario), fmtMoeda(item.valorTotal)
+        String(item.descricao || "").toUpperCase() + textoDescontoItemPdf(item, "\nDESC."), fmtMoeda(valorUnitarioPdf(item)), fmtMoeda(item.valorTotal)
       ]);
       doc.autoTable({
         startY: 78,
@@ -789,7 +797,7 @@ async function gerarPDFAvenida(cotacao, retornarArquivo = false) {
       const linhas = itensPagina.map((item, numero) => [
         String(indice * 16 + numero + 1),
         `${String(item.descricao || "").toUpperCase()} (${formatarUnidadeOrcamento(item.unidade)})`,
-        fmtQtd(item.quantidade), fmtMoeda(item.valorUnitario) + textoDescontoItemPdf(item, "\nDESCONTO LINHA"), fmtMoeda(item.valorTotal), String(item.entrega || "IMEDIATA").toUpperCase()
+        fmtQtd(item.quantidade), fmtMoeda(valorUnitarioPdf(item)) + textoDescontoItemPdf(item, "\nDESC."), fmtMoeda(item.valorTotal), String(item.entrega || "IMEDIATA").toUpperCase()
       ]);
       doc.autoTable({
         startY: 96,

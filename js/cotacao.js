@@ -854,6 +854,7 @@ function adicionarLinha(dados = {}) {
 
   const tr = document.createElement("tr");
   tr.dataset.linha = n;
+  tr.dataset.descontoBase = dados.descontoItem && dados.descontoItem.base !== "unitario" ? "linha" : "unitario";
   const dis = _modoSomenteLeitura ? "disabled" : "";
 
   tr.innerHTML = `
@@ -882,10 +883,10 @@ function adicionarLinha(dados = {}) {
     </td>
     <td class="col-desconto-item">
       <div class="cot-item-desconto">
-        <select class="excel-input" data-campo="descontoItemTipo" aria-label="Tipo de desconto do produto" ${dis}>
+        <select class="excel-input" data-campo="descontoItemTipo" aria-label="Tipo de desconto por unidade" ${dis}>
           <option value="real">R$</option><option value="percentual">%</option>
         </select>
-        <input class="excel-input excel-input--right" type="number" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto do produto em reais" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
+        <input class="excel-input excel-input--right" type="number" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto por unidade em reais" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
       </div>
     </td>
     <td class="col-total cell-total" data-campo="valorTotal">
@@ -975,17 +976,19 @@ function adicionarLinha(dados = {}) {
     if (tipoDesconto.value === "percentual") valorDesconto.max = "100";
     else valorDesconto.removeAttribute("max");
     valorDesconto.setAttribute("aria-label", tipoDesconto.value === "percentual"
-      ? "Desconto do produto em percentual" : "Desconto do produto em reais");
+      ? "Desconto por unidade em percentual" : "Desconto por unidade em reais");
     try {
       const t = calcularItemOrcamento({
         quantidade: parsearNumero(inputQtd.value),
         valorUnitario: parsearMoeda(inputUnit.value),
-        descontoItem: { tipo: tipoDesconto.value, valor: valorDesconto.value },
+        descontoItem: { tipo: tipoDesconto.value, valor: valorDesconto.value, base: tr.dataset.descontoBase },
       });
       cellTotal.textContent = formatarMoeda(t.valorTotal);
       if (t.descontoItemCentavos > 0) {
         const percentual = t.descontoItem.tipo === "percentual" ? ` (${t.descontoItem.valor}%)` : "";
-        resumo = `Desconto${percentual}: ${formatarMoeda(t.descontoItemCentavos / 100)}`;
+        resumo = tr.dataset.descontoBase === "unitario"
+          ? `Desconto por unidade${percentual}: ${formatarMoeda(t.descontoUnitarioCentavos / 100)}. Unitário com desconto: ${formatarMoeda(t.valorUnitarioLiquido)}`
+          : `Desconto antigo na linha${percentual}: ${formatarMoeda(t.descontoItemCentavos / 100)}. Ao alterar o desconto, ele será aplicado por unidade.`;
       }
     } catch (e) {
       cellTotal.textContent = "—";
@@ -994,14 +997,19 @@ function adicionarLinha(dados = {}) {
       valorDesconto.setAttribute("aria-invalid", "true");
     }
     cellTotal.title = resumo;
+    inputUnit.title = resumo;
     valorDesconto.title = resumo;
     atualizarTotalGeral();
   }
 
   inputQtd.addEventListener("input", recalcularLinha);
   inputUnit.addEventListener("input", recalcularLinha);
-  tipoDesconto.addEventListener("change", recalcularLinha);
-  valorDesconto.addEventListener("input", recalcularLinha);
+  function alterarDescontoUnitario() {
+    tr.dataset.descontoBase = "unitario";
+    recalcularLinha();
+  }
+  tipoDesconto.addEventListener("change", alterarDescontoUnitario);
+  valorDesconto.addEventListener("input", alterarDescontoUnitario);
 
   inputUnit.addEventListener("blur", () => {
     const val = parsearMoeda(inputUnit.value);
@@ -1200,12 +1208,14 @@ function coletarItens() {
     const unidade    = get("unidade")?.value?.trim()     || "";
     const quantidade = parsearNumero(get("quantidade")?.value) || 0;
     const valorUnit  = parsearMoeda(get("valorUnitario")?.value) || 0;
-    const descontoItem = {tipo:get("descontoItemTipo")?.value || "real",valor:get("descontoItemValor")?.value || 0};
+    const descontoItem = {tipo:get("descontoItemTipo")?.value || "real",valor:get("descontoItemValor")?.value || 0,base:tr.dataset.descontoBase};
     const entrega    = get("entrega")?.value === "SOB ENCOMENDA" ? "SOB ENCOMENDA" : "IMEDIATA";
 
     if (descricao || quantidade || valorUnit) {
       const t = calcularItemOrcamento({quantidade,valorUnitario:valorUnit,descontoItem});
-      itens.push({ item: idx + 1, descricao, marca, unidade, quantidade, valorUnitario: valorUnit, valorTotal:t.valorTotal, brutoCentavos:t.brutoCentavos, descontoItemCentavos:t.descontoItemCentavos, descontoItem:t.descontoItem, entrega });
+      const unitario = t.descontoItem.base === "unitario"
+        ? { valorUnitarioLiquido:t.valorUnitarioLiquido, descontoUnitarioCentavos:t.descontoUnitarioCentavos } : {};
+      itens.push({ item: idx + 1, descricao, marca, unidade, quantidade, valorUnitario: valorUnit, ...unitario, valorTotal:t.valorTotal, brutoCentavos:t.brutoCentavos, descontoItemCentavos:t.descontoItemCentavos, descontoItem:t.descontoItem, entrega });
     }
   });
   return ordenarItensPorDescricao(itens);

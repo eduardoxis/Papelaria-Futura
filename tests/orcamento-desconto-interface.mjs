@@ -66,7 +66,15 @@ export async function verificarDesconto({ avaliar, comando, pausa, pasta }) {
         escrever(descValor,valor);
       };
       preencherDesconto('real','20');
-      checar(dinheiro('totalGeral')===90,'Desconto em reais do produto não calculou a linha inteira');
+      checar(dinheiro('totalGeral')===54,'R$ 20 devem ser descontados de cada unidade de R$ 40');
+      escrever(linha.querySelector('[data-campo="quantidade"]'),'4');
+      checar(dinheiro('totalGeral')===72,'Quantidade não multiplicou o preço unitário com desconto');
+      escrever(linha.querySelector('[data-campo="valorUnitario"]'),'R$ 50,00');
+      checar(dinheiro('totalGeral')===108,'Novo preço não recalculou o desconto unitário');
+      escrever(linha.querySelector('[data-campo="quantidade"]'),'3');
+      escrever(linha.querySelector('[data-campo="valorUnitario"]'),'R$ 40,00');
+      preencherDesconto('real','41');
+      checar(!descValor.checkValidity(),'Desconto acima do valor unitário foi aceito');
       preencherDesconto('percentual','10');
       checar(dinheiro('totalGeral')===97.2,'Desconto geral deve ser aplicado após o item');
       preencherDesconto('percentual','101');
@@ -79,7 +87,7 @@ export async function verificarDesconto({ avaliar, comando, pausa, pasta }) {
       campo('btnSalvarCotacao').click();
       await esperar(()=>!!campo('cotacaoEditandoId').value&&window.__gravacoesCotacao.length>0);
       const id=campo('cotacaoEditandoId').value, salvo=window.__cotacoesTeste.find(c=>c.id===id);
-      checar(salvo.desconto.tipo==='percentual'&&salvo.desconto.valor===10&&salvo.valorTotal===97.2&&salvo.subtotal===108&&salvo.itens[0].descontoItem.valor===10,'Gravação perdeu desconto ou total');
+      checar(salvo.desconto.tipo==='percentual'&&salvo.desconto.valor===10&&salvo.valorTotal===97.2&&salvo.subtotal===108&&salvo.itens[0].descontoItem.valor===10&&salvo.itens[0].descontoItem.base==='unitario'&&salvo.itens[0].valorUnitarioLiquido===36,'Gravação perdeu desconto unitário ou total');
       await esperar(()=>campo("envioCotacaoStatus")&&campo("envioCotacaoStatus").textContent!=="Preparando PDF...");
       window.fecharModal();
       await window.abrirCotacaoSomenteLeitura(id);

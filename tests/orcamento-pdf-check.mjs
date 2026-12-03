@@ -53,7 +53,9 @@ function JsPDF(...args) {
   const textos = [],
     textoOriginal = doc.text;
   const tabelaOriginal = doc.autoTable;
+  const tabelas = [];
   doc.autoTable = function (opcoes) {
+    tabelas.push(opcoes.body);
     const larguras = Object.values(opcoes.columnStyles || {}).map(
       (c) => c.cellWidth,
     );
@@ -74,7 +76,7 @@ function JsPDF(...args) {
     textos.push(...(Array.isArray(texto) ? texto : [texto]).map(String));
     return textoOriginal.call(this, texto, ...posicao);
   };
-  documentos.push({ doc, textos });
+  documentos.push({ doc, textos, tabelas });
   return doc;
 }
 globalThis.window = {
@@ -131,7 +133,7 @@ try {
           entrega: "IMEDIATA",
         }),
       );
-      if(caso.startsWith("item-")) itens.forEach((item,i)=>{if(i%2===0)item.descontoItem={tipo:caso==="item-real"?"real":"percentual",valor:10};});
+      if(caso.startsWith("item-")) itens.forEach((item,i)=>{if(i%2===0)item.descontoItem={tipo:caso==="item-real"?"real":"percentual",valor:10,base:"unitario"};});
       const desconto =
         caso === "real"
           ? { tipo: "real", valor: 12.34 }
@@ -172,7 +174,14 @@ try {
         assert.match(textos, /SUBTOTAL/i);
         assert.ok(textos.includes(moeda(totais.descontoCentavos)));
         if (desconto.tipo === "percentual") assert.ok(textos.includes("10%"));
-      } else if(caso.startsWith("item-")) { assert.match(textos,/DESC/i); assert.ok(textos.includes(moeda(1000))||textos.includes(moeda(500))); } else
+      } else if(caso.startsWith("item-")) {
+        assert.match(textos,/DESC/i);
+        assert.ok(textos.includes(moeda(caso === "item-real" ? 1000 : 250)));
+        const linha = gerado.tabelas[0][0];
+        const colunaUnitario = modelo === "original" ? 5 : modelo === "fw3" ? 4 : 3;
+        const celula = String(linha[colunaUnitario]).replace(/\s/g, "");
+        assert.ok(celula.includes(moeda(caso === "item-real" ? 1500 : 2250)),"PDF deve mostrar preço unitário líquido");
+      } else
         assert.doesNotMatch(
           textos,
           /DESCONTO/i,
