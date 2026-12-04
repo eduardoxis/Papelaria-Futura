@@ -75,6 +75,12 @@
   color: var(--gray-400);
 }
 
+.comissao-card-status { display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0; }
+.comissao-status { padding:3px 9px;border-radius:12px;font-size:12px;font-weight:600;background:#ecfdf5;color:#047857; }
+.comissao-status--inativa { background:var(--gray-100);color:var(--gray-600); }
+.comissao-status-botao { min-height:36px;padding:6px 10px;border:1px solid var(--gray-200);border-radius:6px;background:var(--white);color:var(--blue-700);font:inherit;font-size:12px;cursor:pointer; }
+.comissao-status-botao:disabled { opacity:.6;cursor:wait; }
+
 .comissao-card-actions {
   display: flex;
   flex-wrap: nowrap;

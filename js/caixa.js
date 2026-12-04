@@ -791,9 +791,9 @@ async function prepararFinalizacaoVenda() {
   _vendedorSelecionadoId = null;
   _comissaoSelecionadaId = null;
 
-  const [resUsuarios, resComissoes] = await Promise.all([listarVendedoresPdv(), listarComissoes()]);
+  const [resUsuarios, resComissoes] = await Promise.all([listarVendedoresPdv(), listarComissoes({ atualizar: true })]);
   const vendedores = resUsuarios.sucesso ? resUsuarios.usuarios.filter(u => temCargo(u, "vendedor")) : [];
-  const planilhas   = resComissoes.sucesso ? resComissoes.comissoes : [];
+  const planilhas   = resComissoes.sucesso ? resComissoes.comissoes.filter(c => c.ativaNoCaixa !== false) : [];
 
   if (vendedores.length === 0) {
     window.mostrarToast?.("Nenhum vendedor cadastrado. Cadastre um usuário com cargo \"Vendedor\" em Administração.", "error");

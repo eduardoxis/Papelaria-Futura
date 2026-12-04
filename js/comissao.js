@@ -3,12 +3,13 @@
 // ============================================================
 
 import {
-  criarComissao, listarComissoes, buscarComissao,
+  criarComissao, listarComissoes, buscarComissao, atualizarComissao,
   excluirComissao, verificarSenhaComissao,
   adicionarRegistroComissao, listarRegistrosComissao,
   atualizarRegistroComissao, excluirRegistroComissao,
   formatarMoeda, formatarData
 } from "./database.js";
+import { temCargo } from "./auth.js";
 
 const CATEGORIAS = ["Dinheiro", "Débito", "Crédito", "Pix celular", "Pix maquininha", "Convênio", "Misto"];
 import { collection, query, orderBy } from './operacoes-banco.js';
@@ -421,6 +422,11 @@ async function carregarListaComissoes(estado = null) {
         </div>
         <div class="comissao-card-body">
           <strong class="comissao-card-titulo">${escHtml(c.titulo)}</strong>
+          <div class="comissao-card-status">
+            <span class="comissao-status ${c.ativaNoCaixa === false ? 'comissao-status--inativa' : ''}">${c.ativaNoCaixa === false ? 'Desativada no caixa' : 'Ativa no caixa'}</span>
+            ${(c.criadoPor === _usuario?.uid || temCargo(_dadosUsuario, "admin")) ? `
+              <button type="button" class="comissao-status-botao" data-action="alternar-ativo" data-id="${escHtml(c.id)}" data-ativo="${c.ativaNoCaixa !== false}" aria-label="${c.ativaNoCaixa === false ? 'Ativar' : 'Desativar'} no caixa a planilha ${escHtml(c.titulo)}">${c.ativaNoCaixa === false ? 'Ativar no caixa' : 'Desativar no caixa'}</button>` : ''}
+          </div>
           ${c.descricao ? `<p class="comissao-card-desc">${escHtml(c.descricao)}</p>` : ""}
           <span class="comissao-card-criador">Criada por ${escHtml(c.criadoPorNome || "—")}</span>
           <span class="comissao-card-data">Criada em ${formatarData(c.dataCriacao)}</span>
@@ -470,6 +476,31 @@ function onCardClick(e) {
     gerarPDFComissao(id);
   } else if (action === "excluir-planilha") {
     confirmarExcluirPlanilha(id, titulo);
+  } else if (action === "alternar-ativo") {
+    exigirSenha(id, () => alterarStatusPlanilha(btn), "Disponibilidade da planilha no caixa");
+  }
+}
+
+async function alterarStatusPlanilha(btn) {
+  if (btn.disabled) return;
+  const ativo = btn.dataset.ativo !== "true";
+  btn.disabled = true;
+  try {
+    const resultado = await atualizarComissao(btn.dataset.id, { ativaNoCaixa: ativo });
+    if (!resultado.sucesso) throw Error(resultado.erro);
+    const item = paginasPlanilhas.estado().itens.find(c => c.id === btn.dataset.id);
+    if (item) item.ativaNoCaixa = ativo;
+    btn.dataset.ativo = String(ativo);
+    btn.textContent = ativo ? "Desativar no caixa" : "Ativar no caixa";
+    btn.setAttribute("aria-label", `${btn.textContent} planilha ${item?.titulo || ''}`);
+    const status = btn.closest('.comissao-card-status').querySelector('.comissao-status');
+    status.textContent = ativo ? "Ativa no caixa" : "Desativada no caixa";
+    status.classList.toggle("comissao-status--inativa", !ativo);
+    window.mostrarToast?.(ativo ? "Planilha disponível ao finalizar vendas no caixa." : "Planilha ocultada na finalização do caixa. Ela continua funcionando normalmente em Comissão.", "success");
+  } catch (e) {
+    window.mostrarToast?.(e.message || "Não foi possível alterar o status da planilha.", "error");
+  } finally {
+    btn.disabled = false;
   }
 }
 

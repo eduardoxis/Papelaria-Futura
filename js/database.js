@@ -11,6 +11,7 @@ import {
   setDoc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   updateDoc,
   deleteDoc,
   query,
@@ -789,6 +790,7 @@ export async function criarComissao(dados, uidUsuario) {
     const doc_ = {
       titulo:     dados.titulo,
       descricao:  dados.descricao || "",
+      ativaNoCaixa: true,
       senhaHash:  hash,
       criadoPor:  uidUsuario,
       criadoPorNome: dados.criadoPorNome || "—",
@@ -804,9 +806,10 @@ export async function criarComissao(dados, uidUsuario) {
 }
 
 // Listar planilhas de comissão
-export async function listarComissoes() {
+export async function listarComissoes({ atualizar = false } = {}) {
   try {
-    const snap = await getDocs(collection(db, COLECAO_COMISSOES));
+    const origem = collection(db, COLECAO_COMISSOES);
+    const snap = await (atualizar ? getDocsFromServer(origem) : getDocs(origem));
     const comissoes = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => {
