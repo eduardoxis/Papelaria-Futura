@@ -1,0 +1,663 @@
+import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter, ranquear } from './escolar-core.js';
+import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
+import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const dinheiro = (c) => Number.isInteger(c) ? moeda.format(c/100) : '—';
+const qtd = (n) => n ? (n/1000).toLocaleString('pt-BR',{maximumFractionDigits:3}) : '—';
+const btn = (texto,acao,classe='',extra='') => `<button type="button" class="es-btn ${classe}" data-es="${acao}" ${extra}>${texto}</button>`;
+const statusItem = {identificado:'Identificado',confirmar:'Necessita confirmação',nao_identificado:'Não identificado'};
+const nota = (msg) => `<p class="es-nota">${esc(msg)}</p>`;
+const tabela = (cab,linhas) => `<table class="es-tabela"><thead><tr>${cab.map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${linhas.map(valores => `<tr>${valores.map((v,i) => `<td data-rotulo="${esc(cab[i])}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const dados = (id) => `data-id="${esc(id)}"`;
+const novaId = () => crypto.randomUUID();
+
+function baixar(blob,nome) {
+  const url = URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement('a'),{href:url,download:nome});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),60000);
+}
+function pdfOrcamento(itens,avisos,orcamento) {
+  if (!window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão.');
+  const pdf = new window.jspdf.jsPDF();
+  if (!pdf.autoTable) throw new Error('O gerador de tabelas do PDF está indisponível.');
+  const resumo = resumir(itens);
+  const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
+  pdf.setFontSize(18);
+  pdf.text('Papelaria Futura | Orçamento escolar',14,19);
+  pdf.setFontSize(10);
+  pdf.text((parcial ? 'Orçamento parcial' : 'Orçamento completo') + (orcamento?.id ? ' • ' + orcamento.id : ''),14,27);
+  pdf.autoTable({startY:34,head:[['Material','Un.','Qtd.','Valor unitário','Subtotal','Status']],
+    body:itens.map(i => [i.nome || i.texto,i.unidade || '—',qtd(i.quantidade),dinheiro(i.valorCentavos),dinheiro(i.subtotalCentavos),statusItem[i.status]]),
+    foot:[['Total', '', '', '',dinheiro(resumo.totalCentavos),'']],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
+  if (avisos.length) pdf.autoTable({startY:pdf.lastAutoTable.finalY+8,head:[['Páginas que precisam de revisão']],body:avisos.map(a => [a]),styles:{fontSize:9}});
+  return pdf;
+}
+
+export function iniciarEscolar(isAdmin,endpoint) {
+  const cliente = document.getElementById('page-listas-escolares');
+  const produtosPage = document.getElementById('page-produtos-escolares');
+  const registrosPage = document.getElementById('page-orcamentos-escolares');
+  const estado = { arquivos:[], itens:[], avisos:[], catalogo:[], orcamento:null, progresso:null, cancelar:null,
+    registros:[], cursor:null, selecionados:new Set(), importacao:null, envio:false, revisaoEm:null, arquivar:false };
+  async function executar(pagina,fn) {
+    try { await fn(); }
+    catch (e) { avisar(pagina,e.message || 'Ocorreu um erro. Tente novamente.',true); }
+  }
+  function avisar(pagina,msg,erro=false) {
+    const regiao = pagina.querySelector('.es-feedback');
+    regiao.textContent = msg;
+    regiao.dataset.erro = erro ? 'true' : 'false';
+  }
+  function montar(pagina,titulo,descricao) {
+    pagina.innerHTML = `<div class="es-wrap"><header class="es-cab"><h1>${titulo}</h1><p>${descricao}</p></header>
+      <div class="es-feedback" role="status" aria-live="polite"></div><div class="es-corpo"></div></div>`;
+  }
+  montar(cliente,'Listas Escolares','Envie sua lista para calcular o orçamento com os preços da Papelaria Futura.');
+  if (isAdmin) {
+    montar(produtosPage,'Produtos Escolares','Gerencie os produtos e preços usados nas listas escolares.');
+    montar(registrosPage,'Orçamentos Escolares','Acompanhe os orçamentos e revise as pendências.');
+  }
+  const corpo = p => p.querySelector('.es-corpo');
+  const acoesLista = () => btn('Escolher arquivos','escolher') + btn('Tirar foto','camera');
+  const podeEditar = () => !['Finalizado','Cancelado'].includes(estado.orcamento?.status);
+  const estaOcupado = () => Boolean(estado.progresso || estado.envio);
+  function desenharProgresso() {
+    const regiao = cliente.querySelector('.es-progresso');
+    if (!regiao) return;
+    regiao.hidden = !estado.progresso;
+    if (estado.progresso) {
+      regiao.querySelector('strong').textContent = estado.progresso.etapa;
+      regiao.querySelector('small').textContent = estado.progresso.detalhe;
+    }
+  }
+  function renderCliente() {
+    const r = resumir(estado.itens);
+    const parcial = r.confirmados < r.totalItens || estado.avisos.length;
+    const semEdicao = !podeEditar();
+    const linhas = itens => itens.map(i => [
+      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),dinheiro(i.valorCentavos),dinheiro(i.subtotalCentavos),
+      `<span class="es-status ${i.status}">${statusItem[i.status]}</span>`,
+      btn(semEdicao ? 'Ver detalhes' : 'Revisar','revisar','',dados(i.id)) +
+        (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
+    ]);
+    const cab = ['Produto','Unidade','Qtd.','Valor unitário','Subtotal','Status','Ações'];
+    const pendentes = estado.itens.filter(i => i.status !== 'identificado');
+    const identificados = estado.itens.filter(i => i.status === 'identificado');
+    corpo(cliente).innerHTML = `
+      ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
+      ${!estado.orcamento ? `<section class="es-painel">
+        <div class="es-upload" data-soltar>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
+          <h2>Envie sua lista escolar</h2><p>Arraste os arquivos ou escolha PDF, JPG, PNG ou WEBP. Até 12 arquivos e 20 MB no total.</p>
+          <div class="es-acoes">${acoesLista()}</div>
+          <input type="file" class="es-entrada" aria-label="Escolher arquivos" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple hidden>
+          <input type="file" class="es-camera" aria-label="Tirar foto" accept="image/*" capture="environment" hidden>
+          <input type="file" class="es-substituto" aria-label="Substituir arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
+        </div>
+        ${estado.arquivos.length ? `<ul class="es-arquivos">${estado.arquivos.map((a,i) => `<li><span>${esc(a.name)} <small>${Math.ceil(a.size/1024)} KB</small></span><div class="es-acoes">
+          ${btn('Visualizar','visualizar','',dados(i))}${btn('Substituir','substituir','',dados(i))}${btn('Remover','remover-arquivo','es-discreto',dados(i))}</div></li>`).join('')}</ul>` : ''}
+        <div class="es-acoes es-envio">${btn('Gerar orçamento','gerar','es-primario',estado.arquivos.length ? '' : 'disabled')}
+          ${btn('Adicionar material manualmente','adicionar')}</div>
+        <p class="es-nota">A leitura acontece no dispositivo. O texto dos materiais entra no histórico ao gerar o orçamento. Salve os arquivos originais apenas se forem necessários.</p>
+      </section>` : ''}
+      <section class="es-painel es-progresso" hidden><progress aria-label="Processamento da lista"></progress><div role="status"><strong></strong><small></small></div>${btn('Cancelar leitura','cancelar-leitura')}</section>
+      ${estado.avisos.length ? `<section class="es-painel es-aviso" id="es-avisos"><h2>Páginas para revisar</h2>
+        <ul>${estado.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
+        ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
+      ${estado.itens.length ? `
+        <section class="es-resumo" aria-label="Resumo do orçamento">
+          ${[['Materiais',r.totalItens],['Identificados',r.confirmados],['A confirmar',r.confirmar],['Não identificados',r.naoIdentificados],
+          [parcial?'Orçamento parcial':'Total do orçamento',dinheiro(r.totalCentavos)]].map(([rotulo,v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')}
+        </section>
+        <section class="es-painel"><div class="es-cab-linha"><h2>Materiais identificados</h2>${semEdicao?'':btn('Consolidar repetidos','consolidar')}</div>
+          ${identificados.length?tabela(cab,linhas(identificados)):nota('Nenhum material identificado.')}</section>
+        ${pendentes.length ? `<section class="es-painel" id="es-pendencias" tabindex="-1"><h2>Produtos não identificados</h2>
+          ${nota('Revise os materiais pendentes para incluí-los no total.')}${tabela(cab,linhas(pendentes))}</section>` : ''}
+        <section class="es-painel es-final">
+          ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
+          ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
+          <div class="es-acoes">
+          ${semEdicao?'':btn('Salvar orçamento','salvar','es-primario')}
+          ${semEdicao?'':btn('Adicionar material','adicionar')}
+          ${pendentes.length || estado.avisos.length ? btn('Revisar pendências','pendencias') : ''}
+          ${btn('Baixar PDF','pdf')}${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
+          ${isAdmin && estado.orcamento && !semEdicao ? btn('Atualizar preços do orçamento','reprecificar') + btn('Finalizar','finalizar') + btn('Cancelar orçamento','cancelar-orcamento') : ''}
+          ${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}
+          ${estado.orcamento ? btn('Excluir orçamento','excluir-orcamento','es-discreto') : ''}</div>
+        </section>` : estado.orcamento ? `<section class="es-painel"><div class="es-acoes">${semEdicao?'':btn('Adicionar material','adicionar','es-primario')}${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}${btn('Nova lista','nova')}${btn('Excluir orçamento','excluir-orcamento')}</div></section>` : ''}
+      <section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn('Carregar histórico','meus')}</div><div class="es-historico"></div></section>
+      <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
+    desenharProgresso();
+  }
+  renderCliente();
+
+  async function aceitar(arquivos,substituto) {
+    const validos = [], problemas = [];
+    for (const arquivo of arquivos) {
+      try { await tipoArquivo(arquivo); validos.push(arquivo); }
+      catch(e) { problemas.push(arquivo.name + ' — ' + e.message); }
+    }
+    const proxima = [...estado.arquivos];
+    if (substituto != null && validos.length) proxima.splice(substituto,1,validos[0]);
+    else for (const arquivo of validos) {
+      if (!proxima.some(a => a.name===arquivo.name && a.size===arquivo.size && a.lastModified===arquivo.lastModified)) proxima.push(arquivo);
+    }
+    if (proxima.length>LIMITE_ARQUIVOS || proxima.reduce((n,a) => n+a.size,0)>LIMITE_BYTES) throw new Error('Selecione até 12 arquivos, somando no máximo 20 MB.');
+    estado.arquivos = proxima;
+    renderCliente();
+    avisar(cliente,problemas.length ? problemas.join(' ') : '',!!problemas.length);
+  }
+  function alterarInputs(ativo) {
+    cliente.querySelectorAll('button,input').forEach(el => {
+      if (el.dataset.es!=='cancelar-leitura') {
+        if (!ativo && !el.disabled) { el.dataset.esBloqueado=''; el.disabled=true; }
+        if (ativo && 'esBloqueado' in el.dataset) { el.disabled=false; delete el.dataset.esBloqueado; }
+      }
+    });
+  }
+  async function gerar() {
+    if (!estado.arquivos.length || estaOcupado()) return;
+    const controle = new AbortController();
+    estado.cancelar = controle;
+    const progresso = (etapa,detalhe='') => { estado.progresso = {etapa,detalhe}; desenharProgresso(); };
+    const sinal = controle.signal;
+    let inicio;
+    avisar(cliente,'');
+    progresso('Preparando leitura');
+    alterarInputs(false);
+    try {
+      inicio = await endpoint('inicio');
+      sinal.throwIfAborted();
+      const {itens,avisos} = await lerArquivos(estado.arquivos,{sinal,progresso});
+      if (!itens.length) {
+        estado.avisos = avisos;
+        throw new Error('Nenhum material pôde ser lido. Tente novamente ou adicione os itens manualmente.');
+      }
+      progresso('Consultando produtos cadastrados');
+      const resultado = await endpoint('identificar',{itens},sinal);
+      sinal.throwIfAborted();
+      progresso('Calculando valores e registrando orçamento');
+      cliente.querySelector('[data-es="cancelar-leitura"]').disabled = true;
+      try {
+        estado.orcamento = await endpoint('salvar',{id:inicio.id,versao:inicio.versao,itens:resultado.itens,avisos});
+      } catch (erro) {
+        const salvo = await endpoint('orcamento',{id:inicio.id}).catch(() => null);
+        if (!salvo || salvo.status === 'Processando') throw erro;
+        estado.orcamento = salvo;
+      }
+      inicio = null;
+      const sugestoes = new Map(resultado.itens.map(i=>[i.id,i.sugestoes]));
+      estado.itens = estado.orcamento.itens.map(i=>({...i,sugestoes:sugestoes.get(i.id)}));
+      estado.avisos = estado.orcamento.avisos;
+      if (resultado.catalogoVazio) avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
+    } catch (e) {
+      if (inicio) await endpoint('excluir',{id:inicio.id,versao:inicio.versao}).catch(() => {});
+      if (sinal.aborted) avisar(cliente,'Leitura cancelada. Os arquivos estão disponíveis para tentar novamente.');
+      else throw e;
+    } finally {
+      estado.cancelar = null;
+      estado.progresso = null;
+      renderCliente();
+    }
+  }
+  function escolherProduto(item) {
+    const dialog = cliente.querySelector('dialog');
+    const semEdicao = !podeEditar();
+    dialog.innerHTML = `<form class="es-form es-revisao">
+      <div class="es-cab-linha"><h2 id="es-dialog-titulo">${item ? 'Detalhes do material' : 'Adicionar material'}</h2>${btn('Fechar','fechar')}</div>
+      ${item?.original?`<p class="es-nota"><strong>Texto original</strong><br>${esc(item.original)}</p>`:''}
+      ${item?.motivo?nota(item.motivo):''}
+      <label>Texto do material<input name="texto" maxlength="220" required value="${esc(item?.texto)}" ${semEdicao?'readonly':''}></label>
+      <div class="es-campos">
+        <label>Quantidade <input name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
+        <label>Unidade da lista <input name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
+      </div>
+      ${semEdicao ? '' : `<label>Pesquisar no catálogo <input class="es-pesquisar-material" type="search" placeholder="Digite o nome do produto"></label>
+      <label>Produto cadastrado <select name="produto"></select></label>
+      <p class="es-nota es-unidade-venda"></p>
+      ${isAdmin&&item?.original?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar associação para próximas listas</label>`:''}
+      <button class="es-btn es-primario" type="submit">Aplicar alteração</button>`}
+      </form>`;
+    estado.revisaoEm = item;
+    if (!semEdicao) renderOpcoes(dialog,'',item?.produtoId);
+    dialog.showModal();
+  }
+  function renderOpcoes(dialog,filtro,valor) {
+    const select = dialog.querySelector('select');
+    const atuais = estado.revisaoEm;
+    const sugeridos = atuais ? (atuais.sugestoes ?? ranquear(atuais,estado.catalogo)).map(p => p.id) : [];
+    const candidatos = estado.catalogo.filter(p => normalizar(p.nome).includes(normalizar(filtro)) || p.id===valor);
+    if (valor && atuais?.produtoId === valor && !estado.catalogo.some(p=>p.id===valor)) {
+      candidatos.unshift({id:valor,nome:atuais.nome,unidade:atuais.unidade,valorCentavos:atuais.valorCentavos});
+    }
+    const ordenados = [...candidatos].sort((a,b) => Number(sugeridos.includes(b.id))-Number(sugeridos.includes(a.id)));
+    select.innerHTML = '<option value="">Manter pendente</option>' + ordenados.map(p =>
+      `<option value="${esc(p.id)}">${sugeridos.includes(p.id)?'Sugestão · ':''}${esc(p.nome)} · ${esc(p.unidade)} · ${dinheiro(p.valorCentavos)}</option>`).join('');
+    select.value = ordenados.some(p=>p.id===valor) ? valor : '';
+    atualizarUnidade(dialog);
+  }
+  function atualizarUnidade(dialog) {
+    const p = estado.catalogo.find(p => p.id===dialog.querySelector('select').value);
+    dialog.querySelector('.es-unidade-venda').textContent = p ? 'Confirme a quantidade na unidade de venda: ' + p.unidade + '.' : '';
+  }
+  async function aplicarMaterial(form) {
+    const d = new FormData(form), antigo = estado.revisaoEm;
+    const q = quantidadeMil(d.get('quantidade'));
+    const texto = d.get('texto').trim(), unidade = d.get('unidade').trim().toUpperCase();
+    if (!texto || (d.get('quantidade').trim() && !q)) throw new Error('Informe o material e uma quantidade válida.');
+    let p = estado.catalogo.find(p => p.id === d.get('produto'));
+    if (!p && antigo?.produtoId && antigo.produtoId === d.get('produto')) p = {...antigo,id:antigo.produtoId};
+    if (p && !q) throw new Error('Confirme a quantidade antes de associar o produto.');
+    if (!antigo && estado.itens.length >= MAX_ITENS) throw new Error('O orçamento aceita até 150 materiais.');
+    const novo = { id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || null };
+    if (p) {
+      const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
+      if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
+      if (d.get('aprender') && antigo && isAdmin) await endpoint('associar',{texto:antigo.texto,produtoId:p.id});
+      if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
+      Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
+        valorCentavos:p.valorCentavos,subtotalCentavos:subtotal(converterQ,p.valorCentavos)});
+    } else {
+      const resposta = await endpoint('identificar',{itens:[novo]});
+      const candidato = resposta.itens[0];
+      if (antigo && antigo.texto !== texto && candidato.status === 'identificado') {
+        Object.assign(novo,{...candidato,id:novo.id});
+      } else Object.assign(novo,{status:candidato.status === 'identificado' ? 'confirmar' : candidato.status,
+        sugestoes:candidato.sugestoes,motivo:candidato.motivo || 'Confirme a associação sugerida.'});
+    }
+    if (antigo) estado.itens = estado.itens.map(i => i.id===antigo.id ? novo : i);
+    else estado.itens.push(novo);
+    form.closest('dialog').close();
+    renderCliente();
+  }
+  function abrirBlob(blob,nome) {
+    baixar(blob,nome);
+    avisar(cliente,'Arquivo disponível nos downloads do navegador.');
+  }
+  function previaArquivo(arquivo,tipo) {
+    const dialog = cliente.querySelector('dialog');
+    const url = URL.createObjectURL(arquivo);
+    dialog.innerHTML = `<div class="es-cab-linha"><h2 id="es-dialog-titulo">${esc(arquivo.name || 'Arquivo original')}</h2>${btn('Fechar','fechar')}</div>`;
+    const previa = document.createElement(tipo==='application/pdf'?'iframe':'img');
+    previa.src = url;
+    previa.title = 'Prévia de ' + (arquivo.name || 'arquivo');
+    previa.alt = previa.title;
+    dialog.append(previa);
+    dialog.addEventListener('close',() => URL.revokeObjectURL(url),{once:true});
+    dialog.showModal();
+  }
+  function carregarOrcamento(o) {
+    estado.orcamento=o;
+    estado.itens=o.itens;
+    estado.avisos=o.avisos;
+    estado.arquivar=false;
+    renderCliente();
+  }
+  function dadosVersao() { return {id:estado.orcamento?.id,versao:estado.orcamento?.versao}; }
+
+  async function salvar() {
+    if (estaOcupado()) return;
+    estado.envio=true;
+    alterarInputs(false);
+    avisar(cliente,'Salvando orçamento…');
+    try {
+      const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
+      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos}));
+      if (arquivos.length) estado.arquivos=[];
+      avisar(cliente,'Orçamento salvo.');
+    } finally { estado.envio=false; alterarInputs(true); }
+  }
+  function consolidar() {
+    const mapa = new Map(), resultado = [];
+    for (const item of estado.itens) {
+      const chave = JSON.stringify([item.produtoId,item.unidade,item.valorCentavos]);
+      const outro = item.produtoId && mapa.get(chave);
+      if (!outro || outro.quantidade+item.quantidade>10000000) {
+        const copia = {...item};
+        mapa.set(chave,copia);
+        resultado.push(copia);
+      } else {
+        outro.quantidade += item.quantidade;
+        outro.subtotalCentavos = subtotal(outro.quantidade,outro.valorCentavos);
+        outro.original = [...new Set([outro.original,item.original].filter(Boolean))].join(' / ').slice(0,300);
+      }
+    }
+    estado.itens = resultado;
+    renderCliente();
+    avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
+  }
+  async function compartilhar() {
+    const arquivo = new File([pdfOrcamento(estado.itens,estado.avisos,estado.orcamento).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+    if (navigator.canShare?.({files:[arquivo]})) {
+      try { await navigator.share({files:[arquivo],title:'Orçamento escolar'}); }
+      catch(e) { if (e.name!=='AbortError') throw e; }
+    } else {
+      baixar(arquivo,arquivo.name);
+      avisar(cliente,'PDF baixado para compartilhar como anexo.');
+    }
+  }
+  function reset() {
+    Object.assign(estado,{arquivos:[],itens:[],avisos:[],orcamento:null,arquivar:false});
+    renderCliente();
+    avisar(cliente,'');
+  }
+  const clienteAcoes = {
+    escolher:() => cliente.querySelector('.es-entrada').click(),
+    camera:() => cliente.querySelector('.es-camera').click(),
+    substituir:(id) => { const campo=cliente.querySelector('.es-substituto'); campo.dataset.indice=id; campo.click(); },
+    'remover-arquivo':(id) => { estado.arquivos.splice(Number(id),1); renderCliente(); },
+    visualizar:async (id) => previaArquivo(estado.arquivos[id],await tipoArquivo(estado.arquivos[id])),
+    'arquivo-salvo':async (id) => {
+      const arquivo=await endpoint('arquivo',{id:estado.orcamento.id,arquivo:id});
+      const blob=new File([Uint8Array.from(atob(arquivo.base64),c=>c.charCodeAt(0))],arquivo.nome,{type:arquivo.tipo});
+      previaArquivo(blob,arquivo.tipo);
+    },
+    gerar,
+    'cancelar-leitura':() => estado.cancelar?.abort(),
+    fechar:() => cliente.querySelector('dialog').close(),
+    revisar:async (id) => { if (podeEditar()) estado.catalogo=await endpoint('catalogo'); escolherProduto(estado.itens.find(i=>i.id===id)); },
+    adicionar:async () => { estado.catalogo=await endpoint('catalogo'); escolherProduto(null); },
+    'remover-item':(id) => { estado.itens=estado.itens.filter(i=>i.id!==id); renderCliente(); },
+    consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
+    pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
+    'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
+    salvar,
+    pdf:() => baixar(pdfOrcamento(estado.itens,estado.avisos,estado.orcamento).output('blob'),'orcamento-escolar.pdf'),
+    compartilhar,
+    imprimir:() => {
+      const pdf = pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
+      pdf.autoPrint();
+      const blob = pdf.output('blob'), url = URL.createObjectURL(blob);
+      if (!window.open(url,'_blank')) abrirBlob(blob,'orcamento-escolar.pdf');
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    },
+    nova:() => { if (!estado.itens.length || confirm('Iniciar uma nova lista? Alterações sem salvar serão descartadas.')) reset(); },
+    meus:() => carregarMeus(),
+    'meus-mais':(id) => carregarMeus(id),
+    'abrir-orcamento':async (id) => {
+      const salvo=await endpoint('orcamento',{id});
+      estado.arquivos=[];
+      carregarOrcamento(salvo);
+      avisar(cliente,'');
+    },
+    reprecificar:async () => {
+      if (confirm('Atualizar os preços do orçamento salvo com os valores atuais do cadastro? Alterações locais precisam ser salvas antes.')) {
+        carregarOrcamento(await endpoint('reprecificar',dadosVersao()));
+      }
+    },
+    finalizar:() => trocarStatus('Finalizado'),
+    'cancelar-orcamento':() => trocarStatus('Cancelado'),
+    reabrir:() => trocarStatus('Aguardando revisão'),
+    'excluir-orcamento':async () => {
+      if (!confirm('Excluir este orçamento e seus documentos originais?')) return;
+      await endpoint('excluir',dadosVersao());
+      reset();
+      avisar(cliente,'Orçamento excluído.');
+    },
+  };
+  async function trocarStatus(status) {
+    if (!confirm(`Alterar o status para “${status}”? Salve as alterações antes de continuar.`)) return;
+    carregarOrcamento(await endpoint('status',{...dadosVersao(),status}));
+  }
+  async function carregarMeus(cursor) {
+    const r = await endpoint('orcamentos',{cursor,apenasMeus:true});
+    const area=cliente.querySelector('.es-historico');
+    if (!cursor) area.replaceChildren();
+    area.querySelector('[data-es="meus-mais"]')?.remove();
+    area.insertAdjacentHTML('beforeend',htmlOrcamentos(r.registros));
+    if (r.proximo) area.insertAdjacentHTML('beforeend',btn('Carregar mais','meus-mais','',dados(r.proximo)));
+  }
+  function acionar(pagina,acoes) {
+    pagina.addEventListener('click',(e) => {
+      const controle=e.target.closest('button[data-es]');
+      const func=acoes[controle?.dataset.es];
+      if (controle && func) executar(pagina,() => func(controle.dataset.id));
+    });
+  }
+  acionar(cliente,clienteAcoes);
+  cliente.addEventListener('change',e => {
+    const el=e.target;
+    if (el.matches('.es-arquivar')) { estado.arquivar=el.checked; return; }
+    if (el.matches('.es-entrada,.es-camera,.es-substituto') && el.files.length) executar(cliente,() => aceitar([...el.files],el.dataset.indice));
+    if (el.matches('select[name=produto]')) atualizarUnidade(el.closest('dialog'));
+  });
+  cliente.addEventListener('input',e => {
+    if (e.target.matches('.es-pesquisar-material')) {
+      const dialog=e.target.closest('dialog');
+      renderOpcoes(dialog,e.target.value,dialog.querySelector('select').value);
+    }
+  });
+  for (const evento of ['dragover','dragleave','drop']) cliente.addEventListener(evento,e => {
+    const zona=e.target.closest('[data-soltar]');
+    if (!zona) return;
+    e.preventDefault();
+    zona.classList.toggle('es-soltar',evento==='dragover');
+    if (evento==='drop' && !estaOcupado()) executar(cliente,() => aceitar([...e.dataTransfer.files]));
+  });
+  cliente.addEventListener('submit',e => {
+    if (!e.target.matches('.es-revisao')) return;
+    e.preventDefault();
+    const botao = e.target.querySelector('[type=submit]');
+    botao.disabled = true;
+    executar(cliente,async () => {
+      try { await aplicarMaterial(e.target); }
+      catch (erro) {
+        let msg = e.target.querySelector('.es-form-erro');
+        if (!msg) {
+          msg = document.createElement('p');
+          msg.className='es-form-erro';
+          msg.setAttribute('role','alert');
+          botao.before(msg);
+        }
+        msg.textContent = erro.message;
+      } finally { botao.disabled = false; }
+    });
+  });
+
+  function htmlOrcamentos(registros) {
+    if (!registros.length) return nota('Nenhum orçamento encontrado.');
+    return tabela(['Orçamento','Cliente','Data','Materiais','Identificados','Pendentes','Valor','Status','Ações'],registros.map(o => [
+      esc(o.id),esc(o.cliente || '—'),new Date(o.criadoEm).toLocaleString('pt-BR'),o.resumo.totalItens,o.resumo.confirmados,
+      o.resumo.totalItens-o.resumo.confirmados,dinheiro(o.resumo.totalCentavos),esc(o.status),
+      btn('Abrir','abrir-orcamento','',dados(o.id)),
+    ]));
+  }
+  if (!isAdmin) return;
+
+  function renderProdutos() {
+    corpo(produtosPage).innerHTML = `<section class="es-painel">
+      <h2>Novo produto</h2>
+      <form class="es-form es-produto">
+        <input type="hidden" name="id">
+        <div class="es-campos es-campos-produto">
+          <label>Nome do produto<input name="nome" maxlength="180" required></label>
+          <label>Unidade de medida<input name="unidade" list="es-unidades" maxlength="24" placeholder="Selecione ou digite" required></label>
+          <label>Valor unitário (R$)<input name="valorUnitario" inputmode="decimal" placeholder="0,00" required></label>
+        </div>
+        <datalist id="es-unidades">${UNIDADES.map(v=>`<option value="${v}"></option>`).join('')}</datalist>
+        <div class="es-acoes"><button class="es-btn es-primario" type="submit">Salvar produto</button>${btn('Limpar campos','limpar')}</div>
+      </form>
+    </section>
+    <section class="es-painel">
+      <div class="es-cab-linha"><h2>Catálogo escolar</h2><div class="es-acoes">
+        ${btn('Importar JSON ou CSV','importar')}${btn('Exportar JSON','json')}${btn('Exportar CSV','csv')}
+      </div></div>
+      <div class="es-campos">
+        <label>Buscar por nome<input type="search" class="es-busca-produto" placeholder="Nome do material"></label>
+        <label>Unidade<select class="es-filtro-unidade"><option value="">Todas</option>
+        ${[...new Set(estado.catalogo.map(p=>p.unidade))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>
+      </div>
+      <div class="es-acoes">${btn('Modelo JSON','modelo-json')}${btn('Modelo CSV','modelo-csv')}${btn('Excluir selecionados','excluir-produtos','es-discreto')}</div>
+      <input type="file" class="es-importar-arquivo" accept=".json,.csv" aria-label="Importar catálogo" hidden>
+      <div class="es-prod-lista"></div>
+    </section>
+    <section class="es-painel"><div class="es-cab-linha"><h2>Associações aprendidas</h2>${btn('Carregar associações','associacoes')}</div><div class="es-associacoes"></div></section>
+    <dialog class="es-dialog" aria-labelledby="es-importacao-titulo"></dialog>`;
+    renderTabelaProdutos();
+  }
+  function renderTabelaProdutos() {
+    const filtro = produtosPage.querySelector('.es-filtro-unidade').value;
+    const busca = normalizar(produtosPage.querySelector('.es-busca-produto').value);
+    const produtos = estado.catalogo.filter(p=> (!filtro||p.unidade===filtro) && normalizar(p.nome).includes(busca));
+    const area = produtosPage.querySelector('.es-prod-lista');
+    const excluir = produtosPage.querySelector('[data-es="excluir-produtos"]');
+    excluir.disabled = !estado.selecionados.size;
+    excluir.textContent = 'Excluir selecionados' + (estado.selecionados.size ? ` (${estado.selecionados.size})` : '');
+    area.innerHTML = produtos.length ? tabela(['Selecionar','Nome','Unidade','Valor unitário','Ações'],produtos.map(p => [
+      `<input type="checkbox" class="es-marcar-produto" data-id="${esc(p.id)}" aria-label="Selecionar ${esc(p.nome)}" ${estado.selecionados.has(p.id)?'checked':''}>`,
+      esc(p.nome),esc(p.unidade),dinheiro(p.valorCentavos),btn('Editar','editar-produto','',dados(p.id))+btn('Excluir','excluir-produto','es-discreto',dados(p.id)),
+    ])) : nota('Nenhum produto encontrado.');
+  }
+  async function carregarProdutos() {
+    estado.catalogo=await endpoint('catalogo');
+    estado.selecionados.clear();
+    renderProdutos();
+  }
+  async function excluirProdutos(ids) {
+    if (!ids.length || !confirm(`Excluir ${ids.length} produto(s) do catálogo?`)) return;
+    for (let i=0;i<ids.length;i+=200) await endpoint('produto_excluir',{ids:ids.slice(i,i+200)});
+    await carregarProdutos();
+    avisar(produtosPage,'Produtos excluídos.');
+  }
+  function limparProduto() {
+    produtosPage.querySelector('.es-produto').reset();
+    produtosPage.querySelector('[name=id]').value='';
+    produtosPage.querySelector('.es-painel h2').textContent='Novo produto';
+  }
+  const paraExportar = (produtos) => produtos.map(p=>({nome:p.nome,unidade:p.unidade,valorUnitario:p.valorCentavos/100}));
+  const exemplo = [{nome:'Borracha branca',unidade:'UN',valorUnitario:2}];
+  function exportarCatalogo(json,modelo) {
+    const registros = modelo ? exemplo : paraExportar(estado.catalogo);
+    const csv = (v) => {
+      const texto = String(v);
+      const seguro = /^[=+@\-\t\r]/.test(texto) ? "'" + texto : texto;
+      return '"' + seguro.replaceAll('"','""') + '"';
+    };
+    const conteudo = json ? JSON.stringify(registros,null,2) : '\uFEFFnome;unidade;valorUnitario\r\n' +
+      registros.map(p=>[p.nome,p.unidade,p.valorUnitario.toFixed(2).replace('.',',')].map(csv).join(';')).join('\r\n');
+    baixar(new Blob([conteudo],{type:json?'application/json':'text/csv;charset=utf-8'}),`${modelo?'modelo':'produtos'}-escolares.${json?'json':'csv'}`);
+  }
+  async function exibirImportacao(arquivo) {
+    if (arquivo.size>300000) throw new Error('O arquivo de importação aceita até 300 KB.');
+    const json = /\.json$/i.test(arquivo.name);
+    if (!json && !/\.csv$/i.test(arquivo.name)) throw new Error('Selecione um arquivo JSON ou CSV.');
+    let registros;
+    try { registros = lerCatalogo(await arquivo.text(),json); }
+    catch(e) { throw new Error(json?'JSON inválido. Use o arquivo de modelo.':e.message); }
+    estado.importacao = revisarImportacao(registros,estado.catalogo);
+    const dialog = produtosPage.querySelector('dialog');
+    dialog.innerHTML = `<form class="es-form es-importacao">
+      <div class="es-cab-linha"><h2 id="es-importacao-titulo">Prévia da importação</h2>${btn('Fechar','fechar-importacao')}</div>
+      ${tabela(['Nome','Unidade','Valor unitário','Validação'],estado.importacao.map(({produto,erro,nota})=>
+        [esc(produto.nome),esc(produto.unidade),erro?'—':dinheiro(centavos(produto.valorUnitario)),esc(nota)]))}
+      <label>Para produtos já cadastrados
+        <select name="duplicados"><option value="ignorar">Ignorar duplicados</option><option value="atualizar">Atualizar valores</option></select>
+      </label>
+      <p class="es-nota">Linhas inválidas serão ignoradas. Em linhas repetidas no arquivo, vale a última linha válida.</p>
+      <button type="submit" class="es-btn es-primario" ${estado.importacao.some(r=>!r.erro)?'':'disabled'}>Confirmar importação</button>
+    </form>`;
+    dialog.showModal();
+  }
+  async function carregarAssociacoes() {
+    const registros = await endpoint('associacoes');
+    const associados = new Map(estado.catalogo.map(p=>[p.id,p.nome]));
+    produtosPage.querySelector('.es-associacoes').innerHTML = registros.length ?
+      tabela(['Texto reconhecido','Produto','Ações'],registros.map(r=>[esc(r.texto),esc(associados.get(r.produtoId)||'Produto excluído'),
+        btn('Desfazer','desassociar','es-discreto',dados(r.id))])) : nota('Nenhuma associação aprendida.');
+  }
+  acionar(produtosPage,{
+    importar:() => produtosPage.querySelector('.es-importar-arquivo').click(),
+    limpar:limparProduto,
+    'editar-produto':(id) => {
+      const p=estado.catalogo.find(p=>p.id===id);
+      const form=produtosPage.querySelector('form');
+      for (const [k,v] of Object.entries({id,nome:p.nome,unidade:p.unidade,valorUnitario:(p.valorCentavos/100).toFixed(2).replace('.',',')})) form.elements[k].value=v;
+      produtosPage.querySelector('.es-painel h2').textContent='Editar produto';
+      form.elements.nome.focus();
+    },
+    'excluir-produto':(id) => excluirProdutos([id]),
+    'excluir-produtos':() => excluirProdutos([...estado.selecionados]),
+    json:() => exportarCatalogo(true,false),
+    csv:() => exportarCatalogo(false,false),
+    'modelo-json':() => exportarCatalogo(true,true),
+    'modelo-csv':() => exportarCatalogo(false,true),
+    'fechar-importacao':() => produtosPage.querySelector('dialog').close(),
+    associacoes:carregarAssociacoes,
+    desassociar:async (id) => { if (confirm('Desfazer esta associação?')) { await endpoint('desassociar',{id}); await carregarAssociacoes(); } },
+  });
+  produtosPage.addEventListener('input',e => { if (e.target.matches('.es-busca-produto')) renderTabelaProdutos(); });
+  produtosPage.addEventListener('change',e => {
+    const el=e.target;
+    if (el.matches('.es-filtro-unidade')) renderTabelaProdutos();
+    if (el.matches('.es-marcar-produto')) {
+      if (el.checked) estado.selecionados.add(el.dataset.id);
+      else estado.selecionados.delete(el.dataset.id);
+      const botao = produtosPage.querySelector('[data-es="excluir-produtos"]');
+      botao.disabled = !estado.selecionados.size;
+      botao.textContent = 'Excluir selecionados' + (estado.selecionados.size ? ` (${estado.selecionados.size})` : '');
+    }
+    if (el.matches('.es-importar-arquivo') && el.files.length) {
+      const arquivo = el.files[0];
+      el.value='';
+      executar(produtosPage,() => exibirImportacao(arquivo));
+    }
+  });
+  produtosPage.addEventListener('submit',e => {
+    e.preventDefault();
+    const form=e.target, campos=Object.fromEntries(new FormData(form));
+    const botao=form.querySelector('[type=submit]');
+    botao.disabled=true;
+    executar(produtosPage,async () => {
+      try {
+        if (form.matches('.es-produto')) {
+          centavos(campos.valorUnitario);
+          await endpoint('produto_salvar',{id:campos.id || null,produto:campos});
+          await carregarProdutos();
+          avisar(produtosPage,'Produto salvo.');
+        } else {
+          const produtos=estado.importacao.filter(r=>!r.erro).map(r=>r.produto);
+          const r=await endpoint('produto_importar',{produtos,duplicados:campos.duplicados});
+          form.closest('dialog').close();
+          await carregarProdutos();
+          avisar(produtosPage,`${r.gravados} produto(s) salvo(s) e ${r.ignorados} duplicado(s) ignorado(s).`);
+        }
+      } catch (e) {
+        if (!form.matches('.es-importacao')) throw e;
+        let msg=form.querySelector('.es-form-erro');
+        if (!msg) { msg=document.createElement('p'); msg.className='es-form-erro'; msg.setAttribute('role','alert'); botao.before(msg); }
+        msg.textContent=e.message;
+      } finally { botao.disabled=false; }
+    });
+  });
+  async function carregarRegistros(cursor) {
+    const r=await endpoint('orcamentos',{cursor});
+    estado.registros=cursor ? [...estado.registros,...r.registros] : r.registros;
+    estado.cursor=r.proximo;
+    estado.registros.sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+    corpo(registrosPage).innerHTML=`<section class="es-painel"><div class="es-cab-linha"><h2>Histórico</h2>${btn('Atualizar','atualizar')}</div>
+      ${htmlOrcamentos(estado.registros)}${estado.cursor?btn('Carregar mais','mais','',dados(estado.cursor)):''}</section>`;
+  }
+  acionar(registrosPage,{
+    atualizar:() => carregarRegistros(),
+    mais:carregarRegistros,
+    'abrir-orcamento':async (id) => {
+      const orcamento=await endpoint('orcamento',{id});
+      estado.arquivos=[];
+      carregarOrcamento(orcamento);
+      avisar(cliente,'');
+      window.navegar('listas-escolares');
+    },
+  });
+  document.addEventListener('navegacao',e => {
+    if (e.detail.page==='produtos-escolares') {
+      renderProdutos();
+      executar(produtosPage,carregarProdutos);
+    }
+    if (e.detail.page==='orcamentos-escolares') {
+      corpo(registrosPage).innerHTML=`<section class="es-painel">${btn('Atualizar','atualizar')}</section>`;
+      executar(registrosPage,() => carregarRegistros());
+    }
+  });
+}

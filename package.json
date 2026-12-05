@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "test:escolar": "node --test tests/escolar-check.mjs",
     "test:backup": "node tests/backup-check.mjs",
     "test:interface": "node tests/leituras-interface-check.mjs"
   }

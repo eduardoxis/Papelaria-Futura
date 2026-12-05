@@ -395,7 +395,32 @@
         }
       ],
       "queryScope": "COLLECTION"
+    },
+    {
+      "collectionGroup": "escolar_orcamentos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "dono",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "criadoEm",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "escolar_originais",
+      "fieldPath": "dados",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "escolar_orcamentos",
+      "fieldPath": "itens",
+      "indexes": []
+    }
+  ]
 }

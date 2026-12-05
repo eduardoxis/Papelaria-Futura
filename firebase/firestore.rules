@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function estaAutenticado() {
-      return request.auth != null;
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
     function ehAdmin() {
       return estaAutenticado() && (get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('roles',[]).hasAny(['admin']) || get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.get('role','') == 'admin');
@@ -21,6 +21,97 @@ service cloud.firestore {
       allow read: if colecao in ['pf_feriados_anos','pf_feriados_versoes','pf_calendario_decisoes','pf_calendario_avisos'] && gestorEscalas();
       allow read: if colecao in ['pf_escala_config','pf_escala_pessoas','pf_escala_historico','pf_escalas','pf_escalas_versoes','pf_escalas_publicadas','pf_escala_publicacoes','pf_escala_auditoria','pf_escala_controle'] && gestorEscalas();
       allow write: if false;
+    }
+    function podeVerEscolar(d) {
+      return request.auth != null && (d.dono == request.auth.uid || ehAdmin());
+    }
+    function orcamentoEscolar(id) {
+      return get(/databases/$(database)/documents/escolar_orcamentos/$(id)).data;
+    }
+    function produtoEscolarValido(d) {
+      return d.keys().hasOnly(['nome','unidade','valorCentavos','chave']) &&
+        d.nome is string && d.nome.size() > 0 && d.nome.size() <= 180 &&
+        d.unidade is string && d.unidade.size() > 0 && d.unidade.size() <= 24 &&
+        d.valorCentavos is int && d.valorCentavos >= 0 && d.valorCentavos <= 1000000 &&
+        d.chave is string && d.chave.matches('^[0-9a-f]{64}$');
+    }
+    match /escolar_produtos/{id} {
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && request.query.limit <= 2001;
+      allow create, update: if ehAdmin() && produtoEscolarValido(request.resource.data);
+      allow delete: if ehAdmin();
+    }
+    match /escolar_chaves/{id} {
+      allow read, write: if ehAdmin();
+    }
+    match /escolar_associacoes/{id} {
+      allow get: if request.auth != null;
+      allow list, delete: if ehAdmin();
+      allow create, update: if ehAdmin() && id.matches('^[0-9a-f]{64}$') &&
+        request.resource.data.keys().hasOnly(['texto','produtoId','confirmadoPor']) &&
+        request.resource.data.texto is string && request.resource.data.texto.size() <= 220 &&
+        request.resource.data.produtoId is string && request.resource.data.produtoId.matches('^[a-zA-Z0-9_-]{12,64}$') &&
+        request.resource.data.confirmadoPor == request.auth.uid &&
+        exists(/databases/$(database)/documents/escolar_produtos/$(request.resource.data.produtoId));
+    }
+    function orcamentoEscolarValido(d) {
+      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao']) &&
+        d.cliente is string && d.cliente.size() <= 100 &&
+        d.arquivos is list && d.arquivos.size() <= 12 && d.itens is list && d.itens.size() <= 150 &&
+        d.avisos is list && d.avisos.size() <= 40 && d.tabela is int && d.tabela >= 1 &&
+        d.versao is int && d.versao >= 1;
+    }
+    function tabelaEscolarAtual(id,docId,d,atualizando) {
+      let o = orcamentoEscolar(id);
+      let p = get(/databases/$(database)/documents/escolar_produtos/$(d.produtoId)).data;
+      return podeVerEscolar(o) && o.fase in ['Processando','Em revisão'] &&
+        d.keys().hasOnly(['produtoId','tabela','nome','unidade','valorCentavos']) &&
+        d.produtoId is string && d.produtoId.matches('^[a-zA-Z0-9_-]{12,64}$') &&
+        d.tabela is int && docId == string(d.tabela) + '_' + d.produtoId &&
+        (d.tabela == o.tabela && !atualizando || d.tabela == o.tabela + 1 && ehAdmin()) &&
+        d.nome == p.nome && d.unidade == p.unidade && d.valorCentavos == p.valorCentavos;
+    }
+    match /escolar_orcamentos/{id} {
+      allow get: if podeVerEscolar(resource.data);
+      allow list: if request.query.limit <= 21 && podeVerEscolar(resource.data);
+      allow create: if request.auth != null && orcamentoEscolarValido(request.resource.data) &&
+        request.resource.data.dono == request.auth.uid && request.resource.data.criadoEm == request.time &&
+        request.resource.data.fase == 'Processando' && request.resource.data.versao == 1 &&
+        request.resource.data.tabela == 1 && request.resource.data.itens.size() == 0 &&
+        request.resource.data.arquivos.size() == 0 && request.resource.data.avisos.size() == 0;
+      allow update: if podeVerEscolar(resource.data) && orcamentoEscolarValido(request.resource.data) &&
+        request.resource.data.versao == resource.data.versao + 1 &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['dono','cliente','criadoEm']) &&
+        resource.data.fase != 'Excluindo' && (
+          request.resource.data.fase == 'Excluindo' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fase','versao']) ||
+          ehAdmin() && request.resource.data.fase in ['Finalizado','Cancelado','Em revisão'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fase','versao']) ||
+          resource.data.fase in ['Processando','Em revisão'] && request.resource.data.fase == 'Em revisão' &&
+            (request.resource.data.tabela == resource.data.tabela ||
+              ehAdmin() && request.resource.data.tabela == resource.data.tabela + 1)
+        );
+      allow delete: if podeVerEscolar(resource.data) && resource.data.fase == 'Excluindo';
+      match /escolar_precos/{precoId} {
+        allow get: if podeVerEscolar(orcamentoEscolar(id));
+        allow list: if request.query.limit <= 100 && podeVerEscolar(orcamentoEscolar(id)) &&
+          orcamentoEscolar(id).fase == 'Excluindo';
+        allow create: if tabelaEscolarAtual(id,precoId,request.resource.data,false);
+        allow update: if tabelaEscolarAtual(id,precoId,request.resource.data,true);
+        allow delete: if podeVerEscolar(orcamentoEscolar(id)) && orcamentoEscolar(id).fase == 'Excluindo';
+      }
+      match /escolar_originais/{parte} {
+        allow get: if podeVerEscolar(orcamentoEscolar(id));
+        allow list: if request.query.limit <= 100 && podeVerEscolar(orcamentoEscolar(id)) &&
+          orcamentoEscolar(id).fase == 'Excluindo';
+        allow create: if podeVerEscolar(orcamentoEscolar(id)) &&
+          getAfter(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.fase == 'Em revisão' &&
+          getAfter(/databases/$(database)/documents/escolar_orcamentos/$(id)).data.versao == orcamentoEscolar(id).versao + 1 &&
+          parte.matches('^[a-f0-9-]{36}-[0-8]$') && request.resource.data.keys().hasOnly(['dados']) &&
+          request.resource.data.dados is string && request.resource.data.dados.size() <= 320000;
+        allow update: if false;
+        allow delete: if podeVerEscolar(orcamentoEscolar(id)) && orcamentoEscolar(id).fase == 'Excluindo';
+      }
     }
     function donoDoDocumento() {
       return estaAutenticado() && resource.data.criadoPor == request.auth.uid;
