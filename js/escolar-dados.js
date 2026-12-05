@@ -102,7 +102,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
     const arquivos = o.arquivos.filter(a=>a && idValido(a.id) && typeof a.nome==='string' &&
       Number.isInteger(a.bytes) && a.bytes>0 && Number.isInteger(a.partes) && a.partes>0 && a.partes<=9);
     const avisos = o.avisos.filter(a=>typeof a==='string').map(a=>a.slice(0,220));
-    const resumo = resumir(calculados);
+    const resumo = resumir(calculados,o.desconto);
     let status = o.fase;
     if (status === 'Em revisão') status = avisos.length ? 'Aguardando revisão' :
       resumo.confirmados < resumo.totalItens ? 'Orçamento parcial' : 'Orçamento completo';
@@ -157,7 +157,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
     await runTransaction(db,async tx => {
       versaoAtual(await tx.get(ref),corpo.versao);
       for (const [r,dados] of partes) tx.set(r,{dados});
-      tx.update(ref,{itens,tabela,arquivos,avisos:forcar ? base.avisos :
+      const desconto = corpo.desconto;
+      if (desconto && (!['real','percentual'].includes(desconto.tipo) || !Number.isSafeInteger(desconto.valor) || desconto.valor < 0 || desconto.valor > (desconto.tipo === 'percentual' ? 10000 : 1000000))) throw new Error('Desconto inválido.');
+      tx.update(ref,{...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
         (corpo.avisos ?? []).slice(0,40).map(v=>String(v).slice(0,220)),fase:'Em revisão',versao:base.versao+1});
     });
     return lerOrcamento(await obter(ref));

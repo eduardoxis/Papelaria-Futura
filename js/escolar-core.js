@@ -139,9 +139,12 @@ export function identificar(item, produtos, aprendido) {
       lider ? 'Confirme qual produto corresponde ao texto.' : 'Nenhum produto compatível no cadastro.' };
 }
 
-export function resumir(itens) {
+export function resumir(itens, desconto) {
   const confirmados = itens.filter(i => i.status === 'identificado').length;
   const confirmar = itens.filter(i => i.status === 'confirmar').length;
-  return { totalItens:itens.length, confirmados, confirmar, naoIdentificados:itens.length-confirmados-confirmar,
-    totalCentavos:itens.reduce((total,item) => total + (item.emFalta ? 0 : item.subtotalCentavos ?? 0),0) };
+  const subtotalCentavos = itens.reduce((total,item) => total + (item.emFalta ? 0 : item.subtotalCentavos ?? 0),0);
+  const descontoCentavos = Math.min(subtotalCentavos, desconto?.tipo === 'percentual'
+    ? Math.round(subtotalCentavos * desconto.valor / 10000) : desconto?.valor ?? 0);
+  return { subtotalCentavos, descontoCentavos, totalItens:itens.length, confirmados, confirmar, naoIdentificados:itens.length-confirmados-confirmar,
+    totalCentavos:subtotalCentavos-descontoCentavos };
 }

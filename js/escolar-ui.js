@@ -22,7 +22,7 @@ async function pdfOrcamento(itens,avisos,orcamento) {
   if (!window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão.');
   const pdf = new window.jspdf.jsPDF();
   if (!pdf.autoTable) throw new Error('O gerador de tabelas do PDF está indisponível.');
-  const resumo = resumir(itens);
+  const resumo = resumir(itens,orcamento?.desconto);
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
   const capa = new Image();
   capa.src = new URL('../img/volta-as-aulas-2027.png', import.meta.url).href;
@@ -45,7 +45,7 @@ async function pdfOrcamento(itens,avisos,orcamento) {
       if (i.status !== 'identificado') return ['', '', '', dinheiro(i.precoManualCentavos), '', i.emFalta ? 'Em falta' : 'Preço manual'];
       return [i.nome || i.texto,i.unidade || '—',qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? '—' : dinheiro(i.subtotalCentavos),i.emFalta ? 'Em falta' : 'Disponível'];
     }),
-    foot:[['Total', '', '', '',dinheiro(resumo.totalCentavos),'']],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
+    foot:[['Subtotal', '', '', '',dinheiro(resumo.subtotalCentavos),''],['Desconto', '', '', '',dinheiro(resumo.descontoCentavos),''],['Total', '', '', '',dinheiro(resumo.totalCentavos),'']],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
   pdf.autoTable({startY:pdf.lastAutoTable.finalY+8,head:[['Legenda']],body:[
     ['Disponível: item do catálogo incluído no total.'],
     ['Em falta: item indisponível, fora do total.'],
@@ -92,16 +92,16 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
   }
   function renderCliente() {
-    const r = resumir(estado.itens);
+    const r = resumir(estado.itens,estado.orcamento?.desconto);
     const parcial = r.confirmados < r.totalItens || estado.avisos.length;
     const semEdicao = !podeEditar();
-    const linhas = itens => itens.map(i => [
+    const linhas = itens => itens.map((i,indice) => [indice+1,
       esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
       btn(semEdicao ? 'Ver detalhes' : 'Revisar','revisar','',dados(i.id)) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
     ]);
-    const cab = ['Produto','Unidade','Qtd.','Valor unitário','Subtotal','Status','Ações'];
+    const cab = ['#','Descrição / Produto','Unid. Medida','Qtd.','Valor Unit.','Valor Total','Situação','Ações'];
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
@@ -130,7 +130,15 @@ export function iniciarEscolar(isAdmin,endpoint) {
           [parcial?'Orçamento parcial':'Total do orçamento',dinheiro(r.totalCentavos)]].map(([rotulo,v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')}
         </section>
         <section class="es-painel"><div class="es-cab-linha"><h2>Planilha do orçamento</h2>${semEdicao?'':btn('Consolidar repetidos','consolidar')}</div>
-          <div class="table-wrap">${tabela(cab,linhas(estado.itens))}</div></section>
+          <div class="table-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"')}</div>
+          <div class="cotacao-desconto" aria-label="Desconto do orçamento escolar">
+            ${isAdmin && !semEdicao && estado.orcamento ? `<form class="cotacao-desconto-campos es-desconto-form">
+              <label class="field">Desconto no orçamento<select name="tipo" class="field-input field-input--plain"><option value="real">Em reais (R$)</option><option value="percentual" ${estado.orcamento.desconto?.tipo === 'percentual' ? 'selected' : ''}>Em percentual (%)</option></select></label>
+              <label class="field">Valor do desconto<input class="field-input field-input--plain" name="valor" inputmode="decimal" value="${(estado.orcamento.desconto?.valor ?? 0)/100}" required></label>
+              <button class="es-btn es-primario" type="submit">Salvar desconto</button>
+            </form>` : ''}
+            <div class="cotacao-desconto-resumo"><p><span>Subtotal dos itens</span><strong>${dinheiro(r.subtotalCentavos)}</strong></p><p><span>Desconto aplicado</span><strong>${dinheiro(r.descontoCentavos)}</strong></p><p><span>Total com desconto</span><strong>${dinheiro(r.totalCentavos)}</strong></p></div>
+          </div></section>
         ${pendentes.length ? `<section class="es-painel" id="es-pendencias" tabindex="-1"><h2>Produtos não identificados</h2>
           ${nota('Revise estes materiais na planilha acima. Seus nomes ficam no sistema.')}<ul>${pendentes.map(i => `<li>${esc(i.texto)}${semEdicao ? '' : btn('Revisar','revisar','',dados(i.id))}</li>`).join('')}</ul></section>` : ''}
         <section class="es-painel es-final">
@@ -322,14 +330,14 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   function dadosVersao() { return {id:estado.orcamento?.id,versao:estado.orcamento?.versao}; }
 
-  async function salvar() {
+  async function salvar(desconto) {
     if (estaOcupado()) return;
     estado.envio=true;
     alterarInputs(false);
     avisar(cliente,'Salvando orçamento…');
     try {
       const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
-      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos}));
+      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto}));
       if (arquivos.length) estado.arquivos=[];
       avisar(cliente,'Orçamento salvo.');
     } finally { estado.envio=false; alterarInputs(true); }
@@ -388,7 +396,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
     pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
     'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
-    salvar,
+    salvar:() => salvar(),
     pdf:async () => {
       const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
       baixar(pdf.output('blob'),'orcamento-escolar.pdf');
@@ -467,6 +475,14 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (evento==='drop' && !estaOcupado()) executar(cliente,() => aceitar([...e.dataTransfer.files]));
   });
   cliente.addEventListener('submit',e => {
+    if (e.target.matches('.es-desconto-form')) {
+      e.preventDefault();
+      executar(cliente,() => {
+        const campos = new FormData(e.target);
+        return salvar({tipo:campos.get('tipo'),valor:centavos(campos.get('valor'))});
+      });
+      return;
+    }
     if (!e.target.matches('.es-revisao')) return;
     e.preventDefault();
     const botao = e.target.querySelector('[type=submit]');

@@ -55,7 +55,10 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/escolar_produtos/$(request.resource.data.produtoId));
     }
     function orcamentoEscolarValido(d) {
-      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao']) &&
+      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao','desconto']) &&
+        (!('desconto' in d) || (d.desconto is map && d.desconto.keys().hasOnly(['tipo','valor']) &&
+          d.desconto.tipo in ['real','percentual'] && d.desconto.valor is int && d.desconto.valor >= 0 &&
+          (d.desconto.tipo == 'real' && d.desconto.valor <= 1000000 || d.desconto.tipo == 'percentual' && d.desconto.valor <= 10000))) &&
         d.cliente is string && d.cliente.size() <= 100 &&
         d.arquivos is list && d.arquivos.size() <= 12 && d.itens is list && d.itens.size() <= 150 &&
         d.avisos is list && d.avisos.size() <= 40 && d.tabela is int && d.tabela >= 1 &&
@@ -75,13 +78,14 @@ service cloud.firestore {
       allow get: if podeVerEscolar(resource.data);
       allow list: if request.query.limit <= 21 && podeVerEscolar(resource.data);
       allow create: if request.auth != null && orcamentoEscolarValido(request.resource.data) &&
-        request.resource.data.dono == request.auth.uid && request.resource.data.criadoEm == request.time &&
+        !('desconto' in request.resource.data) && request.resource.data.dono == request.auth.uid && request.resource.data.criadoEm == request.time &&
         request.resource.data.fase == 'Processando' && request.resource.data.versao == 1 &&
         request.resource.data.tabela == 1 && request.resource.data.itens.size() == 0 &&
         request.resource.data.arquivos.size() == 0 && request.resource.data.avisos.size() == 0;
       allow update: if podeVerEscolar(resource.data) && orcamentoEscolarValido(request.resource.data) &&
         request.resource.data.versao == resource.data.versao + 1 &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['dono','cliente','criadoEm']) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['desconto']) || ehAdmin()) &&
         resource.data.fase != 'Excluindo' && (
           request.resource.data.fase == 'Excluindo' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fase','versao']) ||
