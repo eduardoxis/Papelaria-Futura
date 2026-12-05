@@ -18,39 +18,75 @@ function baixar(blob,nome) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),60000);
 }
-async function pdfOrcamento(itens,avisos,orcamento) {
+async function pdfOrcamento(itens, avisos, orcamento) {
   if (!window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão.');
   const pdf = new window.jspdf.jsPDF();
   if (!pdf.autoTable) throw new Error('O gerador de tabelas do PDF está indisponível.');
-  const resumo = resumir(itens,orcamento?.desconto);
+
+  const artes = await Promise.all(['cabecalho', 'rodape'].map(async (parte) => {
+    const imagem = new Image();
+    imagem.src = new URL('../img/lista-escolar-' + parte + '.png', import.meta.url).href;
+    await imagem.decode();
+    return imagem;
+  }));
+  const largura = pdf.internal.pageSize.getWidth();
+  const altura = pdf.internal.pageSize.getHeight();
+  const alturaArte = (arte) => largura * arte.naturalHeight / arte.naturalWidth;
+  const margens = { top: alturaArte(artes[0]) + 5, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
+  const azul = [0,58,151];
+  const resumo = resumir(itens, orcamento?.desconto);
+  const emissao = new Date(orcamento?.criadoEm || Date.now());
+  const data = (opcoes) => new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', ...opcoes }).format(emissao);
+  const validade = '28 dias';
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
-  const capa = new Image();
-  capa.src = new URL('../img/volta-as-aulas-2027.png', import.meta.url).href;
-  await capa.decode();
-  pdf.addImage(capa,'PNG',24,36,162,162);
-  pdf.setTextColor(0,45,148);
-  pdf.setFontSize(23);
-  pdf.text('Orçamento escolar',105,224,{align:'center'});
-  pdf.addPage();
-  pdf.setFillColor(0,45,148);
-  pdf.rect(0,0,210,23,'F');
-  pdf.setTextColor(255,255,255);
-  pdf.setFontSize(17);
-  pdf.text('Papelaria Futura | Orçamento escolar',14,15);
-  pdf.setTextColor(30,41,59);
-  pdf.setFontSize(10);
-  pdf.text((parcial ? 'Orçamento parcial' : 'Orçamento completo') + (orcamento?.id ? ' • ' + orcamento.id : ''),14,33);
-  pdf.autoTable({startY:40,head:[['Material','Un.','Qtd.','Valor unitário','Subtotal','Status']],
-    body:itens.filter(i => i.status === 'identificado' || i.emFalta || Number.isInteger(i.precoManualCentavos)).map(i => {
-      if (i.status !== 'identificado') return ['', '', '', dinheiro(i.precoManualCentavos), '', i.emFalta ? 'Em falta' : 'Preço manual'];
-      return [i.nome || i.texto,i.unidade || '—',qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? '—' : dinheiro(i.subtotalCentavos),i.emFalta ? 'Em falta' : 'Disponível'];
+
+  pdf.autoTable({
+    margin:margens, startY:margens.top, theme:'grid',
+    body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
+      'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
+    styles:{fontSize:10,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
+    columnStyles:{0:{cellWidth:104}},
+  });
+
+  const linhas = itens.filter(i => i.status === 'identificado' || i.emFalta || Number.isInteger(i.precoManualCentavos));
+  pdf.autoTable({
+    margin:margens, startY:pdf.lastAutoTable.finalY + 7, theme:'grid',
+    head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
+    body:linhas.map((i, indice) => {
+      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos), ''];
+      return [indice + 1, (i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || '—',
+        qtd(i.quantidade), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
-    foot:[['Subtotal', '', '', '',dinheiro(resumo.subtotalCentavos),''],['Desconto', '', '', '',dinheiro(resumo.descontoCentavos),''],['Total', '', '', '',dinheiro(resumo.totalCentavos),'']],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
-  pdf.autoTable({startY:pdf.lastAutoTable.finalY+8,head:[['Legenda']],body:[
-    ['Disponível: item do catálogo incluído no total.'],
-    ['Em falta: item indisponível, fora do total.'],
-    ['Preço manual: valor unitário informado na revisão; entra no total quando há quantidade e o item não está em falta.'],
-  ],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
+    styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
+    bodyStyles:{fillColor:[235,243,254]},
+    alternateRowStyles:{fillColor:[244,248,254]},
+    headStyles:{fillColor:azul,halign:'center',valign:'middle'},
+    columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:44},2:{cellWidth:19},3:{cellWidth:22,halign:'center'},
+      4:{cellWidth:22,halign:'center'},5:{cellWidth:32,halign:'right'},6:{cellWidth:36,halign:'right',fontStyle:'bold'}},
+  });
+
+  const valorTotal = [parcial ? 'TOTAL PARCIAL' : 'VALOR TOTAL', dinheiro(resumo.totalCentavos)];
+  if (resumo.descontoCentavos) valorTotal.push('Subtotal: ' + dinheiro(resumo.subtotalCentavos), 'Desconto: ' + dinheiro(resumo.descontoCentavos));
+  pdf.autoTable({
+    margin:margens, startY:pdf.lastAutoTable.finalY + 6, theme:'grid', rowPageBreak:'avoid',
+    body:[[valorTotal.join('\n'), 'VÁLIDO POR\n' + validade, 'LUZIÂNIA/GO\n' + data({dateStyle:'long'})]],
+    styles:{fontSize:10,textColor:azul,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
+  });
+
+  const legenda = [];
+  if (linhas.some(i => i.emFalta)) legenda.push('Em falta: item indisponível, fora do total.');
+  if (linhas.some(i => i.status !== 'identificado' && Number.isInteger(i.precoManualCentavos))) legenda.push('Preço sem descrição: valor unitário informado manualmente.');
+  if (orcamento?.elaboradoPor) legenda.unshift('Elaborado por: ' + orcamento.elaboradoPor);
+  if (legenda.length) pdf.autoTable({
+    margin:margens, startY:pdf.lastAutoTable.finalY + 4, theme:'plain',
+    body:legenda.map(linha => [linha]), styles:{fontSize:8,cellPadding:1.2},
+  });
+
+  for (let pagina = 1; pagina <= pdf.getNumberOfPages(); pagina++) {
+    pdf.setPage(pagina);
+    pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
+    pdf.addImage(artes[1], 'PNG', 0, altura - alturaArte(artes[1]), largura, alturaArte(artes[1]), 'rodape-escolar');
+  }
   return pdf;
 }
 
