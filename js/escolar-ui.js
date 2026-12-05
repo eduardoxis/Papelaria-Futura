@@ -18,20 +18,39 @@ function baixar(blob,nome) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),60000);
 }
-function pdfOrcamento(itens,avisos,orcamento) {
+async function pdfOrcamento(itens,avisos,orcamento) {
   if (!window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão.');
   const pdf = new window.jspdf.jsPDF();
   if (!pdf.autoTable) throw new Error('O gerador de tabelas do PDF está indisponível.');
   const resumo = resumir(itens);
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
-  pdf.setFontSize(18);
-  pdf.text('Papelaria Futura | Orçamento escolar',14,19);
+  const capa = new Image();
+  capa.src = new URL('../img/volta-as-aulas-2027.png', import.meta.url).href;
+  await capa.decode();
+  pdf.addImage(capa,'PNG',24,36,162,162);
+  pdf.setTextColor(0,45,148);
+  pdf.setFontSize(23);
+  pdf.text('Orçamento escolar',105,224,{align:'center'});
+  pdf.addPage();
+  pdf.setFillColor(0,45,148);
+  pdf.rect(0,0,210,23,'F');
+  pdf.setTextColor(255,255,255);
+  pdf.setFontSize(17);
+  pdf.text('Papelaria Futura | Orçamento escolar',14,15);
+  pdf.setTextColor(30,41,59);
   pdf.setFontSize(10);
-  pdf.text((parcial ? 'Orçamento parcial' : 'Orçamento completo') + (orcamento?.id ? ' • ' + orcamento.id : ''),14,27);
-  pdf.autoTable({startY:34,head:[['Material','Un.','Qtd.','Valor unitário','Subtotal','Status']],
-    body:itens.map(i => [i.nome || i.texto,i.unidade || '—',qtd(i.quantidade),dinheiro(i.valorCentavos),dinheiro(i.subtotalCentavos),statusItem[i.status]]),
+  pdf.text((parcial ? 'Orçamento parcial' : 'Orçamento completo') + (orcamento?.id ? ' • ' + orcamento.id : ''),14,33);
+  pdf.autoTable({startY:40,head:[['Material','Un.','Qtd.','Valor unitário','Subtotal','Status']],
+    body:itens.filter(i => i.status === 'identificado' || i.emFalta || Number.isInteger(i.precoManualCentavos)).map(i => {
+      if (i.status !== 'identificado') return ['', '', '', dinheiro(i.precoManualCentavos), '', i.emFalta ? 'Em falta' : 'Preço manual'];
+      return [i.nome || i.texto,i.unidade || '—',qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? '—' : dinheiro(i.subtotalCentavos),i.emFalta ? 'Em falta' : 'Disponível'];
+    }),
     foot:[['Total', '', '', '',dinheiro(resumo.totalCentavos),'']],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
-  if (avisos.length) pdf.autoTable({startY:pdf.lastAutoTable.finalY+8,head:[['Páginas que precisam de revisão']],body:avisos.map(a => [a]),styles:{fontSize:9}});
+  pdf.autoTable({startY:pdf.lastAutoTable.finalY+8,head:[['Legenda']],body:[
+    ['Disponível: item do catálogo incluído no total.'],
+    ['Em falta: item indisponível, fora do total.'],
+    ['Preço manual: valor unitário informado na revisão; entra no total quando há quantidade e o item não está em falta.'],
+  ],styles:{fontSize:9},headStyles:{fillColor:[0,45,148]}});
   return pdf;
 }
 
@@ -77,14 +96,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const parcial = r.confirmados < r.totalItens || estado.avisos.length;
     const semEdicao = !podeEditar();
     const linhas = itens => itens.map(i => [
-      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),dinheiro(i.valorCentavos),dinheiro(i.subtotalCentavos),
-      `<span class="es-status ${i.status}">${statusItem[i.status]}</span>`,
+      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
+      `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
       btn(semEdicao ? 'Ver detalhes' : 'Revisar','revisar','',dados(i.id)) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
     ]);
     const cab = ['Produto','Unidade','Qtd.','Valor unitário','Subtotal','Status','Ações'];
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
-    const identificados = estado.itens.filter(i => i.status === 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
       ${!estado.orcamento ? `<section class="es-painel">
@@ -111,10 +129,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
           ${[['Materiais',r.totalItens],['Identificados',r.confirmados],['A confirmar',r.confirmar],['Não identificados',r.naoIdentificados],
           [parcial?'Orçamento parcial':'Total do orçamento',dinheiro(r.totalCentavos)]].map(([rotulo,v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')}
         </section>
-        <section class="es-painel"><div class="es-cab-linha"><h2>Materiais identificados</h2>${semEdicao?'':btn('Consolidar repetidos','consolidar')}</div>
-          ${identificados.length?tabela(cab,linhas(identificados)):nota('Nenhum material identificado.')}</section>
+        <section class="es-painel"><div class="es-cab-linha"><h2>Planilha do orçamento</h2>${semEdicao?'':btn('Consolidar repetidos','consolidar')}</div>
+          <div class="table-wrap">${tabela(cab,linhas(estado.itens))}</div></section>
         ${pendentes.length ? `<section class="es-painel" id="es-pendencias" tabindex="-1"><h2>Produtos não identificados</h2>
-          ${nota('Revise os materiais pendentes para incluí-los no total.')}${tabela(cab,linhas(pendentes))}</section>` : ''}
+          ${nota('Revise estes materiais na planilha acima. Seus nomes ficam no sistema.')}<ul>${pendentes.map(i => `<li>${esc(i.texto)}${semEdicao ? '' : btn('Revisar','revisar','',dados(i.id))}</li>`).join('')}</ul></section>` : ''}
         <section class="es-painel es-final">
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
@@ -217,6 +235,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       ${semEdicao ? '' : `<label>Pesquisar no catálogo <input class="es-pesquisar-material" type="search" placeholder="Digite o nome do produto"></label>
       <label>Produto cadastrado <select name="produto"></select></label>
       <p class="es-nota es-unidade-venda"></p>
+      <label>Preço unitário manual para item sem associação <input name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
+      <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
       ${isAdmin&&item?.original?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar associação para próximas listas</label>`:''}
       <button class="es-btn es-primario" type="submit">Aplicar alteração</button>`}
       </form>`;
@@ -251,7 +271,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (!p && antigo?.produtoId && antigo.produtoId === d.get('produto')) p = {...antigo,id:antigo.produtoId};
     if (p && !q) throw new Error('Confirme a quantidade antes de associar o produto.');
     if (!antigo && estado.itens.length >= MAX_ITENS) throw new Error('O orçamento aceita até 150 materiais.');
-    const novo = { id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || null };
+    const precoManual = d.get('precoManual').trim();
+    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || null };
     if (p) {
       const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
@@ -266,6 +287,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
         Object.assign(novo,{...candidato,id:novo.id});
       } else Object.assign(novo,{status:candidato.status === 'identificado' ? 'confirmar' : candidato.status,
         sugestoes:candidato.sugestoes,motivo:candidato.motivo || 'Confirme a associação sugerida.'});
+    }
+    if (novo.status !== 'identificado' && novo.precoManualCentavos != null) {
+      novo.valorCentavos = novo.precoManualCentavos;
+      novo.subtotalCentavos = q ? subtotal(q,novo.precoManualCentavos) : null;
     }
     if (antigo) estado.itens = estado.itens.map(i => i.id===antigo.id ? novo : i);
     else estado.itens.push(novo);
@@ -312,7 +337,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   function consolidar() {
     const mapa = new Map(), resultado = [];
     for (const item of estado.itens) {
-      const chave = JSON.stringify([item.produtoId,item.unidade,item.valorCentavos]);
+      const chave = JSON.stringify([item.produtoId,item.unidade,item.valorCentavos,Boolean(item.emFalta)]);
       const outro = item.produtoId && mapa.get(chave);
       if (!outro || outro.quantidade+item.quantidade>10000000) {
         const copia = {...item};
@@ -329,7 +354,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
   async function compartilhar() {
-    const arquivo = new File([pdfOrcamento(estado.itens,estado.avisos,estado.orcamento).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+    const arquivo = new File([(await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento)).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
     if (navigator.canShare?.({files:[arquivo]})) {
       try { await navigator.share({files:[arquivo],title:'Orçamento escolar'}); }
       catch(e) { if (e.name!=='AbortError') throw e; }
@@ -364,10 +389,15 @@ export function iniciarEscolar(isAdmin,endpoint) {
     pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
     'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
     salvar,
-    pdf:() => baixar(pdfOrcamento(estado.itens,estado.avisos,estado.orcamento).output('blob'),'orcamento-escolar.pdf'),
+    pdf:async () => {
+      const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
+      baixar(pdf.output('blob'),'orcamento-escolar.pdf');
+      const pendentes = estado.itens.filter(i => i.status !== 'identificado');
+      if (pendentes.length) document.getElementById('es-pendencias')?.focus();
+    },
     compartilhar,
-    imprimir:() => {
-      const pdf = pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
+    imprimir:async () => {
+      const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
       pdf.autoPrint();
       const blob = pdf.output('blob'), url = URL.createObjectURL(blob);
       if (!window.open(url,'_blank')) abrirBlob(blob,'orcamento-escolar.pdf');

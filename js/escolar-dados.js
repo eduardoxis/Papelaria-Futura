@@ -20,7 +20,8 @@ export function itemEscolar(valor) {
   const id = valor.id ?? crypto.randomUUID();
   if (!idValido(id)) throw new Error('Identificador de material inválido.');
   const produtoId = quantidade && idValido(valor.produtoId) ? valor.produtoId : null;
-  return {id,texto,quantidade:quantidade ?? null,produtoId,
+  const precoManualCentavos = Number.isSafeInteger(valor.precoManualCentavos) && valor.precoManualCentavos >= 0 && valor.precoManualCentavos <= 1000000 ? valor.precoManualCentavos : null;
+  return {id,texto,quantidade:quantidade ?? null,produtoId,emFalta:valor.emFalta === true,precoManualCentavos,
     original:typeof valor.original === 'string' ? valor.original.slice(0,300) : '',
     unidade:typeof valor.unidade === 'string' ? valor.unidade.slice(0,24) : null,
     motivo:typeof valor.motivo === 'string' ? valor.motivo.slice(0,180) : '',
@@ -33,7 +34,8 @@ export function aplicarPrecos(itens,precos) {
   return itens.map(valor => {
     const item = itemEscolar(valor);
     const p = precos.get(item.produtoId);
-    if (!p) return {...item,produtoId:null,motivo:item.motivo || 'Material pendente de revisão.'};
+    if (!p) return {...item,produtoId:null,valorCentavos:item.precoManualCentavos,
+      subtotalCentavos:item.quantidade && item.precoManualCentavos != null ? subtotal(item.quantidade,item.precoManualCentavos) : null,motivo:item.motivo || 'Material pendente de revisão.'};
     return {...item,nome:p.nome,unidade:p.unidade,valorCentavos:p.valorCentavos,status:'identificado',motivo:'',
       subtotalCentavos:subtotal(item.quantidade,p.valorCentavos)};
   });

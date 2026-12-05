@@ -45,3 +45,16 @@ test('calcula com os preços protegidos e ignora preços enviados no material',(
   assert.equal(aplicarPrecos([item],new Map())[0].status,'nao_identificado');
   assert.throws(()=>aplicarPrecos([{...item,quantidade:Infinity}],historico),/Quantidade inválida/);
 });
+
+test('preserva disponibilidade e preço manual sem alterar o preço do catálogo', () => {
+  const produto = catalogo[0];
+  const itens = aplicarPrecos([
+    {texto:'Produto em falta',quantidade:2000,produtoId:produto.id,emFalta:true,precoManualCentavos:1},
+    {texto:'Material sem associação',quantidade:2000,precoManualCentavos:370},
+  ],new Map([[produto.id,produto]]));
+  assert.equal(itens[0].emFalta,true);
+  assert.equal(itens[0].valorCentavos,produto.valorCentavos);
+  assert.equal(itens[1].status,'nao_identificado');
+  assert.equal(itens[1].valorCentavos,370);
+  assert.equal(resumir(itens).totalCentavos,740);
+});

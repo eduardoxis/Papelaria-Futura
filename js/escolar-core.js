@@ -143,5 +143,5 @@ export function resumir(itens) {
   const confirmados = itens.filter(i => i.status === 'identificado').length;
   const confirmar = itens.filter(i => i.status === 'confirmar').length;
   return { totalItens:itens.length, confirmados, confirmar, naoIdentificados:itens.length-confirmados-confirmar,
-    totalCentavos:itens.reduce((total,item) => total + (item.subtotalCentavos ?? 0),0) };
+    totalCentavos:itens.reduce((total,item) => total + (item.emFalta ? 0 : item.subtotalCentavos ?? 0),0) };
 }
