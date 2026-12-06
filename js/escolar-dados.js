@@ -278,12 +278,13 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
         return {id:ref.id,versao:1};
       });
     },
-    async orcamentos({cursor,apenasMeus},_sinal,usuario) {
+    async orcamentos({cursor,apenasMeus,tamanho},_sinal,usuario) {
       const filtros = !isAdmin || apenasMeus ? [where('dono','==',usuario.uid)] : [];
       filtros.push(orderBy('criadoEm','desc'));
       if (cursor) filtros.push(startAfter(await obter(doc(refs.orcamentos,cursor))));
-      const snap = await listar(query(refs.orcamentos,...filtros,limit(21)));
-      return {registros:await Promise.all(snap.docs.slice(0,20).map(lerOrcamento)),proximo:snap.size>20?snap.docs[19].id:null};
+      const porPagina = tamanho === 15 ? 15 : 20;
+      const snap = await listar(query(refs.orcamentos,...filtros,limit(porPagina+1)));
+      return {registros:await Promise.all(snap.docs.slice(0,porPagina).map(lerOrcamento)),proximo:snap.size>porPagina?snap.docs[porPagina-1].id:null};
     },
     async orcamento({id}) {
       return lerOrcamento(await obter(doc(refs.orcamentos,id)));

@@ -1,5 +1,7 @@
 import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
+import { startListLoading } from './loading.js';
+import { montarPaginacao } from './paginacao.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -762,12 +764,23 @@ export function iniciarEscolar(isAdmin,endpoint) {
       } finally { botao.disabled=false; }
     });
   });
-  async function carregarRegistros(cursor) {
-    const r=await endpoint('orcamentos',{cursor});
-    estado.registros=cursor ? [...estado.registros,...r.registros] : r.registros;
-    estado.cursor=r.proximo;
-    estado.registros.sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
-    renderRegistros();
+  let paginaRegistros = 1;
+  let cursoresRegistros = [null];
+  async function carregarRegistros(pagina = 1) {
+    const alvo = registrosPage.querySelector('#es-listas-pagina');
+    const concluir = startListLoading(alvo,'Carregando orçamentos escolares');
+    try {
+      const r = await endpoint('orcamentos',{cursor:cursoresRegistros[pagina-1],tamanho:15});
+      if (!alvo.isConnected) return;
+      estado.registros = r.registros;
+      estado.cursor = r.proximo;
+      cursoresRegistros[pagina] = r.proximo;
+      cursoresRegistros.length = pagina + 1;
+      paginaRegistros = pagina;
+      renderRegistros();
+    } finally {
+      await concluir();
+    }
   }
   function renderRegistros() {
     const form = registrosPage.querySelector(".es-filtros-registros");
@@ -778,8 +791,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const dia = diaLista.format(new Date(o.criadoEm));
       return [o.cliente,o.colegio,o.turma].some(valor => normalizar(valor).includes(busca)) && (!inicio || dia >= inicio) && (!fim || dia <= fim);
     });
-    registrosPage.querySelector(".es-resultados-registros").innerHTML = htmlOrcamentos(registros, true) +
-      (estado.cursor ? nota("Os filtros se aplicam às listas carregadas.") + btn("Carregar mais","mais","",dados(estado.cursor)) : "");
+    const alvo = registrosPage.querySelector('#es-listas-pagina');
+    alvo.innerHTML = htmlOrcamentos(registros,true) +
+      (busca || inicio || fim ? nota('Os filtros se aplicam à página atual.') : '');
+    montarPaginacao(alvo,{pagina:paginaRegistros,anterior:paginaRegistros>1,proxima:Boolean(estado.cursor),itens:registros},
+      passo => carregarRegistros(passo ? paginaRegistros+passo : 1));
   }
   registrosPage.addEventListener("submit", evento => {
     if (!evento.target.matches(".es-filtros-registros")) return;
@@ -816,7 +832,6 @@ export function iniciarEscolar(isAdmin,endpoint) {
       baixar(pdf.output("blob"),"orcamento-escolar.pdf");
     },
     atualizar:() => carregarRegistros(),
-    mais:carregarRegistros,
     'abrir-orcamento':async (id) => {
       const orcamento=await endpoint('orcamento',{id});
       estado.arquivos=[];
@@ -837,7 +852,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <div class="filter-bar"><label class="filter-periodo"><span class="field-label">Data inicial</span><input type="date" class="filter-input filter-input--date" name="inicio"></label>
         <label class="filter-periodo"><span class="field-label">Data final</span><input type="date" class="filter-input filter-input--date" name="fim"></label>
         <button class="btn-secondary" type="submit">Filtrar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div></form>
-        <section class="card es-resultados-registros">Carregando listas salvas…</section>`;
+        <section class="card es-resultados-registros"><div id="es-listas-pagina"></div></section>`;
+      cursoresRegistros = [null];
+      estado.registros = [];
+      estado.cursor = null;
+      paginaRegistros = 1;
       executar(registrosPage,() => carregarRegistros());
     }
   });
