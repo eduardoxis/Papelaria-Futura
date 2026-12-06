@@ -5,7 +5,7 @@ import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dinheiro = (c) => Number.isInteger(c) ? moeda.format(c/100) : '—';
 const qtd = (n) => n ? (n/1000).toLocaleString('pt-BR',{maximumFractionDigits:3}) : '—';
-const btn = (texto,acao,classe='',extra='') => `<button type="button" class="es-btn ${classe}" data-es="${acao}" ${extra}>${texto}</button>`;
+const btn = (texto,acao,classe='',extra='') => `<button type="button" class="${classe.startsWith('btn-') ? classe : 'es-btn ' + classe}" data-es="${acao}" ${extra}>${texto}</button>`;
 const statusItem = {identificado:'Identificado',confirmar:'Necessita confirmação',nao_identificado:'Não identificado'};
 const nota = (msg) => `<p class="es-nota">${esc(msg)}</p>`;
 const tabela = (cab,linhas) => `<table class="es-tabela"><thead><tr>${cab.map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${linhas.map(valores => `<tr>${valores.map((v,i) => `<td data-rotulo="${esc(cab[i])}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -106,8 +106,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     regiao.dataset.erro = erro ? 'true' : 'false';
   }
   function montar(pagina,titulo,descricao) {
-    pagina.innerHTML = `<div class="${pagina === registrosPage ? "es-historico-padrao" : "es-wrap"}"><header class="page-header"><div><h2 class="page-title">${titulo}</h2><p class="page-subtitle">${descricao}</p></div>${pagina === registrosPage ? '<button type="button" class="btn-primary" data-es="nova-lista"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg><span>Nova lista</span></button>' : pagina === cliente && isAdmin ? '<button type="button" class="btn-secondary" data-es="listas-salvas">Listas salvas</button>' : ""}</header>
-      <div class="es-feedback" role="status" aria-live="polite"></div><div class="${pagina === registrosPage ? "es-corpo es-corpo-padrao" : "es-corpo"}"></div></div>`;
+    pagina.innerHTML = `<div class="${pagina === registrosPage || pagina === cliente ? "es-editor-padrao" : "es-wrap"}"><header class="page-header"><div><h2 class="page-title">${titulo}</h2><p class="page-subtitle">${descricao}</p></div>${pagina === registrosPage ? '<button type="button" class="btn-primary" data-es="nova-lista"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg><span>Nova lista</span></button>' : pagina === cliente && isAdmin ? '<button type="button" class="btn-secondary" data-es="listas-salvas">Listas salvas</button>' : ""}</header>
+      <div class="es-feedback" role="status" aria-live="polite"></div><div class="${pagina === registrosPage || pagina === cliente ? "es-corpo es-corpo-padrao" : "es-corpo"}"></div></div>`;
   }
   montar(cliente,'Listas Escolares','Envie sua lista para calcular o orçamento com os preços da Papelaria Futura.');
   if (isAdmin) {
@@ -127,10 +127,12 @@ export function iniciarEscolar(isAdmin,endpoint) {
       regiao.querySelector('small').textContent = estado.progresso.detalhe;
     }
   }
+  const svgVoltar = "<svg aria-hidden=\"true\" viewBox=\"0 0 20 20\" fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z\" clip-rule=\"evenodd\"/></svg>";
   function renderCliente() {
     const r = resumir(estado.itens,estado.orcamento?.desconto);
-    const parcial = r.confirmados < r.totalItens || estado.avisos.length;
     const semEdicao = !podeEditar();
+    const topo = cliente.querySelector('.page-header');
+    topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
     const linhas = itens => itens.map((i,indice) => [indice+1,
       esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
@@ -141,7 +143,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.numero ?? estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
-      <section class="es-painel es-form" aria-label="Dados da lista">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label>${rotulo}<input maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</section>
+      <section class="card" aria-label="Dados do cliente"><h3 class="card-section-title">Dados do Cliente</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
       ${!estado.orcamento ? `<section class="es-painel">
         <div class="es-upload" data-soltar>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
@@ -162,12 +164,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <ul>${estado.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
         ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
       ${estado.itens.length ? `
-        <section class="es-resumo" aria-label="Resumo do orçamento">
-          ${[['Materiais',r.totalItens],['Identificados',r.confirmados],['A confirmar',r.confirmar],['Não identificados',r.naoIdentificados],
-          [parcial?'Orçamento parcial':'Total do orçamento',dinheiro(r.totalCentavos)]].map(([rotulo,v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')}
-        </section>
-        <section class="es-painel"><div class="es-cab-linha"><h2>Planilha do orçamento</h2>${semEdicao?'':btn('Consolidar repetidos','consolidar')}</div>
-          <div class="table-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"')}</div>
+        <section class="card"><div class="es-cab-linha"><h3 class="card-section-title">Itens da lista</h3><div class="es-acoes">${semEdicao ? '' : btn('+ Adicionar material','adicionar','btn-secondary') + btn('Consolidar repetidos','consolidar','btn-ghost')}</div></div>
+          <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"').replace('</table>','<tfoot><tr class="total-row"><td colspan="5" class="total-label">VALOR TOTAL DA LISTA</td><td class="total-value">'+dinheiro(r.totalCentavos)+'</td><td colspan="2"></td></tr></tfoot></table>')}</div>
           <div class="cotacao-desconto" aria-label="Desconto do orçamento escolar">
             ${isAdmin && !semEdicao && estado.orcamento ? `<form class="cotacao-desconto-campos es-desconto-form">
               <label class="field">Desconto no orçamento<select name="tipo" class="field-input field-input--plain"><option value="real">Em reais (R$)</option><option value="percentual" ${estado.orcamento.desconto?.tipo === 'percentual' ? 'selected' : ''}>Em percentual (%)</option></select></label>
@@ -182,10 +180,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
           <div class="es-acoes">
-          ${semEdicao?'':btn('Salvar orçamento','salvar','es-primario')}
-          ${semEdicao?'':btn('Adicionar material','adicionar')}
           ${pendentes.length || estado.avisos.length ? btn('Revisar pendências','pendencias') : ''}
-          ${btn('Baixar PDF','pdf')}${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
+          ${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
           ${isAdmin && estado.orcamento && !semEdicao ? btn('Atualizar preços do orçamento','reprecificar') + btn('Finalizar','finalizar') + btn('Cancelar orçamento','cancelar-orcamento') : ''}
           ${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}
           ${estado.orcamento ? btn('Excluir orçamento','excluir-orcamento','es-discreto') : ''}</div>
