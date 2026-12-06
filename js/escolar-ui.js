@@ -132,7 +132,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const r = resumir(estado.itens,estado.orcamento?.desconto);
     const semEdicao = !podeEditar();
     const topo = cliente.querySelector('.page-header');
-    topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
+    topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">Listas Escolares</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}</div>`;
     const linhas = itens => itens.map((i,indice) => [indice+1,
       esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
@@ -143,7 +143,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.numero ?? estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
-      <section class="card" aria-label="Dados do cliente"><h3 class="card-section-title">Dados do Cliente</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
+      <div class="es-faixa-dados"><section class="card" aria-label="Dados da lista"><h3 class="card-section-title">Dados da lista</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
+        ${estado.itens.length ? `<section class="card es-resumo es-resumo-faixa" aria-label="Resumo do orçamento">${[['Materiais',r.totalItens],['Identificados',r.confirmados],['A confirmar',r.confirmar],['Não identificados',r.naoIdentificados],[r.confirmados < r.totalItens || estado.avisos.length ? 'Orçamento parcial' : 'Total do orçamento',dinheiro(r.totalCentavos)]].map(([rotulo,valor])=>`<div><span>${rotulo}</span><strong>${valor}</strong></div>`).join('')}</section>` : ''}</div>
       ${!estado.orcamento ? `<section class="es-painel">
         <div class="es-upload" data-soltar>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
@@ -164,9 +165,9 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <ul>${estado.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
         ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
       ${estado.itens.length ? `
-        <section class="card"><div class="es-cab-linha"><h3 class="card-section-title">Itens da lista</h3><div class="es-acoes">${semEdicao ? '' : btn('+ Adicionar material','adicionar','btn-secondary') + btn('Consolidar repetidos','consolidar','btn-ghost')}</div></div>
+        <section class="card"><div class="es-cab-linha"><h3 class="card-section-title">Planilha do orçamento</h3><div class="es-acoes">${semEdicao ? '' : btn('Consolidar repetidos','consolidar','btn-secondary')}</div></div>
           <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"').replace('</table>','<tfoot><tr class="total-row"><td colspan="5" class="total-label">VALOR TOTAL DA LISTA</td><td class="total-value">'+dinheiro(r.totalCentavos)+'</td><td colspan="2"></td></tr></tfoot></table>')}</div>
-          <div class="cotacao-desconto" aria-label="Desconto do orçamento escolar">
+          <div class="cotacao-desconto es-desconto-lado" aria-label="Desconto do orçamento escolar">
             ${isAdmin && !semEdicao && estado.orcamento ? `<form class="cotacao-desconto-campos es-desconto-form">
               <label class="field">Desconto no orçamento<select name="tipo" class="field-input field-input--plain"><option value="real">Em reais (R$)</option><option value="percentual" ${estado.orcamento.desconto?.tipo === 'percentual' ? 'selected' : ''}>Em percentual (%)</option></select></label>
               <label class="field">Valor do desconto<input class="field-input field-input--plain" name="valor" inputmode="decimal" value="${(estado.orcamento.desconto?.valor ?? 0)/100}" required></label>
@@ -181,12 +182,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
           <div class="es-acoes">
           ${pendentes.length || estado.avisos.length ? btn('Revisar pendências','pendencias') : ''}
-          ${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
+          ${semEdicao ? '' : btn('Salvar orçamento','salvar','btn-primary') + btn('Adicionar material','adicionar','btn-secondary')}
+          ${btn('Baixar PDF','pdf','btn-secondary')}${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
           ${isAdmin && estado.orcamento && !semEdicao ? btn('Atualizar preços do orçamento','reprecificar') + btn('Finalizar','finalizar') + btn('Cancelar orçamento','cancelar-orcamento') : ''}
           ${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}
           ${estado.orcamento ? btn('Excluir orçamento','excluir-orcamento','es-discreto') : ''}</div>
         </section>` : estado.orcamento ? `<section class="es-painel"><div class="es-acoes">${semEdicao?'':btn('Adicionar material','adicionar','es-primario')}${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}${btn('Nova lista','nova')}${btn('Excluir orçamento','excluir-orcamento')}</div></section>` : ''}
-      <section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn('Carregar histórico','meus')}</div><div class="es-historico"></div></section>
+      ${!estado.orcamento && !isAdmin ? `<section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn('Carregar histórico','meus')}</div><div class="es-historico"></div></section>` : ''}
       <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
     desenharProgresso();
   }
