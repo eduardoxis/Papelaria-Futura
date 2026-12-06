@@ -171,3 +171,14 @@
 .es-pendencias-lista > li + li { border-top:1px solid var(--gray-200); }
 .es-pendencias-lista > li > strong { min-width:0; overflow-wrap:anywhere; font-size:var(--text-sm); }
 .es-pendencias-lista .btn-action { flex:none; margin-inline-start:auto; }
+
+/* Filtrar e navegar entre páginas usam o mesmo tamanho de botão. */
+#page-orcamentos-escolares .es-filtrar-listas,
+#es-listas-paginaPaginador > button[data-pag="-1"],
+#es-listas-paginaPaginador > button[data-pag="1"] {
+  box-sizing: border-box;
+  width: 112px;
+  min-height: 44px;
+  justify-content: center;
+  padding-inline: 12px;
+}

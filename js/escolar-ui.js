@@ -851,7 +851,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <button class="btn-secondary" type="submit">Buscar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div>
         <div class="filter-bar"><label class="filter-periodo"><span class="field-label">Data inicial</span><input type="date" class="filter-input filter-input--date" name="inicio"></label>
         <label class="filter-periodo"><span class="field-label">Data final</span><input type="date" class="filter-input filter-input--date" name="fim"></label>
-        <button class="btn-secondary" type="submit">Filtrar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div></form>
+        <button class="btn-secondary es-filtrar-listas" type="submit">Filtrar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div></form>
         <section class="card es-resultados-registros"><div id="es-listas-pagina"></div></section>`;
       cursoresRegistros = [null];
       estado.registros = [];
