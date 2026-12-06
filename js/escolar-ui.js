@@ -11,6 +11,8 @@ const nota = (msg) => `<p class="es-nota">${esc(msg)}</p>`;
 const tabela = (cab,linhas) => `<table class="es-tabela"><thead><tr>${cab.map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${linhas.map(valores => `<tr>${valores.map((v,i) => `<td data-rotulo="${esc(cab[i])}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const dados = (id) => `data-id="${esc(id)}"`;
 const novaId = () => crypto.randomUUID();
+const dataLista = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeZone:"America/Sao_Paulo"});
+const diaLista = new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:"America/Sao_Paulo"});
 
 function baixar(blob,nome) {
   const url = URL.createObjectURL(blob);
@@ -106,7 +108,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     regiao.dataset.erro = erro ? 'true' : 'false';
   }
   function montar(pagina,titulo,descricao) {
-    pagina.innerHTML = `<div class="es-wrap"><header class="es-cab"><h1>${titulo}</h1><p>${descricao}</p></header>
+    pagina.innerHTML = `<div class="es-wrap"><header class="page-header"><div><h2 class="page-title">${titulo}</h2><p class="page-subtitle">${descricao}</p></div>${pagina === registrosPage ? '<button type="button" class="btn-primary" data-es="nova-lista">+ Nova lista</button>' : pagina === cliente && isAdmin ? '<button type="button" class="btn-secondary" data-es="listas-salvas">Listas salvas</button>' : ""}</header>
       <div class="es-feedback" role="status" aria-live="polite"></div><div class="es-corpo"></div></div>`;
   }
   montar(cliente,'Listas Escolares','Envie sua lista para calcular o orçamento com os preços da Papelaria Futura.');
@@ -490,6 +492,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (controle && func) executar(pagina,() => func(controle.dataset.id));
     });
   }
+  clienteAcoes["listas-salvas"] = () => window.navegar("orcamentos-escolares");
   acionar(cliente,clienteAcoes);
   cliente.addEventListener('change',e => {
     const el=e.target;
@@ -540,11 +543,15 @@ export function iniciarEscolar(isAdmin,endpoint) {
 
   function htmlOrcamentos(registros) {
     if (!registros.length) return nota('Nenhum orçamento encontrado.');
-    return tabela(['Orçamento','Cliente','Data','Materiais','Identificados','Pendentes','Valor','Status','Ações'],registros.map(o => [
-      esc(o.id),esc(o.cliente || '—'),new Date(o.criadoEm).toLocaleString('pt-BR'),o.resumo.totalItens,o.resumo.confirmados,
-      o.resumo.totalItens-o.resumo.confirmados,dinheiro(o.resumo.totalCentavos),esc(o.status),
-      btn('Abrir','abrir-orcamento','',dados(o.id)),
-    ]));
+    return `<div class="table-wrap"><table class="data-table"><thead><tr>
+      <th>Cliente</th><th>Data</th><th class="col-right">Valor total</th><th>Status</th><th class="col-center">Ações</th>
+      </tr></thead><tbody>${registros.map(o => `<tr>
+        <td><strong>${esc(o.cliente || "—")}</strong></td><td>${dataLista.format(new Date(o.criadoEm))}</td>
+        <td class="col-right"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
+        <td><span class="es-status ${o.status === "Finalizado" ? "identificado" : "confirmar"}">${esc(o.status)}</span></td>
+        <td><div class="es-acoes"><button type="button" class="btn-ghost" data-es="abrir-orcamento" ${dados(o.id)}>Abrir</button>
+          ${isAdmin ? `<button type="button" class="btn-secondary" data-es="pdf-salvo" ${dados(o.id)}>PDF</button>` : ""}</div></td>
+      </tr>`).join("")}</tbody></table></div>`;
   }
   if (!isAdmin) return;
 
@@ -718,10 +725,37 @@ export function iniciarEscolar(isAdmin,endpoint) {
     estado.registros=cursor ? [...estado.registros,...r.registros] : r.registros;
     estado.cursor=r.proximo;
     estado.registros.sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
-    corpo(registrosPage).innerHTML=`<section class="es-painel"><div class="es-cab-linha"><h2>Histórico</h2>${btn('Atualizar','atualizar')}</div>
-      ${htmlOrcamentos(estado.registros)}${estado.cursor?btn('Carregar mais','mais','',dados(estado.cursor)):''}</section>`;
+    renderRegistros();
   }
+  function renderRegistros() {
+    const form = registrosPage.querySelector(".es-filtros-registros");
+    const filtros = new FormData(form);
+    const busca = normalizar(filtros.get("cliente"));
+    const inicio = filtros.get("inicio"), fim = filtros.get("fim");
+    const registros = estado.registros.filter(o => {
+      const dia = diaLista.format(new Date(o.criadoEm));
+      return normalizar(o.cliente).includes(busca) && (!inicio || dia >= inicio) && (!fim || dia <= fim);
+    });
+    registrosPage.querySelector(".es-resultados-registros").innerHTML = htmlOrcamentos(registros) +
+      (estado.cursor ? nota("Os filtros se aplicam às listas carregadas.") + btn("Carregar mais","mais","",dados(estado.cursor)) : "");
+  }
+  registrosPage.addEventListener("submit", evento => {
+    if (!evento.target.matches(".es-filtros-registros")) return;
+    evento.preventDefault();
+    renderRegistros();
+  });
   acionar(registrosPage,{
+    "limpar-filtros":() => { registrosPage.querySelector(".es-filtros-registros").reset(); renderRegistros(); },
+    "nova-lista":() => {
+      if (estado.itens.length && !confirm("Iniciar nova lista e descartar alterações sem salvar?")) return;
+      reset();
+      window.navegar("listas-escolares");
+    },
+    "pdf-salvo":async id => {
+      const o = await endpoint("orcamento",{id});
+      const pdf = await pdfOrcamento(o.itens,o.avisos,o);
+      baixar(pdf.output("blob"),"orcamento-escolar.pdf");
+    },
     atualizar:() => carregarRegistros(),
     mais:carregarRegistros,
     'abrir-orcamento':async (id) => {
@@ -738,7 +772,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
       executar(produtosPage,carregarProdutos);
     }
     if (e.detail.page==='orcamentos-escolares') {
-      corpo(registrosPage).innerHTML=`<section class="es-painel">${btn('Atualizar','atualizar')}</section>`;
+      corpo(registrosPage).innerHTML=`<form class="es-filtros-registros">
+        <div class="filter-bar"><div class="filter-search"><input class="filter-input" name="cliente" type="search" placeholder="Buscar por cliente..." aria-label="Buscar por cliente"></div>
+        <button class="btn-secondary" type="submit">Buscar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div>
+        <div class="filter-bar"><label class="filter-periodo"><span class="field-label">Data inicial</span><input type="date" class="filter-input filter-input--date" name="inicio"></label>
+        <label class="filter-periodo"><span class="field-label">Data final</span><input type="date" class="filter-input filter-input--date" name="fim"></label>
+        <button class="btn-secondary" type="submit">Filtrar</button></div></form>
+        <section class="card es-resultados-registros">Carregando listas salvas…</section>`;
       executar(registrosPage,() => carregarRegistros());
     }
   });
