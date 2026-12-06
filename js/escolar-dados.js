@@ -159,7 +159,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       for (const [r,dados] of partes) tx.set(r,{dados});
       const desconto = corpo.desconto;
       if (desconto && (!['real','percentual'].includes(desconto.tipo) || !Number.isSafeInteger(desconto.valor) || desconto.valor < 0 || desconto.valor > (desconto.tipo === 'percentual' ? 10000 : 1000000))) throw new Error('Desconto inválido.');
-      tx.update(ref,{...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
+      const cadastro = !forcar && corpo.cadastro ? Object.fromEntries(['cliente','colegio','turma']
+        .map(campo => [campo,String(corpo.cadastro[campo] ?? '').trim().slice(0,100)])) : {};
+      tx.update(ref,{...cadastro,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
         (corpo.avisos ?? []).slice(0,40).map(v=>String(v).slice(0,220)),fase:'Em revisão',versao:base.versao+1});
     });
     return lerOrcamento(await obter(ref));
@@ -242,11 +244,19 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       await deleteDoc(doc(refs.associacoes,id));
       return {};
     },
-    async inicio(_corpo,_sinal,usuario) {
-      const ref = doc(refs.orcamentos);
-      await setDoc(ref,{dono:usuario.uid,cliente:nome.slice(0,100),criadoEm:serverTimestamp(),
-        arquivos:[],itens:[],tabela:1,avisos:[],fase:'Processando',versao:1});
-      return {id:ref.id,versao:1};
+    async inicio(corpo,sinal,usuario) {
+      const contador = doc(db,'escolar_contadores','orcamentos');
+      return runTransaction(db,async tx => {
+        const anterior = await tx.get(contador);
+        sinal?.throwIfAborted();
+        const numero = (anterior.data()?.ultimo ?? 0) + 1;
+        if (!Number.isSafeInteger(numero)) throw new Error('Limite da numeração atingido.');
+        const ref = doc(refs.orcamentos,String(numero));
+        tx.set(contador,{ultimo:numero});
+        tx.set(ref,{dono:usuario.uid,numero,cliente:nome.slice(0,100),criadoEm:serverTimestamp(),
+          arquivos:[],itens:[],tabela:1,avisos:[],fase:'Processando',versao:1});
+        return {id:ref.id,versao:1};
+      });
     },
     async orcamentos({cursor,apenasMeus},_sinal,usuario) {
       const filtros = !isAdmin || apenasMeus ? [where('dono','==',usuario.uid)] : [];

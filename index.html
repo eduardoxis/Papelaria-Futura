@@ -1911,7 +1911,8 @@ Minha lista de produtos:
     navItems.forEach(el => {
       el.addEventListener("click", (e) => {
         e.preventDefault();
-        const page = el.dataset.page;
+        const page = isAdmin && el.classList.contains("nav-item") && el.dataset.page === "listas-escolares"
+          ? "orcamentos-escolares" : el.dataset.page;
         if (page) navegar(page, el.dataset.tipoOrcamento || null);
       });
     });

@@ -44,18 +44,18 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   pdf.autoTable({
     margin:margens, startY:margens.top, theme:'grid',
-    body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
-      'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
+    body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + [orcamento?.colegio,orcamento?.turma].filter(Boolean).map(v => '\n' + v).join('') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
+      (orcamento?.numero ? 'LISTA Nº ' + orcamento.numero + '\n' : '') + 'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
     styles:{fontSize:10,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
     columnStyles:{0:{cellWidth:104}},
   });
 
-  const linhas = itens.filter(i => i.status === 'identificado' || i.emFalta || Number.isInteger(i.precoManualCentavos));
+  const linhas = itens;
   pdf.autoTable({
     margin:margens, startY:pdf.lastAutoTable.finalY + 7, theme:'grid',
     head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
-      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos), ''];
+      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
       return [indice + 1, (i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || '—',
         qtd(i.quantidade), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
@@ -75,9 +75,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     styles:{fontSize:10,textColor:azul,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
   });
 
-  const legenda = [];
-  if (linhas.some(i => i.emFalta)) legenda.push('Em falta: item indisponível, fora do total.');
-  if (linhas.some(i => i.status !== 'identificado' && Number.isInteger(i.precoManualCentavos))) legenda.push('Preço sem descrição: valor unitário informado manualmente.');
+  const legenda = ['Legenda: Em falta = indisponível e fora do total. Preço sem descrição = valor manual ou R$ 0,00 se ficar vazio.'];
   if (orcamento?.elaboradoPor) legenda.unshift('Elaborado por: ' + orcamento.elaboradoPor);
   if (legenda.length) pdf.autoTable({
     margin:margens, startY:pdf.lastAutoTable.finalY + 4, theme:'plain',
@@ -96,7 +94,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   const cliente = document.getElementById('page-listas-escolares');
   const produtosPage = document.getElementById('page-produtos-escolares');
   const registrosPage = document.getElementById('page-orcamentos-escolares');
-  const estado = { arquivos:[], itens:[], avisos:[], catalogo:[], orcamento:null, progresso:null, cancelar:null,
+  const estado = { cadastro:{}, arquivos:[], itens:[], avisos:[], catalogo:[], orcamento:null, progresso:null, cancelar:null,
     registros:[], cursor:null, selecionados:new Set(), importacao:null, envio:false, revisaoEm:null, arquivar:false };
   async function executar(pagina,fn) {
     try { await fn(); }
@@ -134,7 +132,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const parcial = r.confirmados < r.totalItens || estado.avisos.length;
     const semEdicao = !podeEditar();
     const linhas = itens => itens.map((i,indice) => [indice+1,
-      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
+      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
       btn(semEdicao ? 'Ver detalhes' : 'Revisar','revisar','',dados(i.id)) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
@@ -142,7 +140,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const cab = ['#','Descrição / Produto','Unid. Medida','Qtd.','Valor Unit.','Valor Total','Situação','Ações'];
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
-      ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
+      ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.numero ?? estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
+      <section class="es-painel es-form" aria-label="Dados da lista">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label>${rotulo}<input maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</section>
       ${!estado.orcamento ? `<section class="es-painel">
         <div class="es-upload" data-soltar>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
@@ -245,7 +244,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       progresso('Calculando valores e registrando orçamento');
       cliente.querySelector('[data-es="cancelar-leitura"]').disabled = true;
       try {
-        estado.orcamento = await endpoint('salvar',{id:inicio.id,versao:inicio.versao,itens:resultado.itens,avisos});
+        estado.orcamento = await endpoint('salvar',{id:inicio.id,versao:inicio.versao,itens:resultado.itens,avisos,cadastro:estado.cadastro});
       } catch (erro) {
         const salvo = await endpoint('orcamento',{id:inicio.id}).catch(() => null);
         if (!salvo || salvo.status === 'Processando') throw erro;
@@ -361,6 +360,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   function carregarOrcamento(o) {
     estado.orcamento=o;
+    estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma};
     estado.itens=o.itens;
     estado.avisos=o.avisos;
     estado.arquivar=false;
@@ -375,7 +375,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Salvando orçamento…');
     try {
       const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
-      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto}));
+      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto,cadastro:estado.cadastro}));
       if (arquivos.length) estado.arquivos=[];
       avisar(cliente,'Orçamento salvo.');
     } finally { estado.envio=false; alterarInputs(true); }
@@ -410,7 +410,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
   }
   function reset() {
-    Object.assign(estado,{arquivos:[],itens:[],avisos:[],orcamento:null,arquivar:false});
+    Object.assign(estado,{cadastro:{},arquivos:[],itens:[],avisos:[],orcamento:null,arquivar:false});
     renderCliente();
     avisar(cliente,'');
   }
@@ -496,11 +496,28 @@ export function iniciarEscolar(isAdmin,endpoint) {
   acionar(cliente,clienteAcoes);
   cliente.addEventListener('change',e => {
     const el=e.target;
+    if (el.matches('.es-preco-na-linha')) {
+      executar(cliente,() => {
+        const item = estado.itens.find(i=>i.id===el.dataset.id);
+        if (!item || !podeEditar() || item.status === 'identificado') return;
+        try {
+          const preco = el.value.trim() ? centavos(el.value) : null;
+          item.precoManualCentavos = item.valorCentavos = preco;
+          item.subtotalCentavos = preco != null && item.quantidade ? subtotal(item.quantidade,preco) : null;
+          el.closest('td').nextElementSibling.textContent = item.emFalta ? '—' : dinheiro(item.subtotalCentavos);
+          avisar(cliente,'Preço atualizado. Salve o orçamento para guardar a alteração.');
+        } catch (erro) {
+          el.value = item.precoManualCentavos == null ? '' : dinheiro(item.precoManualCentavos);
+          throw erro;
+        }
+      });
+    }
     if (el.matches('.es-arquivar')) { estado.arquivar=el.checked; return; }
     if (el.matches('.es-entrada,.es-camera,.es-substituto') && el.files.length) executar(cliente,() => aceitar([...el.files],el.dataset.indice));
     if (el.matches('select[name=produto]')) atualizarUnidade(el.closest('dialog'));
   });
   cliente.addEventListener('input',e => {
+    if (e.target.matches('[data-es-cadastro]')) estado.cadastro[e.target.dataset.esCadastro] = e.target.value;
     if (e.target.matches('.es-pesquisar-material')) {
       const dialog=e.target.closest('dialog');
       renderOpcoes(dialog,e.target.value,dialog.querySelector('select').value);
@@ -546,11 +563,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
     return `<div class="table-wrap"><table class="data-table"><thead><tr>
       <th>Cliente</th><th>Data</th><th class="col-right">Valor total</th><th>Status</th><th class="col-center">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
-        <td><strong>${esc(o.cliente || "—")}</strong></td><td>${dataLista.format(new Date(o.criadoEm))}</td>
+        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong>${o.colegio || o.turma ? `<br><small>${esc([o.colegio,o.turma].filter(Boolean).join(' · '))}</small>` : ''}</td><td>${dataLista.format(new Date(o.criadoEm))}</td>
         <td class="col-right"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
         <td><span class="es-status ${o.status === "Finalizado" ? "identificado" : "confirmar"}">${esc(o.status)}</span></td>
         <td><div class="es-acoes"><button type="button" class="btn-ghost" data-es="abrir-orcamento" ${dados(o.id)}>Abrir</button>
-          ${isAdmin ? `<button type="button" class="btn-secondary" data-es="pdf-salvo" ${dados(o.id)}>PDF</button>` : ""}</div></td>
+          ${isAdmin ? `<button type="button" class="btn-secondary" data-es="pdf-salvo" ${dados(o.id)}>PDF</button><button type="button" class="btn-secondary" data-es="editar-salvo" ${dados(o.id)}>Editar</button><button type="button" class="btn-ghost" data-es="excluir-salvo" ${dados(o.id)}>Excluir</button>` : ""}</div></td>
       </tr>`).join("")}</tbody></table></div>`;
   }
   if (!isAdmin) return;
@@ -750,6 +767,23 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (estado.itens.length && !confirm("Iniciar nova lista e descartar alterações sem salvar?")) return;
       reset();
       window.navegar("listas-escolares");
+    },
+    "editar-salvo":async id => {
+      let o = await endpoint("orcamento",{id});
+      if (["Finalizado","Cancelado"].includes(o.status)) {
+        if (!confirm("Reabrir este orçamento para edição?")) return;
+        o = await endpoint("status",{id,versao:o.versao,status:"Aguardando revisão"});
+      }
+      estado.arquivos=[];
+      carregarOrcamento(o);
+      window.navegar("listas-escolares");
+    },
+    "excluir-salvo":async id => {
+      if (!confirm("Excluir este orçamento escolar permanentemente?")) return;
+      const o = await endpoint("orcamento",{id});
+      await endpoint("excluir",{id,versao:o.versao});
+      if (estado.orcamento?.id === id) reset();
+      await carregarRegistros();
     },
     "pdf-salvo":async id => {
       const o = await endpoint("orcamento",{id});
