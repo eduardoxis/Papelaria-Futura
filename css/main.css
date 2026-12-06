@@ -214,3 +214,27 @@ ul, ol {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Tamanho compartilhado pelos controles de paginação. */
+:is(#tbodyCotacoesPaginador, [id$="Paginador"]) > button[data-pag],
+:is([data-paginacao-local-controles], .prod-paginacao-botoes, .vc-paginacao) > button,
+button:is(#vcDetAnt, #vcDetProx, #vcRetAnt, #vcRetProx, #vcMaisPag, #vcMaisAudit, #vcMaisPend,
+  #btnCarregarMaisComissao, #btnCarregarMaisHistorico, #btnAdminMaisVendasPdv,
+  #osMais, #osMaisEventos, #pdvMaisAjustes, #pdvMaisMovs, #pdvMaisVendas, #pdvMaisFechamentos, #pdvMaisLegados),
+button[data-es="meus-mais"] {
+  flex: none;
+  width: auto;
+  min-height: 34px;
+  justify-content: center;
+  padding: 5px 10px;
+  font-size: var(--text-xs);
+}
+
+:is(#tbodyCotacoesPaginador, [id$="Paginador"]) > span[role="status"],
+:is([data-paginacao-local-controles], .vc-paginacao) > span,
+.prod-paginacao-info,
+.prod-paginacao-pagina,
+#vcDetAnt + span {
+  font-size: var(--text-xs);
+}
