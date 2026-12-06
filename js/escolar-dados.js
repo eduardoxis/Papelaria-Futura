@@ -81,12 +81,17 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       if (existente && existente!==atual) {
         if (!duplicados || atual) throw new Error('Já existe um produto com esse nome e unidade.');
         if (duplicados==='ignorar') return false;
+        if (duplicados==='reusar') {
+          const salvo = await tx.get(produto(existente));
+          if (!salvo.exists()) throw new Error('O cadastro vinculado não foi encontrado.');
+          return registro(salvo);
+        }
       }
       const pRef = atual || existente ? produto(atual || existente) : doc(refs.produtos);
       if (antigo && antigo.data().chave!==key) tx.delete(doc(refs.chaves,antigo.data().chave));
       tx.set(chave,{produtoId:pRef.id});
       tx.set(pRef,{...p,chave:key});
-      return true;
+      return duplicados==='reusar' ? {...p,id:pRef.id} : true;
     });
   }
 
@@ -212,6 +217,10 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
         return {...aplicarPrecos([resultado],p)[0],sugestoes:resultado.sugestoes};
       }));
       return {catalogoVazio:!produtos.length,itens:resultados};
+    },
+    async produto_memorizar({produto:p}) {
+      admin();
+      return gravarProduto(validarProduto(p),'reusar');
     },
     async produto_salvar({id,produto:p}) {
       admin();

@@ -145,7 +145,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.numero ?? estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
-      <section class="card" aria-label="Dados do cliente"><h3 class="card-section-title">Dados do Cliente</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
+      <section class="card" aria-label="Dados da lista"><h3 class="card-section-title">Cliente, colégio e turma</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
       ${!estado.orcamento ? `<section class="es-painel">
         <div class="es-upload" data-soltar>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
@@ -281,7 +281,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
-      ${isAdmin&&item?.original?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar associação para próximas listas</label>`:''}
+      ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar para próximas listas (cadastra o produto se necessário)</label>`:''}
       `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
     estado.revisaoEm = item;
@@ -316,11 +316,16 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (p && !q) throw new Error('Confirme a quantidade antes de associar o produto.');
     if (!antigo && estado.itens.length >= MAX_ITENS) throw new Error('O orçamento aceita até 150 materiais.');
     const precoManual = d.get('precoManual').trim();
+    const memorizar = isAdmin && d.has('aprender');
+    if (memorizar && !p) {
+      if (!q || !unidade || !precoManual) throw new Error('Informe quantidade, unidade e preço para cadastrar o produto.');
+      p = await endpoint('produto_memorizar',{produto:{nome:texto,unidade,valorUnitario:precoManual}});
+    }
     const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || null };
     if (p) {
       const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
-      if (d.get('aprender') && antigo && isAdmin) await endpoint('associar',{texto:antigo.texto,produtoId:p.id});
+      if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,produtoId:p.id});
       if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
         valorCentavos:p.valorCentavos,subtotalCentavos:subtotal(converterQ,p.valorCentavos)});
@@ -335,6 +340,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     else estado.itens.push(novo);
     form.closest('dialog').close();
     renderCliente();
+    if (memorizar) await salvar();
   }
   function abrirBlob(blob,nome) {
     baixar(blob,nome);
@@ -557,6 +563,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     executar(cliente,async () => {
       try { await aplicarMaterial(e.target); }
       catch (erro) {
+        if (!e.target.isConnected) throw erro;
         let msg = e.target.querySelector('.es-form-erro');
         if (!msg) {
           msg = document.createElement('p');
@@ -572,9 +579,9 @@ export function iniciarEscolar(isAdmin,endpoint) {
   function htmlOrcamentos(registros, historico = false) {
     if (!registros.length) return nota('Nenhum orçamento encontrado.');
     return `<div class="table-wrap"><table class="data-table" ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
-      <th>Cliente</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
+      <th>Cliente</th><th>Colégio</th><th>Turma</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
-        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong>${o.colegio || o.turma ? `<br><small>${esc([o.colegio,o.turma].filter(Boolean).join(' · '))}</small>` : ''}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
+        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
         <td class="col-right td-valor-col"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
         <td><span class="badge ${["Finalizado","Orçamento completo"].includes(o.status) ? "badge--aprovada" : o.status === "Cancelado" ? "badge--recusada" : "badge--expirada"}">${esc(o.status)}</span></td>
         <td class="td-actions-col col-center"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button type="button" class="btn-action btn-action--view" data-es="abrir-orcamento" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>Abrir</button>
@@ -762,7 +769,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const inicio = filtros.get("inicio"), fim = filtros.get("fim");
     const registros = estado.registros.filter(o => {
       const dia = diaLista.format(new Date(o.criadoEm));
-      return normalizar(o.cliente).includes(busca) && (!inicio || dia >= inicio) && (!fim || dia <= fim);
+      return [o.cliente,o.colegio,o.turma].some(valor => normalizar(valor).includes(busca)) && (!inicio || dia >= inicio) && (!fim || dia <= fim);
     });
     registrosPage.querySelector(".es-resultados-registros").innerHTML = htmlOrcamentos(registros, true) +
       (estado.cursor ? nota("Os filtros se aplicam às listas carregadas.") + btn("Carregar mais","mais","",dados(estado.cursor)) : "");
@@ -818,7 +825,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
     if (e.detail.page==='orcamentos-escolares') {
       corpo(registrosPage).innerHTML=`<form class="es-filtros-registros">
-        <div class="filter-bar"><div class="filter-search"><svg class="filter-search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg><input class="filter-input" name="cliente" type="text" autocomplete="off" placeholder="Buscar por cliente..." aria-label="Buscar por cliente"></div>
+        <div class="filter-bar"><div class="filter-search"><svg class="filter-search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg><input class="filter-input" name="cliente" type="text" autocomplete="off" placeholder="Buscar por cliente, colégio ou turma..." aria-label="Buscar por cliente, colégio ou turma"></div>
         <button class="btn-secondary" type="submit">Buscar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div>
         <div class="filter-bar"><label class="filter-periodo"><span class="field-label">Data inicial</span><input type="date" class="filter-input filter-input--date" name="inicio"></label>
         <label class="filter-periodo"><span class="field-label">Data final</span><input type="date" class="filter-input filter-input--date" name="fim"></label>
