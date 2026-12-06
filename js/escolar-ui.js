@@ -277,7 +277,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
       </div>
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
-      <label class="field"><span class="field-label">Produto cadastrado</span><select class="field-input field-input--plain" name="produto"></select></label>
+      <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
@@ -290,21 +290,24 @@ export function iniciarEscolar(isAdmin,endpoint) {
     dialog.showModal();
   }
   function renderOpcoes(dialog,valor) {
-    const select = dialog.querySelector('select');
+    const select = dialog.querySelector('input[name=produto]');
     const atuais = estado.revisaoEm;
     const candidatos = [...estado.produtosRevisao];
     if (valor && atuais?.produtoId === valor && !candidatos.some(p=>p.id===valor)) {
       candidatos.unshift({id:valor,nome:atuais.nome,unidade:atuais.unidade,valorCentavos:atuais.valorCentavos});
     }
-    const ordenados = candidatos;
-    select.innerHTML = '<option value="">Manter pendente</option>' + ordenados.map(p =>
-      `<option value="${esc(p.id)}">${esc(p.nome)} · ${esc(p.unidade)} · ${dinheiro(p.valorCentavos)}</option>`).join('');
-    select.value = ordenados.some(p=>p.id===valor) ? valor : '';
+    select.value = candidatos.some(p=>p.id===valor) ? valor : '';
+    dialog.querySelector('.es-resultados-produto').innerHTML = candidatos
+      .filter(p => p.id !== select.value)
+      .map(p => btn(esc(p.nome) + ' · ' + esc(p.unidade) + ' · ' + dinheiro(p.valorCentavos),'selecionar-produto','btn-secondary',dados(p.id)))
+      .join('') + (select.value ? btn('Desvincular produto','selecionar-produto','btn-ghost') : '');
     atualizarUnidade(dialog);
   }
   function atualizarUnidade(dialog) {
-    const p = estado.produtosRevisao.find(p => p.id===dialog.querySelector('select').value);
-    dialog.querySelector('.es-unidade-venda').textContent = p ? 'Confirme a quantidade na unidade de venda: ' + p.unidade + '.' : '';
+    const id = dialog.querySelector('input[name=produto]').value;
+    const p = estado.produtosRevisao.find(p => p.id === id) ||
+      (id && estado.revisaoEm?.produtoId === id ? estado.revisaoEm : null);
+    dialog.querySelector('.es-unidade-venda').textContent = p ? 'Selecionado: ' + p.nome + ' · unidade de venda: ' + p.unidade + '.' : '';
   }
   async function aplicarMaterial(form) {
     const d = new FormData(form), antigo = estado.revisaoEm;
@@ -415,6 +418,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'');
   }
   const clienteAcoes = {
+    'selecionar-produto':(id) => {
+      const dialog = cliente.querySelector('dialog');
+      if (!id) estado.produtosRevisao = [];
+      renderOpcoes(dialog,id);
+    },
     escolher:() => cliente.querySelector('.es-entrada').click(),
     camera:() => cliente.querySelector('.es-camera').click(),
     substituir:(id) => { const campo=cliente.querySelector('.es-substituto'); campo.dataset.indice=id; campo.click(); },
@@ -514,7 +522,6 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
     if (el.matches('.es-arquivar')) { estado.arquivar=el.checked; return; }
     if (el.matches('.es-entrada,.es-camera,.es-substituto') && el.files.length) executar(cliente,() => aceitar([...el.files],el.dataset.indice));
-    if (el.matches('select[name=produto]')) atualizarUnidade(el.closest('dialog'));
   });
   let temporizadorProdutos;
   cliente.addEventListener('input',e => {
@@ -523,7 +530,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const campo = e.target, dialog = campo.closest('dialog');
       const termo = campo.value.trim();
       clearTimeout(temporizadorProdutos);
-      const select = dialog.querySelector('select');
+      const select = dialog.querySelector('input[name=produto]');
       const selecionado = estado.produtosRevisao.find(p=>p.id===select.value);
       estado.produtosRevisao = selecionado ? [selecionado] : [];
       renderOpcoes(dialog,select.value);
