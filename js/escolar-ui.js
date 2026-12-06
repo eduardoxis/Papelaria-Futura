@@ -178,8 +178,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
           </div></section>
         ${pendentes.length ? `<section class="card" id="es-pendencias" tabindex="-1"><h3 class="card-section-title">Produtos não identificados</h3>
           ${nota('Selecione Revisar para associar um produto do catálogo ou informar um preço manual.')}
-          <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Material da lista</th><th scope="col" class="col-right">Ações</th></tr></thead>
-          <tbody>${pendentes.map(i => `<tr><td>${esc(i.texto)}</td><td class="col-right">${botaoRevisar(i.id,semEdicao)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+          <ul class="es-pendencias-lista" aria-label="Materiais pendentes">${pendentes.map(i => `<li><strong>${esc(i.texto)}</strong>${botaoRevisar(i.id,semEdicao)}</li>`).join('')}</ul></section>` : ''}
         <section class="es-painel es-final">
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
