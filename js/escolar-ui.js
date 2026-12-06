@@ -265,21 +265,21 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const dialog = cliente.querySelector('dialog');
     const semEdicao = !podeEditar();
     dialog.innerHTML = `<form class="es-form es-revisao">
-      <div class="es-cab-linha"><h2 id="es-dialog-titulo">${item ? 'Detalhes do material' : 'Adicionar material'}</h2>${btn('Fechar','fechar')}</div>
+      <header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">${item ? 'Detalhes do material' : 'Adicionar material'}</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form">
       ${item?.original?`<p class="es-nota"><strong>Texto original</strong><br>${esc(item.original)}</p>`:''}
       ${item?.motivo?nota(item.motivo):''}
-      <label>Texto do material<input name="texto" maxlength="220" required value="${esc(item?.texto)}" ${semEdicao?'readonly':''}></label>
+      <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(item?.texto)}" ${semEdicao?'readonly':''}></label>
       <div class="es-campos">
-        <label>Quantidade <input name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
-        <label>Unidade da lista <input name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Quantidade</span><input class="field-input field-input--plain" name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
       </div>
-      ${semEdicao ? '' : `<label>Pesquisar no catálogo <input class="es-pesquisar-material" type="search" placeholder="Digite o nome do produto"></label>
-      <label>Produto cadastrado <select name="produto"></select></label>
+      ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite o nome do produto"></label>
+      <label class="field"><span class="field-label">Produto cadastrado</span><select class="field-input field-input--plain" name="produto"></select></label>
       <p class="es-nota es-unidade-venda"></p>
-      <label>Preço unitário manual para item sem associação <input name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
+      <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
       ${isAdmin&&item?.original?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar associação para próximas listas</label>`:''}
-      <button class="es-btn es-primario" type="submit">Aplicar alteração</button>`}
+      `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
     estado.revisaoEm = item;
     if (!semEdicao) renderOpcoes(dialog,'',item?.produtoId);

@@ -130,3 +130,25 @@
 }
 
 .es-corpo-padrao { display: block; }
+
+.es-dialog:has(.es-revisao) {
+  width: min(520px, calc(100vw - 24px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+}
+.es-revisao.es-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: 88dvh;
+}
+.es-revisao .modal-header,
+.es-revisao .modal-footer { flex: none; }
+.es-revisao .modal-title { margin: 0; font-size: var(--text-lg); }
+.es-revisao .modal-body { overflow-y: auto; min-height: 0; }
+.es-revisao .modal-footer { border-top: 1px solid var(--gray-100); flex-wrap: wrap; }
+.es-revisao .es-check { display: flex; align-items: center; gap: .5rem; }
+.es-revisao .es-check input { flex: none; accent-color: var(--blue-600); }
