@@ -130,20 +130,3 @@
 }
 
 .es-corpo-padrao { display: block; }
-
-.es-faixa-dados { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px; }
-.es-faixa-dados:has(> :only-child) { grid-template-columns:1fr; }
-.es-faixa-dados > .card { min-width:0; }
-.es-resumo.es-resumo-faixa { grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.35fr); align-items:stretch; gap:10px; }
-.es-resumo-faixa > div { padding:12px; }
-.es-resumo-faixa > div:last-child { background:var(--blue-050); color:var(--blue-800); }
-.es-desconto-lado { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:20px; align-items:center; }
-.es-desconto-lado:not(:has(form)) { grid-template-columns:1fr; }
-.es-desconto-lado .cotacao-desconto-resumo { margin:0; }
-@media (max-width:1100px) {
-  .es-faixa-dados,.es-desconto-lado { grid-template-columns:minmax(0,1fr); }
-}
-@media (max-width:560px) {
-  .es-resumo.es-resumo-faixa { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .es-resumo-faixa > div:last-child { grid-column:1/-1; }
-}
