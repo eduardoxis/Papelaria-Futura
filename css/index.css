@@ -1023,17 +1023,17 @@ body {
 }
 
 /* Página cotações — desktop: td de ações lado a lado (igual Dashboard) */
-#tabelaCotacoes .td-actions-col {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-actions-col {
   width: 1%;
   white-space: nowrap;
 }
-#tabelaCotacoes .td-actions-col .td-actions-wrap--cotacoes {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-actions-col .td-actions-wrap--cotacoes {
   display: flex;
   justify-content: flex-end;
   gap: 5px;
   flex-wrap: nowrap;
 }
-#tabelaCotacoes .td-actions-col .td-actions-wrap--cotacoes .btn-action {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-actions-col .td-actions-wrap--cotacoes .btn-action {
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -1041,19 +1041,19 @@ body {
 /* Página cotações — coluna Cliente: largura limitada e nome truncado
    com reticências, para o badge de Status não ficar colado nos
    botões de Ações */
-#tabelaCotacoes .td-cliente-row {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-cliente-row {
   max-width: 220px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#tabelaCotacoes .td-cliente-row strong {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-cliente-row strong {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#tabelaCotacoes .td-status-actions-row {
+:is(#tabelaCotacoes,#tabelaListasEscolares) .td-status-actions-row {
   padding-right: var(--space-6);
 }
 

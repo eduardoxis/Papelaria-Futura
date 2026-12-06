@@ -91,16 +91,16 @@
 
   /* Listagens comuns conservam os títulos das colunas e a rolagem local.
      As duas listas de orçamento mantêm sua apresentação própria em cartões. */
-  .table-wrap .data-table:not(#tabelaCotacoes):not(#tabelaUltimas) {
+  .table-wrap .data-table:not(:is(#tabelaCotacoes,#tabelaListasEscolares)):not(#tabelaUltimas) {
     display: table;
   }
-  .table-wrap .data-table:not(#tabelaCotacoes):not(#tabelaUltimas) thead {
+  .table-wrap .data-table:not(:is(#tabelaCotacoes,#tabelaListasEscolares)):not(#tabelaUltimas) thead {
     display: table-header-group;
   }
-  .table-wrap .data-table:not(#tabelaCotacoes):not(#tabelaUltimas) tbody tr {
+  .table-wrap .data-table:not(:is(#tabelaCotacoes,#tabelaListasEscolares)):not(#tabelaUltimas) tbody tr {
     display: table-row;
   }
-  .table-wrap .data-table:not(#tabelaCotacoes):not(#tabelaUltimas) :is(th, td) {
+  .table-wrap .data-table:not(:is(#tabelaCotacoes,#tabelaListasEscolares)):not(#tabelaUltimas) :is(th, td) {
     display: table-cell;
     padding: 10px 12px;
     vertical-align: top;

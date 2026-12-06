@@ -128,3 +128,5 @@
   .es-campos,.es-progresso { grid-template-columns: minmax(0,1fr); }
   .es-wrap input:not([type=checkbox]),.es-wrap select { font-size: 16px; }
 }
+
+.es-corpo-padrao { display: block; }

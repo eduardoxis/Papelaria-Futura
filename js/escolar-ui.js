@@ -106,8 +106,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     regiao.dataset.erro = erro ? 'true' : 'false';
   }
   function montar(pagina,titulo,descricao) {
-    pagina.innerHTML = `<div class="es-wrap"><header class="page-header"><div><h2 class="page-title">${titulo}</h2><p class="page-subtitle">${descricao}</p></div>${pagina === registrosPage ? '<button type="button" class="btn-primary" data-es="nova-lista"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg><span>Nova lista</span></button>' : pagina === cliente && isAdmin ? '<button type="button" class="btn-secondary" data-es="listas-salvas">Listas salvas</button>' : ""}</header>
-      <div class="es-feedback" role="status" aria-live="polite"></div><div class="es-corpo"></div></div>`;
+    pagina.innerHTML = `<div class="${pagina === registrosPage ? "es-historico-padrao" : "es-wrap"}"><header class="page-header"><div><h2 class="page-title">${titulo}</h2><p class="page-subtitle">${descricao}</p></div>${pagina === registrosPage ? '<button type="button" class="btn-primary" data-es="nova-lista"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg><span>Nova lista</span></button>' : pagina === cliente && isAdmin ? '<button type="button" class="btn-secondary" data-es="listas-salvas">Listas salvas</button>' : ""}</header>
+      <div class="es-feedback" role="status" aria-live="polite"></div><div class="${pagina === registrosPage ? "es-corpo es-corpo-padrao" : "es-corpo"}"></div></div>`;
   }
   montar(cliente,'Listas Escolares','Envie sua lista para calcular o orçamento com os preços da Papelaria Futura.');
   if (isAdmin) {
@@ -558,14 +558,14 @@ export function iniciarEscolar(isAdmin,endpoint) {
     });
   });
 
-  function htmlOrcamentos(registros) {
+  function htmlOrcamentos(registros, historico = false) {
     if (!registros.length) return nota('Nenhum orçamento encontrado.');
-    return `<div class="table-wrap"><table class="data-table"><thead><tr>
-      <th>Cliente</th><th>Data</th><th class="col-right">Valor total</th><th>Status</th><th class="col-center">Ações</th>
+    return `<div class="table-wrap"><table class="data-table" ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
+      <th>Cliente</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
-        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong>${o.colegio || o.turma ? `<br><small>${esc([o.colegio,o.turma].filter(Boolean).join(' · '))}</small>` : ''}</td><td>${dataLista.format(new Date(o.criadoEm))}</td>
-        <td class="col-right"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
-        <td><span class="es-status ${o.status === "Finalizado" ? "identificado" : "confirmar"}">${esc(o.status)}</span></td>
+        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong>${o.colegio || o.turma ? `<br><small>${esc([o.colegio,o.turma].filter(Boolean).join(' · '))}</small>` : ''}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
+        <td class="col-right td-valor-col"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
+        <td><span class="badge ${["Finalizado","Orçamento completo"].includes(o.status) ? "badge--aprovada" : o.status === "Cancelado" ? "badge--recusada" : "badge--expirada"}">${esc(o.status)}</span></td>
         <td class="td-actions-col col-center"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button type="button" class="btn-action btn-action--view" data-es="abrir-orcamento" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>Abrir</button>
           ${isAdmin ? `<button type="button" class="btn-action btn-action--pdf" data-es="pdf-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg>PDF</button><button type="button" class="btn-action btn-action--edit" data-es="editar-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>Editar</button><button type="button" class="btn-action btn-action--delete" data-es="excluir-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>Excluir</button>` : ""}</div></td>
       </tr>`).join("")}</tbody></table></div>`;
@@ -753,7 +753,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const dia = diaLista.format(new Date(o.criadoEm));
       return normalizar(o.cliente).includes(busca) && (!inicio || dia >= inicio) && (!fim || dia <= fim);
     });
-    registrosPage.querySelector(".es-resultados-registros").innerHTML = htmlOrcamentos(registros) +
+    registrosPage.querySelector(".es-resultados-registros").innerHTML = htmlOrcamentos(registros, true) +
       (estado.cursor ? nota("Os filtros se aplicam às listas carregadas.") + btn("Carregar mais","mais","",dados(estado.cursor)) : "");
   }
   registrosPage.addEventListener("submit", evento => {
@@ -807,11 +807,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
     if (e.detail.page==='orcamentos-escolares') {
       corpo(registrosPage).innerHTML=`<form class="es-filtros-registros">
-        <div class="filter-bar"><div class="filter-search"><input class="filter-input" name="cliente" type="search" placeholder="Buscar por cliente..." aria-label="Buscar por cliente"></div>
+        <div class="filter-bar"><div class="filter-search"><svg class="filter-search-icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg><input class="filter-input" name="cliente" type="text" autocomplete="off" placeholder="Buscar por cliente..." aria-label="Buscar por cliente"></div>
         <button class="btn-secondary" type="submit">Buscar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div>
         <div class="filter-bar"><label class="filter-periodo"><span class="field-label">Data inicial</span><input type="date" class="filter-input filter-input--date" name="inicio"></label>
         <label class="filter-periodo"><span class="field-label">Data final</span><input type="date" class="filter-input filter-input--date" name="fim"></label>
-        <button class="btn-secondary" type="submit">Filtrar</button></div></form>
+        <button class="btn-secondary" type="submit">Filtrar</button><button class="btn-ghost" type="button" data-es="limpar-filtros">Limpar</button></div></form>
         <section class="card es-resultados-registros">Carregando listas salvas…</section>`;
       executar(registrosPage,() => carregarRegistros());
     }

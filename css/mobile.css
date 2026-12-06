@@ -270,8 +270,8 @@
   }
 
   /* Esconde colunas extras na tabela "Cotações" (página cotacoes) */
-  #tabelaCotacoes .col-cnpj,
-  #tabelaCotacoes .col-validade {
+  :is(#tabelaCotacoes,#tabelaListasEscolares) .col-cnpj,
+  :is(#tabelaCotacoes,#tabelaListasEscolares) .col-validade {
     display: none;
   }
 
@@ -534,7 +534,7 @@
   }
 
   /* Página cotações mobile: td de ações vira bloco com botões empilhados */
-  #tabelaCotacoes .td-actions-col {
+  :is(#tabelaCotacoes,#tabelaListasEscolares) .td-actions-col {
     display: block !important;
     width: auto !important;
     white-space: normal !important;
