@@ -189,6 +189,17 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
 
   const operacoes = {
     catalogo,
+    async pesquisar_produtos({texto}) {
+      const termo = String(texto ?? '').trim().slice(0,100);
+      if (termo.length < 3) return [];
+      const minusculo = termo.toLocaleLowerCase('pt-BR');
+      const variantes = new Set([termo,minusculo,termo.toLocaleUpperCase('pt-BR'),minusculo[0].toLocaleUpperCase('pt-BR') + minusculo.slice(1)]);
+      for (const prefixo of variantes) {
+        const snap = await listar(query(refs.produtos,where('nome','>=',prefixo),where('nome','<=',prefixo+'\uf8ff'),orderBy('nome'),limit(12)));
+        if (snap.size) return snap.docs.map(registro);
+      }
+      return [];
+    },
     async identificar({itens},sinal) {
       const produtos = await catalogo();
       sinal?.throwIfAborted();

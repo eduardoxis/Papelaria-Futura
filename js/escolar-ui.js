@@ -1,4 +1,4 @@
-import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter, ranquear } from './escolar-core.js';
+import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 
@@ -10,6 +10,8 @@ const statusItem = {identificado:'Identificado',confirmar:'Necessita confirmaç�
 const nota = (msg) => `<p class="es-nota">${esc(msg)}</p>`;
 const tabela = (cab,linhas) => `<table class="es-tabela"><thead><tr>${cab.map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${linhas.map(valores => `<tr>${valores.map((v,i) => `<td data-rotulo="${esc(cab[i])}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 const dados = (id) => `data-id="${esc(id)}"`;
+const botaoRevisar = (id, leitura) =>
+  `<button type="button" class="btn-action btn-action--edit" data-es="revisar" ${dados(id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>${leitura ? "Ver detalhes" : "Revisar"}</button>`;
 const novaId = () => crypto.randomUUID();
 const dataLista = new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeZone:"America/Sao_Paulo"});
 const diaLista = new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:"America/Sao_Paulo"});
@@ -136,7 +138,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const linhas = itens => itens.map((i,indice) => [indice+1,
       esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
-      btn(semEdicao ? 'Ver detalhes' : 'Revisar','revisar','',dados(i.id)) +
+      botaoRevisar(i.id,semEdicao) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
     ]);
     const cab = ['#','Descrição / Produto','Unid. Medida','Qtd.','Valor Unit.','Valor Total','Situação','Ações'];
@@ -174,8 +176,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
             </form>` : ''}
             <div class="cotacao-desconto-resumo"><p><span>Subtotal dos itens</span><strong>${dinheiro(r.subtotalCentavos)}</strong></p><p><span>Desconto aplicado</span><strong>${dinheiro(r.descontoCentavos)}</strong></p><p><span>Total com desconto</span><strong>${dinheiro(r.totalCentavos)}</strong></p></div>
           </div></section>
-        ${pendentes.length ? `<section class="es-painel" id="es-pendencias" tabindex="-1"><h2>Produtos não identificados</h2>
-          ${nota('Revise estes materiais na planilha acima. Seus nomes ficam no sistema.')}<ul>${pendentes.map(i => `<li>${esc(i.texto)}${semEdicao ? '' : btn('Revisar','revisar','',dados(i.id))}</li>`).join('')}</ul></section>` : ''}
+        ${pendentes.length ? `<section class="card" id="es-pendencias" tabindex="-1"><h3 class="card-section-title">Produtos não identificados</h3>
+          ${nota('Selecione Revisar para associar um produto do catálogo ou informar um preço manual.')}
+          <div class="table-wrap"><table class="data-table"><thead><tr><th scope="col">Material da lista</th><th scope="col" class="col-right">Ações</th></tr></thead>
+          <tbody>${pendentes.map(i => `<tr><td>${esc(i.texto)}</td><td class="col-right">${botaoRevisar(i.id,semEdicao)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
         <section class="es-painel es-final">
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
@@ -273,7 +277,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <label class="field"><span class="field-label">Quantidade</span><input class="field-input field-input--plain" name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
         <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
       </div>
-      ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite o nome do produto"></label>
+      ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <label class="field"><span class="field-label">Produto cadastrado</span><select class="field-input field-input--plain" name="produto"></select></label>
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
@@ -282,25 +286,25 @@ export function iniciarEscolar(isAdmin,endpoint) {
       `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
     estado.revisaoEm = item;
-    if (!semEdicao) renderOpcoes(dialog,'',item?.produtoId);
+    estado.produtosRevisao = [];
+    if (!semEdicao) renderOpcoes(dialog,item?.produtoId);
     dialog.showModal();
   }
-  function renderOpcoes(dialog,filtro,valor) {
+  function renderOpcoes(dialog,valor) {
     const select = dialog.querySelector('select');
     const atuais = estado.revisaoEm;
-    const sugeridos = atuais ? (atuais.sugestoes ?? ranquear(atuais,estado.catalogo)).map(p => p.id) : [];
-    const candidatos = estado.catalogo.filter(p => normalizar(p.nome).includes(normalizar(filtro)) || p.id===valor);
-    if (valor && atuais?.produtoId === valor && !estado.catalogo.some(p=>p.id===valor)) {
+    const candidatos = [...estado.produtosRevisao];
+    if (valor && atuais?.produtoId === valor && !candidatos.some(p=>p.id===valor)) {
       candidatos.unshift({id:valor,nome:atuais.nome,unidade:atuais.unidade,valorCentavos:atuais.valorCentavos});
     }
-    const ordenados = [...candidatos].sort((a,b) => Number(sugeridos.includes(b.id))-Number(sugeridos.includes(a.id)));
+    const ordenados = candidatos;
     select.innerHTML = '<option value="">Manter pendente</option>' + ordenados.map(p =>
-      `<option value="${esc(p.id)}">${sugeridos.includes(p.id)?'Sugestão · ':''}${esc(p.nome)} · ${esc(p.unidade)} · ${dinheiro(p.valorCentavos)}</option>`).join('');
+      `<option value="${esc(p.id)}">${esc(p.nome)} · ${esc(p.unidade)} · ${dinheiro(p.valorCentavos)}</option>`).join('');
     select.value = ordenados.some(p=>p.id===valor) ? valor : '';
     atualizarUnidade(dialog);
   }
   function atualizarUnidade(dialog) {
-    const p = estado.catalogo.find(p => p.id===dialog.querySelector('select').value);
+    const p = estado.produtosRevisao.find(p => p.id===dialog.querySelector('select').value);
     dialog.querySelector('.es-unidade-venda').textContent = p ? 'Confirme a quantidade na unidade de venda: ' + p.unidade + '.' : '';
   }
   async function aplicarMaterial(form) {
@@ -308,7 +312,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const q = quantidadeMil(d.get('quantidade'));
     const texto = d.get('texto').trim(), unidade = d.get('unidade').trim().toUpperCase();
     if (!texto || (d.get('quantidade').trim() && !q)) throw new Error('Informe o material e uma quantidade válida.');
-    let p = estado.catalogo.find(p => p.id === d.get('produto'));
+    let p = estado.produtosRevisao.find(p => p.id === d.get('produto'));
     if (!p && antigo?.produtoId && antigo.produtoId === d.get('produto')) p = {...antigo,id:antigo.produtoId};
     if (p && !q) throw new Error('Confirme a quantidade antes de associar o produto.');
     if (!antigo && estado.itens.length >= MAX_ITENS) throw new Error('O orçamento aceita até 150 materiais.');
@@ -322,12 +326,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
         valorCentavos:p.valorCentavos,subtotalCentavos:subtotal(converterQ,p.valorCentavos)});
     } else {
-      const resposta = await endpoint('identificar',{itens:[novo]});
-      const candidato = resposta.itens[0];
-      if (antigo && antigo.texto !== texto && candidato.status === 'identificado') {
-        Object.assign(novo,{...candidato,id:novo.id});
-      } else Object.assign(novo,{status:candidato.status === 'identificado' ? 'confirmar' : candidato.status,
-        sugestoes:candidato.sugestoes,motivo:candidato.motivo || 'Confirme a associação sugerida.'});
+      Object.assign(novo,{status:'nao_identificado',motivo:'Material sem associação no catálogo.'});
     }
     if (novo.status !== 'identificado' && novo.precoManualCentavos != null) {
       novo.valorCentavos = novo.precoManualCentavos;
@@ -424,8 +423,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     gerar,
     'cancelar-leitura':() => estado.cancelar?.abort(),
     fechar:() => cliente.querySelector('dialog').close(),
-    revisar:async (id) => { if (podeEditar()) estado.catalogo=await endpoint('catalogo'); escolherProduto(estado.itens.find(i=>i.id===id)); },
-    adicionar:async () => { estado.catalogo=await endpoint('catalogo'); escolherProduto(null); },
+    revisar:(id) => escolherProduto(estado.itens.find(i=>i.id===id)),
+    adicionar:() => escolherProduto(null),
     'remover-item':(id) => { estado.itens=estado.itens.filter(i=>i.id!==id); renderCliente(); },
     consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
     pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
@@ -512,11 +511,28 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (el.matches('.es-entrada,.es-camera,.es-substituto') && el.files.length) executar(cliente,() => aceitar([...el.files],el.dataset.indice));
     if (el.matches('select[name=produto]')) atualizarUnidade(el.closest('dialog'));
   });
+  let temporizadorProdutos;
   cliente.addEventListener('input',e => {
     if (e.target.matches('[data-es-cadastro]')) estado.cadastro[e.target.dataset.esCadastro] = e.target.value;
     if (e.target.matches('.es-pesquisar-material')) {
-      const dialog=e.target.closest('dialog');
-      renderOpcoes(dialog,e.target.value,dialog.querySelector('select').value);
+      const campo = e.target, dialog = campo.closest('dialog');
+      const termo = campo.value.trim();
+      clearTimeout(temporizadorProdutos);
+      const select = dialog.querySelector('select');
+      const selecionado = estado.produtosRevisao.find(p=>p.id===select.value);
+      estado.produtosRevisao = selecionado ? [selecionado] : [];
+      renderOpcoes(dialog,select.value);
+      if (termo.length < 3) return;
+      temporizadorProdutos = setTimeout(() => executar(cliente,async () => {
+        if (!campo.isConnected || !dialog.open || campo.value.trim() !== termo) return;
+        const encontrados = await endpoint('pesquisar_produtos',{texto:termo});
+        if (!campo.isConnected || !dialog.open || campo.value.trim() !== termo) return;
+        const valor = select.value;
+        const selecionado = estado.produtosRevisao.find(p=>p.id===valor);
+        estado.produtosRevisao = selecionado && !encontrados.some(p=>p.id===valor) ? [selecionado,...encontrados] : encontrados;
+        renderOpcoes(dialog,valor);
+        if (!encontrados.length) dialog.querySelector('.es-unidade-venda').textContent = 'Nenhum produto encontrado para esse início de nome.';
+      }),350);
     }
   });
   for (const evento of ['dragover','dragleave','drop']) cliente.addEventListener(evento,e => {
