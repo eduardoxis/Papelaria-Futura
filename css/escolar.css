@@ -179,3 +179,58 @@
   justify-content: center;
   padding-inline: 12px;
 }
+
+/* Produtos escolares segue a escala tipográfica dos orçamentos. */
+#page-produtos-escolares .es-wrap {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+#page-produtos-escolares .es-corpo { gap: var(--space-3); }
+#page-produtos-escolares .es-painel {
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+#page-produtos-escolares :is(.es-painel, .es-dialog) h2 {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+#page-produtos-escolares :is(.es-form, .es-campos) label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--gray-700);
+}
+#page-produtos-escolares .es-campos { gap: var(--space-3); }
+#page-produtos-escolares .es-acoes { gap: var(--space-2); }
+#page-produtos-escolares :is(input:not([type=checkbox]), select) {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-weight: 400;
+}
+#page-produtos-escolares input[type=checkbox] { width: 16px; height: 16px; }
+#page-produtos-escolares .es-btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+#page-produtos-escolares .es-tabela th {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--gray-500);
+}
+#page-produtos-escolares .es-tabela td { color: var(--gray-700); }
+#page-produtos-escolares .es-tabela .es-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: var(--text-xs);
+}
+#page-produtos-escolares .es-feedback:not(:empty) {
+  padding: 10px 12px;
+  font-size: var(--text-sm);
+}
+@media (min-width: 541px) {
+  #page-produtos-escolares :is(input:not([type=checkbox]), select) {
+    font-size: var(--text-sm);
+  }
+}
