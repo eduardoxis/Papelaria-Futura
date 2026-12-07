@@ -63,11 +63,47 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
   const obter = getDocFromServer;
   const listar = getDocsFromServer;
   const admin = () => { if (!isAdmin) throw new Error('Acesso administrativo necessário.'); };
+  // Memória por conta: não persiste dados financeiros no navegador.
+  const cache = new Map();
+  let donoCache,geracao=0;
+  function limparCache() { cache.clear();geracao++; }
+  function guardarCache(chave,entrada) {
+    while(cache.size>=1000)cache.delete(cache.keys().next().value);
+    cache.set(chave,entrada);
+  }
+  function memorizar(chave,ler,ttl=120000) {
+    const existente=cache.get(chave);
+    if (existente && existente.ate>Date.now()) return existente.promessa;
+    const entrada={ate:Date.now()+ttl};
+    entrada.promessa=Promise.resolve().then(ler).catch(e=>{if(cache.get(chave)===entrada)cache.delete(chave);throw e;});
+    guardarCache(chave,entrada);
+    return entrada.promessa;
+  }
+  const obterHistorico = ref => memorizar('historico:'+ref.path,()=>obter(ref));
+  const cursoresProdutos = new Map();
+  function invalidarMutacao(op) {
+    if(op.startsWith('produto_')){limparCache();cursoresProdutos.clear();return;}
+    for(const chave of cache.keys()) {
+      if(chave.startsWith('orcamentos:') || chave.startsWith('cursor:') ||
+        ((op==='associar'||op==='desassociar') && (chave.startsWith('associacao:')||chave==='associacoes')) ||
+        (op==='excluir' && chave.startsWith('historico:')))cache.delete(chave);
+    }
+  }
+  let canal;
+  if(typeof window!=='undefined' && typeof BroadcastChannel!=='undefined') {
+    try {
+      canal=new BroadcastChannel('pf-escolar-'+(db.app?.options?.projectId || 'local'));
+      canal.onmessage=()=>{limparCache();cursoresProdutos.clear();};
+      window.addEventListener('pagehide',e=>{if(!e.persisted)canal.close();});
+    } catch {}
+  }
 
   async function catalogo() {
+    return memorizar('catalogo',async()=>{
     const snap = await listar(query(refs.produtos,orderBy('nome'),limit(2001)));
     if (snap.size>2000) throw new Error('O catálogo excede 2.000 produtos.');
     return snap.docs.map(registro);
+    });
   }
 
   async function gravarProduto(p,duplicados,atual) {
@@ -102,7 +138,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       try { return [itemEscolar(i)]; } catch { return []; }
     });
     const ids = [...new Set(itens.map(i=>i.produtoId).filter(Boolean))];
-    const precos = new Map(await Promise.all(ids.map(async id=>[id,(await obter(preco(snap.ref,o.tabela,id))).data()])));
+    const precos = new Map(await Promise.all(ids.map(async id=>[id,(await obterHistorico(preco(snap.ref,o.tabela,id))).data()])));
     const calculados = aplicarPrecos(itens,precos);
     const arquivos = o.arquivos.filter(a=>a && idValido(a.id) && typeof a.nome==='string' &&
       Number.isInteger(a.bytes) && a.bytes>0 && Number.isInteger(a.partes) && a.partes>0 && a.partes<=9);
@@ -122,7 +158,13 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
   }
 
   async function registrarPrecos(ref,itens,tabela,forcar) {
-    const ids = [...new Set(itens.map(i=>i.produtoId).filter(Boolean))];
+    const ids = [];
+    for(const id of new Set(itens.map(i=>i.produtoId).filter(Boolean))) {
+      const existente=cache.get('historico:'+preco(ref,tabela,id).path);
+      // O preço já gravado nessa tabela é imutável; reprecificar sempre volta ao servidor.
+      if(!forcar && existente?.ate>Date.now() && (await existente.promessa).exists())continue;
+      ids.push(id);
+    }
     for (let offset=0;offset<ids.length;offset+=8) {
       const grupo = ids.slice(offset,offset+8);
       await runTransaction(db,async tx => {
@@ -194,9 +236,41 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
 
   const operacoes = {
     catalogo,
+    async produtos_pagina({pagina=1,busca='',unidade='',atualizar=false}) {
+      admin();
+      if(atualizar){limparCache();cursoresProdutos.clear();}
+      pagina=Math.max(1,Math.min(10000,Math.trunc(Number(pagina))||1));
+      const termo=normalizar(busca);
+      // Busca por qualquer trecho e unidades personalizadas preservam a lógica
+      // existente: catálogo completo apenas quando esses recursos são usados.
+      if(termo || unidade || cache.get('catalogo')?.ate>Date.now()){
+        const produtos=(await catalogo()).filter(p=>(!unidade||p.unidade===unidade)&&normalizar(p.nome).includes(termo));
+        pagina=Math.min(pagina,Math.max(1,Math.ceil(produtos.length/7)));
+        return {pagina,itens:produtos.slice((pagina-1)*7,pagina*7),anterior:pagina>1,proxima:pagina*7<produtos.length};
+      }
+      async function carregar(n) {
+        return memorizar('produtos-pagina:'+n,async()=>{
+          const versao=geracao;
+          const filtros=[orderBy('nome'),limit(8)];
+          if(n>1){
+            const anterior=await carregar(n-1);
+            if(!anterior.proxima)return anterior;
+            filtros.push(startAfter(cursoresProdutos.get(n-1)));
+          }
+          const snap=await listar(query(refs.produtos,...filtros));
+          if(versao!==geracao)throw new Error('O catálogo foi atualizado durante a consulta. Atualize a página de produtos.');
+          if(snap.docs.length)cursoresProdutos.set(n,snap.docs[Math.min(6,snap.docs.length-1)]);
+          return {pagina:n,itens:snap.docs.slice(0,7).map(registro),anterior:n>1,proxima:snap.size>7};
+        });
+      }
+      return carregar(pagina);
+    },
     async pesquisar_produtos({texto}) {
       const termo = String(texto ?? '').trim().slice(0,100);
       if (termo.length < 3) return [];
+      const catalogoEmMemoria=cache.get('catalogo');
+      if(catalogoEmMemoria?.ate>Date.now()) return (await catalogoEmMemoria.promessa).filter(p=>normalizar(p.nome).includes(normalizar(termo))).slice(0,12);
+      return memorizar('pesquisa:'+termo,async()=>{
       const minusculo = termo.toLocaleLowerCase('pt-BR');
       const variantes = new Set([termo,minusculo,termo.toLocaleUpperCase('pt-BR'),minusculo[0].toLocaleUpperCase('pt-BR') + minusculo.slice(1)]);
       for (const prefixo of variantes) {
@@ -204,6 +278,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
         if (snap.size) return snap.docs.map(registro);
       }
       return [];
+      });
     },
     async identificar({itens},sinal) {
       const produtos = await catalogo();
@@ -212,7 +287,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       const resultados = await Promise.all(itens.slice(0,MAX_ITENS).map(async entrada => {
         const item = itemEscolar(entrada);
         const chave = await hash(normalizar(item.texto));
-        const associacao = (await obter(doc(refs.associacoes,chave))).data();
+        const associacao = (await memorizar('associacao:'+chave,()=>obter(doc(refs.associacoes,chave)))).data();
         const resultado = identificar(item,produtos,associacao?.produtoId);
         return {...aplicarPrecos([resultado],p)[0],sugestoes:resultado.sugestoes};
       }));
@@ -251,7 +326,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
     },
     async associacoes() {
       admin();
-      return (await listar(query(refs.associacoes,orderBy('texto'),limit(2000)))).docs.map(registro);
+      return memorizar('associacoes',async()=>(await listar(query(refs.associacoes,orderBy('texto'),limit(2000)))).docs.map(registro));
     },
     async associar({texto,produtoId},_sinal,usuario) {
       admin();
@@ -278,13 +353,17 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
         return {id:ref.id,versao:1};
       });
     },
-    async orcamentos({cursor,apenasMeus,tamanho},_sinal,usuario) {
+    async orcamentos({cursor,apenasMeus,tamanho,atualizar},_sinal,usuario) {
+      if(atualizar)limparCache();
+      return memorizar('orcamentos:'+JSON.stringify([cursor,apenasMeus,tamanho]),async()=>{
       const filtros = !isAdmin || apenasMeus ? [where('dono','==',usuario.uid)] : [];
       filtros.push(orderBy('criadoEm','desc'));
-      if (cursor) filtros.push(startAfter(await obter(doc(refs.orcamentos,cursor))));
+      if (cursor) filtros.push(startAfter(await memorizar('cursor:'+cursor,()=>obter(doc(refs.orcamentos,cursor)))));
       const porPagina = tamanho === 15 ? 15 : 20;
       const snap = await listar(query(refs.orcamentos,...filtros,limit(porPagina+1)));
+      for(const documento of snap.docs) guardarCache('cursor:'+documento.id,{ate:Date.now()+120000,promessa:Promise.resolve(documento)});
       return {registros:await Promise.all(snap.docs.slice(0,porPagina).map(lerOrcamento)),proximo:snap.size>porPagina?snap.docs[porPagina-1].id:null};
+      });
     },
     async orcamento({id}) {
       return lerOrcamento(await obter(doc(refs.orcamentos,id)));
@@ -333,8 +412,11 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
     try {
       const usuario = await sessao();
       if (!usuario) throw new Error('Entre na sua conta para continuar.');
+      if(donoCache!==usuario.uid){limparCache();cursoresProdutos.clear();donoCache=usuario.uid;}
       sinal?.throwIfAborted();
-      return await operacoes[op](corpo,sinal,usuario);
+      const mutacao=/^(produto_|associar$|desassociar$|inicio$|salvar$|reprecificar$|status$|excluir$)/.test(op);
+      try { return await operacoes[op](corpo,sinal,usuario); }
+      finally { if(mutacao){invalidarMutacao(op);try{canal?.postMessage({alteracao:true});}catch{}} }
     } catch(e) {
       if (e.code==='permission-denied') throw new Error('Acesso recusado. Verifique a conta e as regras publicadas do Firebase.');
       if (e.code==='unavailable') throw new Error('O Firebase está indisponível. Verifique a conexão e tente novamente.');

@@ -601,7 +601,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   if (!isAdmin) return;
   let paginaProdutos=1;
-  const PRODUTOS_POR_PAGINA=7;
+  let consultaProdutos=0, buscaProdutosTimer;
 
   function renderProdutos() {
     corpo(produtosPage).innerHTML = `<section class="es-painel">
@@ -624,7 +624,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <div class="es-campos">
         <label>Buscar por nome<input type="search" class="es-busca-produto" placeholder="Nome do material"></label>
         <label>Unidade<select class="es-filtro-unidade"><option value="">Todas</option>
-        ${[...new Set(estado.catalogo.map(p=>p.unidade))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>
+        ${[...new Set([...UNIDADES,...estado.catalogo.map(p=>p.unidade)])].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>
       </div>
       <div class="es-acoes">${btn('Modelo JSON','modelo-json')}${btn('Modelo CSV','modelo-csv')}${btn('Excluir selecionados','excluir-produtos','es-discreto')}</div>
       <input type="file" class="es-importar-arquivo" accept=".json,.csv" aria-label="Importar catálogo" hidden>
@@ -632,31 +632,42 @@ export function iniciarEscolar(isAdmin,endpoint) {
     </section>
     <section class="es-painel"><div class="es-cab-linha"><h2>Associações aprendidas</h2>${btn('Carregar associações','associacoes')}</div><div class="es-associacoes"></div></section>
     <dialog class="es-dialog" aria-labelledby="es-importacao-titulo"></dialog>`;
-    renderTabelaProdutos();
+    produtosPage.querySelector('.es-prod-lista').textContent='Carregando produtos…';
   }
-  function renderTabelaProdutos() {
+  async function renderTabelaProdutos(atualizar=false) {
+    const token=++consultaProdutos;
     const filtro = produtosPage.querySelector('.es-filtro-unidade').value;
     const busca = normalizar(produtosPage.querySelector('.es-busca-produto').value);
-    const produtos = estado.catalogo.filter(p=> (!filtro||p.unidade===filtro) && normalizar(p.nome).includes(busca));
-    paginaProdutos=Math.min(Math.max(1,paginaProdutos),Math.max(1,Math.ceil(produtos.length/PRODUTOS_POR_PAGINA)));
-    const visiveis=produtos.slice((paginaProdutos-1)*PRODUTOS_POR_PAGINA,paginaProdutos*PRODUTOS_POR_PAGINA);
     const area = produtosPage.querySelector('.es-prod-lista');
+    const r=await endpoint('produtos_pagina',{pagina:paginaProdutos,busca,unidade:filtro,atualizar});
+    if(token!==consultaProdutos || !area.isConnected)return;
+    paginaProdutos=r.pagina;
+    const visiveis=r.itens;
+    const conhecidos=new Map(estado.catalogo.map(p=>[p.id,p]));
+    for(const p of visiveis)conhecidos.set(p.id,p);
+    estado.catalogo=[...conhecidos.values()];
     const excluir = produtosPage.querySelector('[data-es="excluir-produtos"]');
     excluir.disabled = !estado.selecionados.size;
     excluir.textContent = 'Excluir selecionados' + (estado.selecionados.size ? ` (${estado.selecionados.size})` : '');
-    area.innerHTML = produtos.length ? tabela(['Selecionar','Nome','Unidade','Valor unitário','Ações'],visiveis.map(p => [
+    area.innerHTML = visiveis.length ? tabela(['Selecionar','Nome','Unidade','Valor unitário','Ações'],visiveis.map(p => [
       `<input type="checkbox" class="es-marcar-produto" data-id="${esc(p.id)}" aria-label="Selecionar ${esc(p.nome)}" ${estado.selecionados.has(p.id)?'checked':''}>`,
       esc(p.nome),esc(p.unidade),dinheiro(p.valorCentavos),btn('Editar','editar-produto','',dados(p.id))+btn('Excluir','excluir-produto','es-discreto',dados(p.id)),
     ])) : nota('Nenhum produto encontrado.');
-    montarPaginacao(area,{pagina:paginaProdutos,anterior:paginaProdutos>1,proxima:paginaProdutos*PRODUTOS_POR_PAGINA<produtos.length,itens:visiveis},async passo=>{
-      if(!passo){paginaProdutos=1;await executar(produtosPage,carregarProdutos);return;}
-      paginaProdutos+=passo;renderTabelaProdutos();
+    montarPaginacao(area,r,async passo=>{
+      if(!passo){await executar(produtosPage,()=>carregarProdutos(true));return;}
+      paginaProdutos+=passo;
+      try { await renderTabelaProdutos(); }
+      catch(e){paginaProdutos-=passo;throw e;}
     });
   }
-  async function carregarProdutos() {
-    estado.catalogo=await endpoint('catalogo');
+  async function carregarProdutos(atualizar=false) {
+    clearTimeout(buscaProdutosTimer);
+    paginaProdutos=1;
+    estado.catalogo=[];
     estado.selecionados.clear();
     renderProdutos();
+    try { await renderTabelaProdutos(atualizar); }
+    catch(e){produtosPage.querySelector('.es-prod-lista').textContent='Não foi possível carregar os produtos. Abra novamente a seção para tentar de novo.';throw e;}
   }
   async function excluirProdutos(ids) {
     if (!ids.length || !confirm(`Excluir ${ids.length} produto(s) do catálogo?`)) return;
@@ -671,8 +682,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   const paraExportar = (produtos) => produtos.map(p=>({nome:p.nome,unidade:p.unidade,valorUnitario:p.valorCentavos/100}));
   const exemplo = [{nome:'Borracha branca',unidade:'UN',valorUnitario:2}];
-  function exportarCatalogo(json,modelo) {
-    const registros = modelo ? exemplo : paraExportar(estado.catalogo);
+  async function exportarCatalogo(json,modelo) {
+    const registros = modelo ? exemplo : paraExportar(await endpoint('catalogo'));
     const csv = (v) => {
       const texto = String(v);
       const seguro = /^[=+@\-\t\r]/.test(texto) ? "'" + texto : texto;
@@ -689,7 +700,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     let registros;
     try { registros = lerCatalogo(await arquivo.text(),json); }
     catch(e) { throw new Error(json?'JSON inválido. Use o arquivo de modelo.':e.message); }
-    estado.importacao = revisarImportacao(registros,estado.catalogo);
+    estado.importacao = revisarImportacao(registros,await endpoint('catalogo'));
     const dialog = produtosPage.querySelector('dialog');
     dialog.innerHTML = `<form class="es-form es-importacao">
       <div class="es-cab-linha"><h2 id="es-importacao-titulo">Prévia da importação</h2>${btn('Fechar','fechar-importacao')}</div>
@@ -705,7 +716,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   async function carregarAssociacoes() {
     const registros = await endpoint('associacoes');
-    const associados = new Map(estado.catalogo.map(p=>[p.id,p.nome]));
+    const associados = new Map((registros.length ? await endpoint('catalogo') : []).map(p=>[p.id,p.nome]));
     produtosPage.querySelector('.es-associacoes').innerHTML = registros.length ?
       tabela(['Texto reconhecido','Produto','Ações'],registros.map(r=>[esc(r.texto),esc(associados.get(r.produtoId)||'Produto excluído'),
         btn('Desfazer','desassociar','es-discreto',dados(r.id))])) : nota('Nenhuma associação aprendida.');
@@ -730,10 +741,28 @@ export function iniciarEscolar(isAdmin,endpoint) {
     associacoes:carregarAssociacoes,
     desassociar:async (id) => { if (confirm('Desfazer esta associação?')) { await endpoint('desassociar',{id}); await carregarAssociacoes(); } },
   });
-  produtosPage.addEventListener('input',e => { if (e.target.matches('.es-busca-produto')) {paginaProdutos=1;renderTabelaProdutos();} });
+  produtosPage.addEventListener('input',e => {
+    if(e.target.matches('.es-busca-produto')){
+      clearTimeout(buscaProdutosTimer);
+      consultaProdutos++;
+      buscaProdutosTimer=setTimeout(()=>{paginaProdutos=1;executar(produtosPage,()=>renderTabelaProdutos());},300);
+    }
+  });
+  // Carrega unidades personalizadas somente ao usar esse filtro.
+  produtosPage.addEventListener('focusin',e=>{
+    if(!e.target.matches('.es-filtro-unidade'))return;
+    const select=e.target;
+    executar(produtosPage,async()=>{
+      const produtos=await endpoint('catalogo');
+      if(!select.isConnected)return;
+      const atual=select.value;
+      select.innerHTML='<option value="">Todas</option>'+[...new Set(produtos.map(p=>p.unidade))].sort().map(v=>`<option>${esc(v)}</option>`).join('');
+      select.value=atual;
+    });
+  });
   produtosPage.addEventListener('change',e => {
     const el=e.target;
-    if (el.matches('.es-filtro-unidade')) {paginaProdutos=1;renderTabelaProdutos();}
+    if (el.matches('.es-filtro-unidade')) {clearTimeout(buscaProdutosTimer);consultaProdutos++;paginaProdutos=1;executar(produtosPage,()=>renderTabelaProdutos());}
     if (el.matches('.es-marcar-produto')) {
       if (el.checked) estado.selecionados.add(el.dataset.id);
       else estado.selecionados.delete(el.dataset.id);
@@ -776,11 +805,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
   });
   let paginaRegistros = 1;
   let cursoresRegistros = [null];
-  async function carregarRegistros(pagina = 1) {
+  async function carregarRegistros(pagina = 1,atualizar=false) {
     const alvo = registrosPage.querySelector('#es-listas-pagina');
     const concluir = startListLoading(alvo,'Carregando orçamentos escolares');
     try {
-      const r = await endpoint('orcamentos',{cursor:cursoresRegistros[pagina-1],tamanho:15});
+      const r = await endpoint('orcamentos',{cursor:cursoresRegistros[pagina-1],tamanho:15,atualizar});
       if (!alvo.isConnected) return;
       estado.registros = r.registros;
       estado.cursor = r.proximo;
@@ -805,7 +834,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     alvo.innerHTML = htmlOrcamentos(registros,true) +
       (busca || inicio || fim ? nota('Os filtros se aplicam à página atual.') : '');
     montarPaginacao(alvo,{pagina:paginaRegistros,anterior:paginaRegistros>1,proxima:Boolean(estado.cursor),itens:registros},
-      passo => carregarRegistros(passo ? paginaRegistros+passo : 1));
+      passo => carregarRegistros(passo ? paginaRegistros+passo : 1,!passo));
   }
   registrosPage.addEventListener("submit", evento => {
     if (!evento.target.matches(".es-filtros-registros")) return;
