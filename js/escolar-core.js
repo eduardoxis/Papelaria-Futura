@@ -5,6 +5,7 @@ export function normalizar(texto) {
   return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/(\d)\s*(gramas?|gr|g)\b/g, '$1 g').replace(/(\d)\s*ml\b/g, '$1 ml')
     .replace(/\b(?:fls?|folhas?)\b/g,'folha').replace(/\b(?:tesourinhas?|tesouras)\b/g,'tesoura')
+    .replace(/\b(?:apontadores|depositos|blocos|bastoes)\b/g, v => ({apontadores:'apontador',depositos:'deposito',blocos:'bloco',bastoes:'bastao'})[v])
     .replace(/\b(?:cadernos|borrachas|pretos|brancos|brancas|canetas|liras|colas|lapiseiras|resmas|cores)\b/g,
       v => v === 'cores' ? 'cor' : v.slice(0,-1))
     .replace(/\blapis (?:de escrever|grafite(?: para escrita)?)\b/g,'lapis preto')
@@ -34,12 +35,21 @@ export const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currenc
 export function subtotal(quantidade, preco) { return Math.floor((quantidade * preco + 500) / 1000); }
 
 const unidadesTexto = {
-  un:'UN', und:'UN', unidade:'UN', unidades:'UN', cx:'CX', caixa:'CX', caixas:'CX',
+  un:'UN', und:'UN', unid:'UN', unids:'UN', unidade:'UN', unidades:'UN', cx:'CX', caixa:'CX', caixas:'CX',
   pct:'PCT', pacote:'PCT', pacotes:'PCT', resma:'RESMA', resmas:'RESMA', kit:'KIT', kits:'KIT',
   dz:'DZ', duzia:'DZ', duzias:'DZ', par:'PAR', pares:'PAR', kg:'KG', m:'M', metro:'M', metros:'M',
   folha:'FOLHA', folhas:'FOLHA', fls:'FOLHA', fl:'FOLHA',
 };
 const material = /\b(lapis|canet\w*|cola|caderno\w*|borracha\w*|papel|cartolina|tesour\w*|regua|fita|pasta\w*|massa|pincel|tinta|estojo|apontador|etiqueta|giz|livro|dicionario|mochila|plastico|agenda|compasso|envelope|grafite|grampeador|palito|crepom|eva|algodao|clips|grampo)\b/;
+
+// A unidade da coluna do documento não faz parte do nome do produto.
+// Preserva medidas como "90 g" e embalagens descritas como "12 un".
+function separarUnidade(texto) {
+  const sufixo = String(texto).trim().match(/^(.*?)\s+([\p{L}.]+)$/u);
+  const unidade = sufixo && unidadesTexto[normalizar(sufixo[2])];
+  if (!unidade || !sufixo[1] || /\d$/.test(sufixo[1])) return {texto,unidade:null};
+  return {texto:sufixo[1].trim(),unidade};
+}
 
 export function extrairLinhas(texto) {
   return String(texto ?? '').split(/\r?\n/).flatMap((linha) => {
@@ -50,7 +60,7 @@ export function extrairLinhas(texto) {
     const linha = bruta.trim().replace(/^[*•●▪–—-]+\s*/, '');
     const chave = normalizar(linha);
     if (!chave || /@|https?:|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{4,5}-\d{4}\b/.test(linha) ||
-      /^(lista|materiais escolares|escola|colegio|alun[oa]|turma|serie|professor(?:a|es)?|telefone|nome|ano letivo|responsavel|observa(?:cao|coes)|quantidade|qtd|descricao|pagina)\b/.test(chave) ||
+      /^(lista|materiais escolares|escola|colegio|alun[oa]|turma|serie|professor(?:a|es)?|telefone|nome|ano letivo|responsavel|observa(?:cao|coes)|quantidades?|qtd|descricao|pagina|total|subtotal|unidade)\b/.test(chave) ||
       /^\d+\s*[ºª]\s*(ano|s[eé]rie)\b/i.test(linha)) return [];
     const inicio = linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*(?:[x×)\-–:]\s*)?\s+(.+)$/i)
       ?? linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*[x×)\-–:]\s*(.+)$/i);
@@ -59,8 +69,10 @@ export function extrairLinhas(texto) {
     const qtde = quantidadeMil(inicio?.[1] ?? fim?.[2]);
     const prefixo = nome.match(/^([\p{L}.]+)\s+(.+)$/u);
     const unidadePrefixo = qtde && prefixo ? unidadesTexto[normalizar(prefixo[1])] : null;
-    const unidade = unidadePrefixo || (!inicio && fim?.[3] ? unidadesTexto[normalizar(fim[3])] : null);
+    let unidade = unidadePrefixo || (!inicio && fim?.[3] ? unidadesTexto[normalizar(fim[3])] : null);
     if (unidadePrefixo) nome = prefixo[2].replace(/^d[eoa]\s+/i,'');
+    const separado = separarUnidade(nome);
+    if (separado.unidade) { nome = separado.texto; unidade ||= separado.unidade; }
     if (!material.test(normalizar(nome)) && qtde === null &&
       (!/^[\p{L}]/u.test(nome) || /[.!?;]$/.test(nome) || chave.split(' ').length > 9)) return [];
     if (!/[\p{L}]/u.test(nome) || nome.length > 220) return [];
@@ -72,12 +84,35 @@ function caracteristicas(chave) {
   return new Set(chave.match(/\b(?:a[0-9]|\d+ (?:folha|cor|g|ml|mm|cm|m|un)|hb \d+)\b/g) ?? []);
 }
 
+function caracteristicasCompativeis(requisitos, nome) {
+  const specs = caracteristicas(nome);
+  return [...requisitos].every(v => {
+    if (specs.has(v)) return true;
+    const medida = v.match(/^(\d+) (g|ml|mm|cm|m)$/);
+    // Aceita "cola branca 90" para "cola branca 90 g", mas não 40 g nem 90 ml.
+    return medida && new RegExp('\\b'+medida[1]+'\\b(?! (?:g|ml|mm|cm|m|folha|cor|un)\\b)').test(nome);
+  });
+}
+function termosComparaveis(texto, outro) {
+  const medidas = /^(g|ml|mm|cm|m)$/;
+  const b = outro.split(' ');
+  return texto.split(' ').filter((v,i,a) => !(
+    medidas.test(v) && /^\d+$/.test(a[i-1]) && b.includes(a[i-1]) && !b.some(t=>medidas.test(t))
+  ));
+}
+function variantesCompativeis(texto, nome) {
+  const cores = /\b(?:azul|amarelo|amarela|verde|vermelho|vermelha|preto|preta|branco|branca|rosa|roxo|roxa|laranja|marrom|cinza|prata|dourado|dourada)\b/g;
+  const origem = texto.match(cores) || [], destino = nome.match(cores) || [];
+  return !origem.length || !destino.length || origem.every(c=>destino.includes(c));
+}
+
 function edicao(a,b) {
   if (Math.abs(a.length-b.length)>1 || a.length<4 || b.length<4) return false;
   let i=0,j=0,erros=0;
   while (i<a.length && j<b.length) {
     if (a[i]===b[j]) { i++; j++; continue; }
     if (++erros>1) return false;
+    if (a[i]===b[j+1] && a[i+1]===b[j]) { i+=2; j+=2; continue; }
     if (a.length>=b.length) i++;
     if (b.length>=a.length) j++;
   }
@@ -85,15 +120,14 @@ function edicao(a,b) {
 }
 
 export function ranquear(item, produtos) {
-  let chave = normalizar(item.texto);
+  let chave = normalizar(separarUnidade(item.texto).texto);
   if (chave.includes('lapis cor')) chave = chave.replace(/\b(\d+) (?:un|unidade|unidades)\b/g,'$1 cor');
   const requeridos = caracteristicas(chave);
-  const a = chave.split(' ');
   if (!chave) return [];
   return produtos.flatMap((produto) => {
-    const nome = normalizar(produto.nome), b = nome.split(' ');
-    const specs = caracteristicas(nome);
-    if ([...requeridos].some(v => !specs.has(v))) return [];
+    const nome = normalizar(separarUnidade(produto.nome).texto);
+    const a = termosComparaveis(chave,nome), b = termosComparaveis(nome,chave);
+    if (!caracteristicasCompativeis(requeridos,nome) || !variantesCompativeis(chave,nome)) return [];
     const comuns = a.filter(t => b.includes(t)).length;
     const proximo = a.filter(t => !/^\d/.test(t) && !b.includes(t) && b.some(v => edicao(t,v))).length;
     const pontos = comuns / Math.max(a.length,b.length) + proximo * .65 / Math.max(a.length,b.length);
@@ -118,19 +152,35 @@ export function converter(item, produto) {
 }
 
 export function identificar(item, produtos, aprendido) {
+  const separado = separarUnidade(item.texto);
+  item = {...item,texto:separado.texto,unidade:item.unidade || separado.unidade};
   const sugestoes = ranquear(item, produtos);
   const produtoAprendido = produtos.find(p => p.id === aprendido);
   const lider = sugestoes[0];
   const texto = normalizar(item.texto);
-  const nomeLider = lider && normalizar(lider.nome);
+  const nomeLider = lider && normalizar(separarUnidade(lider.nome).texto);
+  const palavras = termosComparaveis(texto,nomeLider || ''), palavrasLider = termosComparaveis(nomeLider || '',texto);
+  const restantes = [...palavrasLider];
+  // Mesmos termos, inclusive fora de ordem, com no máximo uma letra diferente.
+  // Números e características continuam exigindo compatibilidade exata.
+  let aproximacoes = 0;
+  const equivalente = palavras.length === restantes.length && palavras.every(p => {
+    let indice = restantes.indexOf(p);
+    if (indice < 0 && !/\d/.test(p)) {
+      indice = restantes.findIndex(v => !/\d/.test(v) && edicao(p,v));
+      if (indice >= 0) aproximacoes++;
+    }
+    if (indice < 0) return false;
+    restantes.splice(indice,1);
+    return true;
+  }) && aproximacoes <= 1;
   const embalagemExplicita = nomeLider && (item.unidade === 'FOLHA' || (item.unidade === 'RESMA' && lider.unidade === 'RESMA')) &&
     nomeLider.replace(/\b\d+ folha\b/g,'').trim() === texto;
-  const pontuacaoAlta = lider && (lider.pontos === 1 || embalagemExplicita || (lider.pontos >= .5 &&
+  const pontuacaoAlta = lider && (lider.pontos === 1 || equivalente || embalagemExplicita || (lider.pontos >= .5 &&
     texto === 'lapis preto' && nomeLider.startsWith('lapis preto hb '))) &&
     (!sugestoes[1] || lider.pontos - sugestoes[1].pontos >= .15);
   const requisitos = caracteristicas(texto);
-  const specsAprendido = produtoAprendido && caracteristicas(normalizar(produtoAprendido.nome));
-  const aprendizadoCompativel = produtoAprendido && [...requisitos].every(v => specsAprendido.has(v));
+  const aprendizadoCompativel = produtoAprendido && caracteristicasCompativeis(requisitos,normalizar(produtoAprendido.nome));
   const produto = (aprendizadoCompativel && produtoAprendido) || (pontuacaoAlta ? produtos.find(p => p.id === lider.id) : null);
   const qtde = produto && converter(item,produto);
   if (produto && qtde) return { ...item, quantidade:qtde, unidade:produto.unidade, produtoId:produto.id, status:'identificado', sugestoes, motivo:'' };

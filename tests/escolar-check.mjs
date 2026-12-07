@@ -58,3 +58,55 @@ test('preserva disponibilidade e preço manual sem alterar o preço do catálogo
   assert.equal(itens[1].valorCentavos,370);
   assert.equal(resumir(itens).totalCentavos,740);
 });
+
+test('reconhece a lista tabulada com unidade separada e ignora os totais do PDF', () => {
+  const texto = `Lista de Material Escolar
+QTD.     MATERIAL     UNIDADE
+02    Apontador com depósito    UN
+05    Bastão de cola quente fina    UN
+05    Bastão de cola quente grossa    UN
+02    Bloco de papel criativo    PCT
+02    Caneta retroprojetora    UN
+03    Cola branca 90 g    UN
+01    Elastex    UN
+Total de quantidades: 20
+Quantidades sugeridas para a lista escolar.`;
+  const nomes = ['Apontador com depósito','Bastão de cola quente fina','Bastão de cola quente grossa',
+    'Bloco de papel criativo','Caneta retroprojetora','Cola branca 90','Elastex'];
+  const produtos = nomes.map((nome,i)=>({id:'escolar-produto-'+i,nome,unidade:i===3?'PCT':'UN',valorCentavos:100}));
+  const linhas = extrairLinhas(texto);
+  assert.equal(linhas.length,7);
+  assert.deepEqual(linhas.map(i=>i.unidade),['UN','UN','UN','PCT','UN','UN','UN']);
+  assert.equal(linhas[0].texto,'Apontador com depósito');
+  assert.ok(linhas[0].original.includes('UN'));
+  const itens = linhas.map(i=>identificar(i,produtos));
+  assert.ok(itens.every(i=>i.status==='identificado'));
+  assert.deepEqual(itens.map(i=>i.quantidade),[2000,5000,5000,2000,2000,3000,1000]);
+  assert.equal(resumir(aplicarPrecos(itens,new Map(produtos.map(p=>[p.id,p])))).totalCentavos,2000);
+});
+
+test('aceita unidade ao final, acentos, plurais, ordem das palavras e pequenos erros', () => {
+  const produto = {id:'produto-apontador',nome:'Apontador com depósito',unidade:'UN'};
+  for (const texto of ['Apontador com depósito UN','apontadores com depositos unid.',
+    'Apontdor com deposito','Apontdaor com deposito','depósito com apontador']) {
+    const item = identificar({texto,quantidade:2000},[produto]);
+    assert.equal(item.produtoId,produto.id,texto);
+    assert.equal(item.unidade,'UN');
+  }
+  assert.equal(identificar({texto:'Elastez UN',quantidade:1000},[{...produto,nome:'Elastex'}]).status,'identificado');
+  assert.equal(identificar({texto:'Apontador com deposito UN',quantidade:null},[produto]).status,'confirmar');
+});
+
+test('mantém confirmação para variações, embalagens e correspondências ambíguas', () => {
+  const p=(nome,unidade='UN')=>({id:'produto-'+nome,nome,unidade});
+  const produtos=[p('Apontador com depósito azul'),p('Apontador com depósito rosa'),
+    p('Cola branca 40 g'),p('Cola branca 90 ml'),p('Caderno 96 folhas')];
+  assert.equal(identificar({texto:'Apontador com deposito UN',quantidade:1000},produtos).produtoId,null);
+  assert.equal(identificar({texto:'Cola branca 90 g UN',quantidade:1000},produtos).produtoId,null);
+  assert.equal(identificar({texto:'Caderno 98 folhas UN',quantidade:1000},produtos).produtoId,null);
+  assert.equal(identificar({texto:'Tinta rosa UN',quantidade:1000},[p('Tinta roxa')]).produtoId,null);
+  assert.equal(identificar({texto:'Apontador com deposito UN',quantidade:1000},[p('Apontador com depósito','CX')]).status,'confirmar');
+  assert.equal(extrairLinhas('2 lápis de cor 12 un')[0].texto,'lápis de cor 12 un');
+  assert.equal(extrairLinhas('2 papel A4 500 folhas')[0].texto,'papel A4 500 folhas');
+  assert.equal(identificar({texto:'Apontdor com deposito',quantidade:1000},[p('Apontador com depósito'),p('Apontador com depósito')]).status,'confirmar');
+});
