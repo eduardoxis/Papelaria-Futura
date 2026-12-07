@@ -12,6 +12,7 @@ import { gerarPDF } from "./pdf.js";
 import { temCargo } from "./auth.js";
 import { startListLoading } from "./loading.js";
 import { montarPaginacao } from "./paginacao.js";
+import { versaoLeituras } from "./operacoes-banco.js";
 import { calcularTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
 let _usuario      = null;
@@ -411,7 +412,9 @@ async function carregarListaCotacoes(termoBusca = "", dataInicio = null, dataFim
     },
     paginas: [],
     indice: 0,
-    carregando: false
+    carregando: false,
+    versao: versaoLeituras('cotacoes'),
+    validade: Date.now() + 120000
   };
   consultaCotacoesAtual = consulta;
   await carregarPaginaCotacoes(consulta, 0);
@@ -419,6 +422,9 @@ async function carregarListaCotacoes(termoBusca = "", dataInicio = null, dataFim
 
 async function carregarPaginaCotacoes(consulta, indice) {
   if (consultaCotacoesAtual !== consulta || consulta.carregando || indice < 0) return;
+  if(consulta.validade<=Date.now() || consulta.versao!==versaoLeituras('cotacoes')) {
+    return carregarListaCotacoes(consulta.filtros.cliente,consulta.filtros.dataInicio,consulta.filtros.dataFim);
+  }
   if (consulta.paginas[indice]) {
     consulta.indice = indice;
     mostrarPaginaCotacoes(consulta);

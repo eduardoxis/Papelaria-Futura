@@ -4,7 +4,7 @@ export * from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import * as sdk from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { auth } from "./firebase-config.js";
-import { criarCacheLeituras } from "./leituras-cache.js";
+import { criarCacheLeituras, colecoesRelacionadas } from "./leituras-cache.js";
 import { executarFirebaseComLimite, iniciarLoadingBanco } from "./firebase-limites.js";
 export const getDoc = (...a) => executarFirebaseComLimite(() => sdk.getDoc(...a));
 export const getDocFromServer = (...a) => executarFirebaseComLimite(() => sdk.getDocFromServer(...a));
@@ -12,12 +12,20 @@ export const getDocsFromServer = (...a) => executarFirebaseComLimite(() => sdk.g
 export const getAggregateFromServer = (...a) => executarFirebaseComLimite(() => sdk.getAggregateFromServer(...a));
 export function onSnapshot(ref, ...args) {
   const concluir = iniciarLoadingBanco();
+  const receber = () => {
+    concluir();
+    invalidarLeituras([ref.type === 'document' ? caminhoGravacao(ref) : caminhoConsulta(ref)]);
+  };
   const observer = a => a && typeof a === 'object' && ('next' in a || 'error' in a);
+  let indiceCallback = 0;
   const observar = args.map(a => {
-    if (typeof a === 'function') return (...v) => { concluir(); return a(...v); };
+    if (typeof a === 'function') {
+      const primeiro = indiceCallback++ === 0;
+      return (...v) => { if(primeiro)receber();else concluir(); return a(...v); };
+    }
     if (observer(a)) return {
       ...a,
-      next: (...v) => { concluir(); a.next?.(...v); },
+      next: (...v) => { receber(); a.next?.(...v); },
       error: (...v) => { concluir(); a.error?.(...v); },
     };
     return a;
@@ -37,6 +45,13 @@ export function onSnapshot(ref, ...args) {
 const consultas = new WeakMap();
 const cache = criarCacheLeituras({ igual: sdk.queryEqual });
 const resumos = criarCacheLeituras();
+let revisaoGeral = 0;
+const revisoes = new Map();
+export function versaoLeituras(consulta) {
+  const caminho = typeof consulta === 'string' ? consulta : caminhoConsulta(consulta);
+  const relevantes = [...revisoes].filter(([c]) => colecoesRelacionadas(caminho,c));
+  return JSON.stringify([auth.currentUser?.uid || '',revisaoGeral,relevantes]);
+}
 const catalogos = new Set([
   "pf_servicos",
   "pf_marcas",
@@ -56,6 +71,11 @@ export function collection(...args) {
   consultas.set(referencia, caminhoConsulta(referencia));
   return referencia;
 }
+export function collectionGroup(db, nome) {
+  const referencia = sdk.collectionGroup(db,nome);
+  consultas.set(referencia,'@grupo:'+nome);
+  return referencia;
+}
 export function query(origem, ...filtros) {
   const consulta = sdk.query(origem, ...filtros);
   consultas.set(consulta, caminhoConsulta(origem));
@@ -69,7 +89,7 @@ export function getDocs(consulta) {
     {
       dono: auth.currentUser?.uid || "",
       colecao,
-      ttl: catalogos.has(colecao) ? 300000 : 60000,
+      ttl: catalogos.has(colecao) ? 300000 : 120000,
     },
   );
 }
@@ -102,6 +122,10 @@ if (auth.app) onAuthStateChanged(auth, () => invalidarLeituras());
 export function invalidarLeituras(colecoes = null, avisar = false) {
   cache.invalidar(colecoes);
   resumos.invalidar(colecoes);
+  if(colecoes){
+    for(const c of colecoes)revisoes.set(c,(revisoes.get(c)||0)+1);
+    if(revisoes.size>500){revisoes.clear();revisaoGeral++;}
+  }else{revisoes.clear();revisaoGeral++;}
   if (avisar) {
     if (canal) canal.postMessage({ colecoes });
     else
@@ -114,7 +138,7 @@ export function invalidarLeituras(colecoes = null, avisar = false) {
   }
 }
 export const estatisticasLeituras = () => ({ ...cache.metricas });
-export function memorizarResumo(chave, colecao, executar, ttl = 60000) {
+export function memorizarResumo(chave, colecao, executar, ttl = 120000) {
   return resumos.ler(chave, () => executarFirebaseComLimite(executar), {
     dono: auth.currentUser?.uid || "",
     colecao,

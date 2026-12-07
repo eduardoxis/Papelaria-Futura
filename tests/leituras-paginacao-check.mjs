@@ -23,7 +23,7 @@ assert.equal(chamadas, 1);
 c.invalidar(["produtos"]);
 await ler();
 assert.equal(chamadas, 2);
-instante += 60001;
+instante += 120001;
 await ler();
 assert.equal(chamadas, 3);
 await c.ler(
@@ -83,7 +83,9 @@ const url = (s) =>
 const stub = url(`export let leituras=0,documentos=0;
 export const limit=n=>({limite:n}),startAfter=d=>({apos:d.id});
 export const query=(q,...f)=>({...q,f});
-export function invalidarLeituras(){}
+export let revisao=0;
+export const versaoLeituras=()=>revisao;
+export function invalidarLeituras(){revisao++;}
 export async function getDocs(q){leituras++;const n=q.f.find(f=>f.limite)?.limite||10000;const apos=q.f.find(f=>f.apos)?.apos;
 const inicio=apos?Number(apos):0;const docs=q.itens.slice(inicio,inicio+n).map((d,i)=>({id:String(inicio+i+1),data:()=>d}));documentos+=docs.length;return {docs,size:docs.length};}`);
 const fonte = fs

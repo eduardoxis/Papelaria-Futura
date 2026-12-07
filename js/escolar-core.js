@@ -40,7 +40,7 @@ const unidadesTexto = {
   dz:'DZ', duzia:'DZ', duzias:'DZ', par:'PAR', pares:'PAR', kg:'KG', m:'M', metro:'M', metros:'M',
   folha:'FOLHA', folhas:'FOLHA', fls:'FOLHA', fl:'FOLHA',
 };
-const material = /\b(lapis|canet\w*|cola|caderno\w*|borracha\w*|papel|cartolina|tesour\w*|regua|fita|pasta\w*|massa|pincel|tinta|estojo|apontador|etiqueta|giz|livro|dicionario|mochila|plastico|agenda|compasso|envelope|grafite|grampeador|palito|crepom|eva|algodao|clips|grampo)\b/;
+const material = /\b(lapis|canet\w*|cola|caderno\w*|borracha\w*|papel|cartolina|tesour\w*|regua|fita|pasta\w*|massa|pinc[eé]is|pincel|tinta|estojo|apontador|etiqueta|giz|livro|dicionario|mochila|plastico|agenda|compasso|envelop\w*|grafite|grampeador|palito|crepom|eva|algodao|clips|grampo|alfabeto|brinquedo|durex|tnt|elastex|bastao|soprador\w*)\b/;
 
 // A unidade da coluna do documento não faz parte do nome do produto.
 // Preserva medidas como "90 g" e embalagens descritas como "12 un".
@@ -51,21 +51,59 @@ function separarUnidade(texto) {
   return {texto:sufixo[1].trim(),unidade};
 }
 
-export function extrairLinhas(texto) {
-  return String(texto ?? '').split(/\r?\n/).flatMap((linha) => {
+export function extrairLinhas(texto, {avisos = []} = {}) {
+  let instrucoes = false;
+  const preparadas = [];
+  let duvidosas = 0, corrigidas = 0;
+  const cabecalho = /\b(instituto|igreja|presbiteriana|dobrasil|sugestao de materiais|pre escola|material coletivo|material de uso diario|trazer a lista|conferencia na escola)\b/;
+  const secao = /^(material coletivo|material (?:de )?uso|materiais individuais|materiais coletivos)\b/;
+  const limpar = bruta => {
+    let linha = bruta.trim().replace(/^[*•●▪–—-]+\s*/, '');
+    linha = linha.replace(/^[eo]\s+(?=[0-9OIl|]{1,3}(?:\s|\p{L}))/u,'');
+    linha = linha.replace(/^([0-9OoIl|]{1,3})(?=\s|$)/u,(v)=>{
+      const n=v.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1');
+      if(!/[0-9]/.test(n)||Number(n)===0)return v;
+      if(n!==v)corrigidas++;
+      return n+' ';
+    });
+    linha=linha.replace(/^[Oo][Il|](?=\p{L})/u,()=>{corrigidas++;return '01 ';});
+    return linha.replace(/^(\d+)\s*(?=\p{L})/u,'$1 ');
+  };
+  const ignorar = linha => {
+    const chave = normalizar(linha);
+    if(secao.test(chave))instrucoes=false;
+    if(/^(observacoes importantes|orientacoes|recomendacoes)\b/.test(chave))instrucoes=true;
+    return instrucoes || !chave || cabecalho.test(chave) ||
+      /^(lista|materiais escolares|escola|colegio|alun[oa]|turma|serie|professor(?:a|es)?|telefone|nome|ano letivo|responsavel|observa(?:cao|coes)|quantidades?|qtd|descricao|pagina|total|subtotal|unidade|endereco|av\b|rua\b|luziania\b|email\b|e mail\b)\b/.test(chave) ||
+      /@|https?:|gmail\.com|hotmail\.com|\bCEP\b|\bFone\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{4,5}-\d{4}\b/i.test(linha) ||
+      /^\d+\s*[ºª]\s*(ano|s[eé]rie)\b/i.test(linha);
+  };
+  // Reúne continuações de descrição, sem juntar duas linhas de materiais.
+  // Só divide números de novos materiais; "12 unidades" e "48 folhas" são características.
+  const novoMaterial = '(?:l[áa]pis|borrachas?|apontador(?:es)?|canetas?|cadernos?|cola|tesoura|pasta|livro|agenda|caixa|resma|bloco|envelopes?|fita|cartolina|papel|giz|r[ée]gua|pinc[eé]is|metros?|folhas? de|EVA|TNT)\\b';
+  const separar = new RegExp('(?:[,;]\\s*(?:e\\s+)?|\\s+e\\s+)(?=[0-9OoIl|]{1,3}\\s*'+novoMaterial+')','giu');
+  const itens = String(texto ?? '').split(/\r?\n/).flatMap((linha) => {
     const trechos = linha.split(/\t+/).filter(t => t.trim());
     const colunasIndependentes = trechos.length > 1 && trechos.every(t => /\p{L}/u.test(t) && /^\s*\d+\s+\p{L}/u.test(t));
     return colunasIndependentes ? trechos : [linha];
-  }).flatMap((bruta) => {
-    const linha = bruta.trim().replace(/^[*•●▪–—-]+\s*/, '');
-    const chave = normalizar(linha);
-    if (!chave || /@|https?:|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{4,5}-\d{4}\b/.test(linha) ||
-      /^(lista|materiais escolares|escola|colegio|alun[oa]|turma|serie|professor(?:a|es)?|telefone|nome|ano letivo|responsavel|observa(?:cao|coes)|quantidades?|qtd|descricao|pagina|total|subtotal|unidade)\b/.test(chave) ||
-      /^\d+\s*[ºª]\s*(ano|s[eé]rie)\b/i.test(linha)) return [];
+  }).reduce((acumuladas,bruta)=>{
+    const linha=limpar(bruta);
+    if(ignorar(linha))return acumuladas;
+    const anterior=acumuladas.at(-1);
+    const continuacao=/^(folhas?\b|unidades?\b|cores?\b|gramas?\b|g\b|ml\b|de\b|com\b|sem\b|encapad|se possivel\b)/i.test(linha) ||
+      (anterior && /(?:marca|cor|com|de|—|–|-)\s*$/i.test(anterior.linha));
+    if(anterior && continuacao && !/^\d/.test(linha) && !/[;.!?]$/.test(anterior.linha)) {
+      anterior.linha+=' '+linha;anterior.bruta+=' '+bruta;
+    }else acumuladas.push({linha,bruta});
+    return acumuladas;
+  },preparadas).flatMap(({linha,bruta})=>linha.split(separar).map(t=>({linha:limpar(t),bruta}))).flatMap(({linha,bruta}) => {
     const inicio = linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*(?:[x×)\-–:]\s*)?\s+(.+)$/i)
       ?? linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*[x×)\-–:]\s*(.+)$/i);
     const fim = linha.match(/^(.+?)\s*(?:\t+|\s{2,}|\s[-–—]\s)\s*(\d+(?:[,.]\d{1,3})?)(?:\s+(un(?:idades?)?|cx|pct|resmas?|folhas?))?$/i);
     let nome = (inicio?.[2] ?? fim?.[1] ?? linha).trim();
+    nome=nome.replace(/^(caixas?|resmas?|folhas?|metros?)de(?=\s|\p{L})/iu,'$1 de ');
+    nome=nome.replace(/^(caixas?|resmas?)(?=l[áa]pis|papel|giz)/iu,'$1 de ')
+      .replace(/\b(l[áa]pis|borrachas?|canetas?)de(?=\s|\p{L})/giu,'$1 de ');
     const qtde = quantidadeMil(inicio?.[1] ?? fim?.[2]);
     const prefixo = nome.match(/^([\p{L}.]+)\s+(.+)$/u);
     const unidadePrefixo = qtde && prefixo ? unidadesTexto[normalizar(prefixo[1])] : null;
@@ -73,11 +111,16 @@ export function extrairLinhas(texto) {
     if (unidadePrefixo) nome = prefixo[2].replace(/^d[eoa]\s+/i,'');
     const separado = separarUnidade(nome);
     if (separado.unidade) { nome = separado.texto; unidade ||= separado.unidade; }
-    if (!material.test(normalizar(nome)) && qtde === null &&
-      (!/^[\p{L}]/u.test(nome) || /[.!?;]$/.test(nome) || chave.split(' ').length > 9)) return [];
-    if (!/[\p{L}]/u.test(nome) || nome.length > 220) return [];
-    return [{ original: linha.slice(0, 300), texto: nome, quantidade: qtde, unidade: unidade ?? null }];
+    const reconhecivel=material.test(normalizar(nome));
+    if ((!reconhecivel && qtde === null) || !/\p{L}{3}/u.test(nome) || nome.length>220) {
+      if(/^\d/.test(linha) || /^[•●▪*]/.test(bruta.trim()))duvidosas++;
+      return [];
+    }
+    return [{ original: bruta.slice(0, 300), texto: nome.replace(/[;,.]+$/,'').trim(), quantidade: qtde, unidade: unidade ?? null }];
   }).slice(0, MAX_ITENS + 1);
+  if(duvidosas)avisos.push('Há '+duvidosas+' linha(s) de possíveis materiais ilegíveis. Confira o original e inclua o que estiver faltando.');
+  if(corrigidas)avisos.push('Algumas quantidades tinham letras no lugar dos números (como OI/01). Confira as quantidades no documento original.');
+  return itens;
 }
 
 function caracteristicas(chave) {

@@ -57,15 +57,27 @@ function prepararCanvas(largura,altura) {
   canvas.height = Math.max(1,Math.ceil(altura));
   return canvas;
 }
+function limparImagemOcr(canvas) {
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height), d=pixels.data;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const cinza=.299*r+.587*g+.114*b;
+    // Suprime desenhos e marca-textos claros, preservando letras escuras.
+    const cor=Math.max(r,g,b)-Math.min(r,g,b)>70 && cinza>110;
+    const valor=cor?255:Math.max(0,Math.min(255,(cinza-128)*1.3+128));
+    d[i]=d[i+1]=d[i+2]=valor;
+  }
+  ctx.putImageData(pixels,0,0);
+}
 async function foto(arquivo) {
   const bitmap = await createImageBitmap(arquivo);
   try {
-    const escala = Math.min(1,2300/Math.max(bitmap.width,bitmap.height));
+    const escala = Math.min(2,3200/Math.max(bitmap.width,bitmap.height));
     const canvas = prepararCanvas(bitmap.width*escala,bitmap.height*escala);
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#fff';
     ctx.fillRect(0,0,canvas.width,canvas.height);
-    ctx.filter = 'grayscale(1) contrast(1.2)';
     ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
     return canvas;
   } finally { bitmap.close(); }
@@ -103,17 +115,38 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
     }
     try {
       sinal.throwIfAborted();
-      return await new Promise((resolve,reject) => {
+      limparImagemOcr(canvas);
+      await worker.setParameters({preserve_interword_spaces:'1',tessedit_pageseg_mode:'3',user_defined_dpi:'300'});
+      const reconhecer = () => new Promise((resolve,reject) => {
         cancelarOCR = reject;
         worker.recognize(canvas,{rotateAuto:true}).then(resolve,reject);
       });
+      let resultado=await reconhecer();
+      const pontuar=data=>{
+        const linhas=extrairLinhas(data.text);
+        return linhas.filter(i=>i.quantidade!=null).length*4+linhas.length+Number(data.confidence||0)/100;
+      };
+      const linhas=extrairLinhas(resultado.data.text);
+      if(resultado.data.confidence<75 || linhas.length<3 || linhas.filter(i=>!i.quantidade).length>linhas.length*.3){
+        sinal.throwIfAborted();
+        progresso('Conferindo leitura da imagem');
+        try {
+          await worker.setParameters({tessedit_pageseg_mode:'11'});
+          const alternativa=await reconhecer();
+          if(pontuar(alternativa.data)>pontuar(resultado.data))resultado=alternativa;
+        }catch(e){sinal.throwIfAborted();}
+      }
+      return resultado;
     } finally { cancelarOCR = null; }
   }
   const avisos = [], itens = [];
   let paginas = 0;
-  function lerTexto(texto,rotulo,confianca = 100) {
+  function lerTexto(texto,rotulo,confianca = 100,imagem=false) {
     progresso('Identificando materiais e quantidades',rotulo);
-    const linhas = extrairLinhas(texto);
+    const alertas=[];
+    const linhas = extrairLinhas(texto,{avisos:alertas});
+    avisos.push(...alertas.map(a=>rotulo+' — '+a));
+    if(imagem && linhas.length)avisos.push(rotulo+' — leitura por imagem: confira os materiais e as quantidades com o original. Trechos cobertos, riscados ou ilegíveis podem não ser recuperados.');
     if (!linhas.length) avisos.push(rotulo + ' — nenhum material legível. Envie uma imagem mais nítida ou adicione os itens manualmente.');
     if (confianca < 68 && linhas.length) avisos.push(rotulo + ' — texto de baixa confiança. Confira os materiais e as quantidades.');
     itens.push(...linhas);
@@ -136,7 +169,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
           try {
             progresso('Extraindo texto da imagem',rotulo);
             const {data} = await ocr(canvas);
-            lerTexto(data.text,rotulo,data.confidence);
+            lerTexto(data.text,rotulo,data.confidence,true);
           } finally { canvas.width = 0; }
           continue;
         }
@@ -162,7 +195,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
             if (!/\p{L}{2}/u.test(texto) || !extrairLinhas(texto).length) {
               progresso('Preparando página digitalizada',nome);
               const normal = pagina.getViewport({scale:1});
-              const viewport = pagina.getViewport({scale:Math.min(3,2300/Math.max(normal.width,normal.height))});
+              const viewport = pagina.getViewport({scale:Math.min(4,3200/Math.max(normal.width,normal.height))});
               const canvas = prepararCanvas(viewport.width,viewport.height);
               try {
                 const render = pagina.render({canvasContext:canvas.getContext('2d'),viewport});
@@ -171,7 +204,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
                 try { await render.promise; } finally { sinal.removeEventListener('abort',pararRender); }
                 progresso('Extraindo texto da página digitalizada',nome);
                 const {data} = await ocr(canvas);
-                lerTexto(data.text,nome,data.confidence);
+                lerTexto(data.text,nome,data.confidence,true);
               } finally { canvas.width = 0; }
             } else lerTexto(texto,nome);
           } catch (e) {

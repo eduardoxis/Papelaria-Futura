@@ -110,3 +110,42 @@ test('mantém confirmação para variações, embalagens e correspondências amb
   assert.equal(extrairLinhas('2 papel A4 500 folhas')[0].texto,'papel A4 500 folhas');
   assert.equal(identificar({texto:'Apontdor com deposito',quantidade:1000},[p('Apontador com depósito'),p('Apontador com depósito')]).status,'confirmar');
 });
+
+test('filtra cabeçalho e ruído de OCR e recupera quantidades grudadas ou confundidas com letras',()=>{
+  const avisos=[];
+  const itens=extrairLinhas(`NA INSTITUTO DE EDUCAÇÃO CRISTÃ ESTRELA DE BELEM
+DOBRASIL nas, " ,
+E-mail: institutoestrela(0 gmail.com INSTITUTO DE EDUCAÇÃO CRISTÃ
+SUGESTÃO DE MATERIAIS 2027
+PRÉ-ESCOLA II — (crianças de 5 anos)
+Material coletivo:
+02 Envelopes A4 na cor BRANCA (não precisa colocar identificação nos envelopes);
+e OI Caneta para Reto projetor;
+e 02caixasde massa de modelar com 12 bastões, se possível marca
+Soft;
+e OI bloco de papel criativo;
+r : AO L
+AM
+o" ! E ULICAD )
+e Alfabeto móvel;
+Material de uso diário individual (todos identificados):
+e OIcaixalápis de cor grande com 12 unidades;
+e 03lápisde escrever, 02 borrachas e 01 apontador;
+02 cadernos brochurão capa dura, encapados na cor LARANJA — 48
+folhas;
+Observações importantes:
+Os alunos devem vir higienizados e uniformizados.
+Não enviar material pela Van escolar.
+NÃO RECEBEMOS MATERIAL NO PRIMEIRO DIA DE AULA.
+Trazer a lista com os materiais todos identificados para
+conferência na escola no dia 11 de janeiro de 2027.`,{avisos});
+  assert.equal(itens.length,10);
+  assert.deepEqual(itens.map(i=>i.quantidade),[2000,1000,2000,1000,null,1000,3000,2000,1000,2000]);
+  assert.ok(itens.some(i=>i.unidade==='CX'&&i.texto.includes('massa de modelar')&&i.texto.includes('Soft')));
+  assert.ok(itens.some(i=>i.texto.includes('48 folhas')));
+  assert.ok(!itens.some(i=>/INSTITUTO|ESCOLA|Material coletivo|E-mail|ULICAD|^AM$|Van escolar|Trazer/i.test(i.texto)));
+  assert.ok(avisos.some(a=>a.includes('quantidades')));
+  assert.equal(extrairLinhas('livro de literatura')[0].quantidade,null);
+  assert.deepEqual(extrairLinhas('03 lápis de escrever, 02 borrachas e 01 apontador;').map(i=>i.quantidade),[3000,2000,1000]);
+  assert.equal(extrairLinhas('01 caixa de lápis de cor com 12 unidades;').length,1);
+});

@@ -4,6 +4,7 @@ import {
   limit,
   startAfter,
   invalidarLeituras,
+  versaoLeituras,
 } from "./operacoes-banco.js";
 
 // Cursores, sem offset: voltar a uma página já aberta não faz nova leitura.
@@ -13,7 +14,7 @@ export function criarPaginador({ tamanho = 30 } = {}) {
     consulta,
     aceitar = () => true,
     sequencia = 0;
-  let carregando = null;
+  let carregando = null, versao, validade = 0;
   async function buscar(cursor, token) {
     const itens = [];
     let mais = true,
@@ -47,8 +48,11 @@ export function criarPaginador({ tamanho = 30 } = {}) {
     };
   }
   async function iniciar(q, filtro = () => true) {
+    carregando = null;
     consulta = q;
     aceitar = filtro;
+    versao = versaoLeituras(q);
+    validade = Date.now() + 120000;
     paginas = [];
     indice = -1;
     const token = ++sequencia;
@@ -60,6 +64,7 @@ export function criarPaginador({ tamanho = 30 } = {}) {
     return estado();
   }
   async function mover(delta) {
+    if(consulta && (validade<=Date.now() || versao!==versaoLeituras(consulta)))return iniciar(consulta,aceitar);
     if (carregando) return carregando;
     if (delta < 0 && indice > 0) {
       indice--;
@@ -71,8 +76,9 @@ export function criarPaginador({ tamanho = 30 } = {}) {
         return estado();
       }
       const token = sequencia;
-      carregando = buscar(paginas[indice].cursor, token)
+      const tarefa = buscar(paginas[indice].cursor, token)
         .then((p) => {
+          if(p && versao!==versaoLeituras(consulta))return iniciar(consulta,aceitar);
           if (p) {
             paginas.push(p);
             indice++;
@@ -80,8 +86,9 @@ export function criarPaginador({ tamanho = 30 } = {}) {
           return estado();
         })
         .finally(() => {
-          carregando = null;
+          if(carregando===tarefa)carregando = null;
         });
+      carregando = tarefa;
       return carregando;
     }
     return estado();
