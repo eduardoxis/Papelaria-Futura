@@ -1,3 +1,4 @@
+import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
 // ============================================================
@@ -71,7 +72,7 @@ function textoDescontoItemPdf(item, rotulo = "\nDESC.") {
 function valorUnitarioPdf(item) {
   return item.descontoItem?.base === "unitario" ? item.valorUnitarioLiquido : item.valorUnitario;
 }
-export async function gerarPDF(cotacao, modelo = "original", retornarArquivo = false) {
+async function _loading_gerarPDF(cotacao, modelo = "original", retornarArquivo = false) {
   cotacao = {
     ...cotacao,
     itens: (cotacao.itens || []).map(item => {
@@ -1104,3 +1105,5 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
   }
 }
 
+
+export function gerarPDF(...args) { return withLoading(()=>_loading_gerarPDF(...args), "Gerando documento"); }

@@ -1,11 +1,38 @@
 // Porta única para consultas de listas e invalidação após gravações.
-// getDoc/getDocsFromServer/tx.get continuam sendo as operações originais do SDK.
+// O indicador acompanha cada operação sem criar consultas adicionais.
 export * from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import * as sdk from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { auth } from "./firebase-config.js";
 import { criarCacheLeituras } from "./leituras-cache.js";
-import { executarFirebaseComLimite } from "./firebase-limites.js";
+import { executarFirebaseComLimite, iniciarLoadingBanco } from "./firebase-limites.js";
+export const getDoc = (...a) => executarFirebaseComLimite(() => sdk.getDoc(...a));
+export const getDocFromServer = (...a) => executarFirebaseComLimite(() => sdk.getDocFromServer(...a));
+export const getDocsFromServer = (...a) => executarFirebaseComLimite(() => sdk.getDocsFromServer(...a));
+export const getAggregateFromServer = (...a) => executarFirebaseComLimite(() => sdk.getAggregateFromServer(...a));
+export function onSnapshot(ref, ...args) {
+  const concluir = iniciarLoadingBanco();
+  const observer = a => a && typeof a === 'object' && ('next' in a || 'error' in a);
+  const observar = args.map(a => {
+    if (typeof a === 'function') return (...v) => { concluir(); return a(...v); };
+    if (observer(a)) return {
+      ...a,
+      next: (...v) => { concluir(); a.next?.(...v); },
+      error: (...v) => { concluir(); a.error?.(...v); },
+    };
+    return a;
+  });
+  if (!args.some(observer) && args.filter(a => typeof a === 'function').length === 1) {
+    observar.push(e => { concluir(); console.error('Falha ao acompanhar os dados:', e); });
+  }
+  try {
+    const desligar = sdk.onSnapshot(ref, ...observar);
+    return () => { concluir(); desligar(); };
+  } catch (e) {
+    concluir();
+    throw e;
+  }
+}
 
 const consultas = new WeakMap();
 const cache = criarCacheLeituras({ igual: sdk.queryEqual });

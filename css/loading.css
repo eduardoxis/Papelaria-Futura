@@ -5,10 +5,56 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: .9em;
+  gap: 0.9em;
   min-height: 240px;
-  font: 16px Inter, system-ui, sans-serif;
+  font:
+    16px Inter,
+    system-ui,
+    sans-serif;
   color: var(--pf-ink);
+}
+
+.pf-loading-global {
+  position: fixed;
+  z-index: 2147483000;
+  right: 20px;
+  bottom: 20px;
+  width: 230px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid #dbe5f4;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 8px 26px #0f255426;
+  pointer-events: none;
+}
+.pf-loading-global[hidden] {
+  display: none;
+}
+.pf-loading-global .pf-loader {
+  min-height: 115px;
+  padding: 14px;
+  gap: 8px;
+  font-size: 12px;
+}
+.pf-loading-global .pf-stage {
+  font-size: 8px;
+}
+.pf-loading-global .pf-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .pf-loading-global {
+    right: 12px;
+    bottom: 12px;
+    width: 200px;
+  }
+}
+@media print {
+  .pf-loading-global {
+    display: none !important;
+  }
 }
 
 :is([data-theme="dark"], [data-bg="escuro"], .pf-dark) .pf-loader {
@@ -24,23 +70,25 @@
 
 .pf-line {
   position: absolute;
-  inset: auto 0 .35em;
-  border-top: .28em solid var(--pf-ink);
+  inset: auto 0 0.35em;
+  border-top: 0.28em solid var(--pf-ink);
   border-radius: 1em;
   transform-origin: left;
-  animation: pf-draw var(--pf-duration) cubic-bezier(.45, .05, .3, 1) infinite;
+  animation: pf-draw var(--pf-duration) cubic-bezier(0.45, 0.05, 0.3, 1)
+    infinite;
 }
 
 .pf-pencil {
   position: absolute;
   left: 0;
-  bottom: .35em;
-  width: .9em;
+  bottom: 0.35em;
+  width: 0.9em;
   height: 3.6em;
-  margin-left: -.45em;
+  margin-left: -0.45em;
   transform: rotate(35deg);
   transform-origin: 50% 100%;
-  animation: pf-move var(--pf-duration) cubic-bezier(.45, .05, .3, 1) infinite;
+  animation: pf-move var(--pf-duration) cubic-bezier(0.45, 0.05, 0.3, 1)
+    infinite;
 }
 
 .pf-pencil svg {
@@ -49,13 +97,13 @@
   height: 100%;
   overflow: visible;
   transform-origin: 50% 100%;
-  animation: pf-wobble .3s ease-in-out infinite alternate;
+  animation: pf-wobble 0.3s ease-in-out infinite alternate;
 }
 
 .pf-text {
-  font-size: .95em;
+  font-size: 0.95em;
   font-weight: 600;
-  letter-spacing: .02em;
+  letter-spacing: 0.02em;
 }
 
 .pf-text i {
@@ -63,8 +111,12 @@
   animation: pf-dot 1.2s infinite;
 }
 
-.pf-text i:nth-child(2) { animation-delay: .2s; }
-.pf-text i:nth-child(3) { animation-delay: .4s; }
+.pf-text i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.pf-text i:nth-child(3) {
+  animation-delay: 0.4s;
+}
 
 [aria-busy="true"] > #tbodyCotacoesPaginador,
 [aria-busy="true"] > #tbodyProdutosPaginador,
@@ -73,28 +125,64 @@
 }
 
 @keyframes pf-draw {
-  0% { transform: scaleX(0); opacity: 1; }
-  70%, 88% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70%,
+  88% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
 }
 
 @keyframes pf-move {
-  0% { transform: translateX(0) rotate(35deg); opacity: 1; }
-  70%, 88% { transform: translateX(var(--pf-width)) rotate(35deg); opacity: 1; }
-  100% { transform: translateX(var(--pf-width)) rotate(35deg); opacity: 0; }
+  0% {
+    transform: translateX(0) rotate(35deg);
+    opacity: 1;
+  }
+  70%,
+  88% {
+    transform: translateX(var(--pf-width)) rotate(35deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(var(--pf-width)) rotate(35deg);
+    opacity: 0;
+  }
 }
 
 @keyframes pf-wobble {
-  from { transform: rotate(-3deg); }
-  to { transform: rotate(3deg); }
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
 }
 
 @keyframes pf-dot {
-  0%, 100% { opacity: .2; }
-  40% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pf-line, .pf-pencil, .pf-pencil svg, .pf-text i { animation: none; }
-  .pf-pencil { left: 100%; }
+  .pf-line,
+  .pf-pencil,
+  .pf-pencil svg,
+  .pf-text i {
+    animation: none;
+  }
+  .pf-pencil {
+    left: 100%;
+  }
 }

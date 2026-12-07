@@ -226,6 +226,8 @@ function prepararLogin(persistencia) {
     browserLocalPersistence: "local",
     browserSessionPersistence: "aba",
     resetarSenha: async () => ({ sucesso: true }),
+    beginLoading: () => () => {},
+    withLoading: async (operacao) => operacao(),
     sessionStorage: { getItem: () => null, setItem() {} },
     window: { location: {} },
     Date,

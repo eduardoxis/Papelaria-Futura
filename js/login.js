@@ -6,6 +6,7 @@ import { signInWithEmailAndPassword, setPersistence, browserLocalPersistence, br
   from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { auth } from "./firebase-config.js";
 import { resetarSenha } from "./auth.js";
+import { beginLoading, withLoading } from './loading.js';
 
 const btnLogin        = document.getElementById("btnLogin");
 const inputEmail      = document.getElementById("email");
@@ -127,6 +128,7 @@ async function fazerLogin() {
 
   loginEmAndamento = true;
   definirCarregando(true);
+  const concluirLoading=beginLoading('Entrando no sistema');
 
   try {
     const manter = inputManterConectado ? inputManterConectado.checked : true;
@@ -138,6 +140,8 @@ async function fazerLogin() {
     loginEmAndamento = false;
     mostrarErro(traduzirErro(e.code));
     definirCarregando(false);
+  } finally {
+    concluirLoading();
   }
 }
 
@@ -177,7 +181,7 @@ btnEnviarReset?.addEventListener("click", async () => {
   if (texto)   texto.hidden   = true;
   if (spinner) spinner.hidden = false;
 
-  const resultado = await resetarSenha(email);
+  const resultado = await withLoading(()=>resetarSenha(email),'Enviando recuperação de senha');
 
   btnEnviarReset.disabled = false;
   if (texto)   texto.hidden   = false;

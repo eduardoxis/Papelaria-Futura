@@ -8,7 +8,7 @@ assert.equal(m.conferirFechamento(s,10010).situacao,'Sobra');assert.equal(m.conf
 const recibo=m.dadosComprovante(v,{nome:'Papelaria Futura'},'2026-11-04');assert.equal(recibo.totalCentavos,3240);assert.equal(recibo.trocoCentavos,1760);assert.equal(recibo.itens[0].codigo,'SKU1');v.itens[0].nome='Nome modificado';v.vendedorNome='Outra pessoa';assert.equal(recibo.itens[0].nome,'Produto com descrição completa');assert.equal(recibo.vendedor,'Nome original');
 const legado=m.dadosComprovante({...v,recebidoCentavos:undefined,trocoCentavos:undefined,valorRecebido:50,troco:17.6},{nome:'Papelaria Futura'},'2026-11-04');assert.equal(legado.recebidoCentavos,5000);assert.equal(legado.trocoCentavos,1760);
 const moduloPdv = new URL('../js/pdv-core.js', import.meta.url).href;
-const documentos = await import(url(fs.readFileSync(new URL('../js/pdv-documentos.js', import.meta.url), 'utf8').replaceAll('./pdv-core.js', moduloPdv)));
+const documentos = await import(url(fs.readFileSync(new URL('../js/pdv-documentos.js', import.meta.url), 'utf8').replaceAll('./pdv-core.js', moduloPdv).replaceAll('./loading.js',new URL('../js/loading.js',import.meta.url).href)));
 globalThis.location = { href: 'https://papelaria.test/' };
 const vendaAntiga = { ...v, clienteNome: 'Cliente de teste', cpfCnpj: '00123456789', comprovante: { ...recibo, cliente: 'Cliente de teste', observacao: 'Retirar <na loja>' } };
 delete vendaAntiga.comprovante.cpfCnpj;

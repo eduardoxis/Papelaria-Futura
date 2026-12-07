@@ -60,7 +60,21 @@ export function criarControleCotaFirebase({
   };
 }
 const controle = criarControleCotaFirebase();
-export const executarFirebaseComLimite = controle.executar;
+export function iniciarLoadingBanco(texto = 'Carregando dados') {
+  const id = Symbol();
+  const emitir = inicio => {
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('pf-operacao', { detail: { id, inicio, texto } }));
+    }
+  };
+  emitir(true);
+  return () => emitir(false);
+}
+export async function executarFirebaseComLimite(operacao) {
+  const concluir = iniciarLoadingBanco();
+  try { return await controle.executar(operacao); }
+  finally { concluir(); }
+}
 export const verificarCotaFirebase = controle.verificar;
 export const firebaseEmPausa = controle.pausado;
 export const registrarCotaFirebase = controle.registrar;

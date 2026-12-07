@@ -1,5 +1,72 @@
 const TEMPO_MINIMO = 300;
 const ativos = new WeakMap();
+const operacoesGlobais = new Map();
+let indicadorGlobal;
+function atualizarGlobal() {
+  if (typeof document === "undefined" || !document.body) return;
+  if (operacoesGlobais.size) {
+    if (!indicadorGlobal) {
+      indicadorGlobal = document.createElement("aside");
+      indicadorGlobal.id = "pfLoadingGlobal";
+      indicadorGlobal.className = "pf-loading-global";
+      document.body.append(indicadorGlobal);
+    }
+    indicadorGlobal.hidden = false;
+    showLoading(indicadorGlobal, [...operacoesGlobais.values()].at(-1));
+  } else if (indicadorGlobal) {
+    const atual = indicadorGlobal;
+    hideLoading(atual).then((removido) => {
+      if (removido && !operacoesGlobais.size) atual.hidden = true;
+    });
+  }
+}
+export function beginLoading(texto = "Carregando dados") {
+  const id = Symbol();
+  operacoesGlobais.set(id, texto);
+  atualizarGlobal();
+  let terminou = false;
+  return () => {
+    if (terminou) return;
+    terminou = true;
+    operacoesGlobais.delete(id);
+    atualizarGlobal();
+  };
+}
+export async function withLoading(operacao, texto = "Processando") {
+  const concluir = beginLoading(texto);
+  try {
+    return await operacao();
+  } finally {
+    concluir();
+  }
+}
+if (typeof window !== "undefined") {
+  const conclusoes = new Map();
+  window.addEventListener("pf-operacao", (e) => {
+    if (e.detail.inicio) {
+      if (!conclusoes.has(e.detail.id))
+        conclusoes.set(e.detail.id, beginLoading(e.detail.texto));
+    } else {
+      conclusoes.get(e.detail.id)?.();
+      conclusoes.delete(e.detail.id);
+    }
+  });
+  document.addEventListener("DOMContentLoaded", atualizarGlobal, {
+    once: true,
+  });
+  window.addEventListener("pagehide", () => {
+    operacoesGlobais.clear();
+    conclusoes.clear();
+    indicadorGlobal?.remove();
+    indicadorGlobal = null;
+  });
+  // Abrange também CEP, imagens dos PDFs e requisições fora do Firestore.
+  if (typeof window.fetch === "function") {
+    const original = window.fetch.bind(window);
+    window.fetch = (...args) =>
+      withLoading(() => original(...args), "Carregando recursos");
+  }
+}
 
 export function showLoading(container, texto = "Carregando") {
   let estado = ativos.get(container);
@@ -39,8 +106,10 @@ export async function hideLoading(container, consulta) {
 
   const consultaAtual = estado.consulta;
   const espera = TEMPO_MINIMO - (performance.now() - estado.inicio);
-  if (espera > 0) await new Promise(resolve => setTimeout(resolve, Math.ceil(espera)));
-  if (ativos.get(container) !== estado || estado.consulta !== consultaAtual) return false;
+  if (espera > 0)
+    await new Promise((resolve) => setTimeout(resolve, Math.ceil(espera)));
+  if (ativos.get(container) !== estado || estado.consulta !== consultaAtual)
+    return false;
 
   estado.loader.remove();
   container.removeAttribute("aria-busy");

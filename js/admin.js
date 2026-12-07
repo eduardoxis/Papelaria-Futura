@@ -19,6 +19,7 @@ import {
   exportarExcel, buscarUltimoBackup, salvarUltimoBackup
 } from "./database.js";
 import { cargosDoUsuario, temCargo, criarContaUsuario } from "./auth.js";
+import { withLoading } from "./loading.js";
 import { collection, collectionGroup, getDocs, getDocsFromServer, query, where, orderBy, limit, startAfter, documentId } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { criarPaginador, montarPaginacao } from './paginacao.js';
@@ -293,7 +294,7 @@ async function criarNovoUsuario() {
 
   try {
     // Reutiliza a conta já criada se somente a gravação do perfil precisar de nova tentativa.
-    const uid = btn.dataset.uidCriado || (await criarContaUsuario(email, senha)).uid;
+    const uid = btn.dataset.uidCriado || (await withLoading(()=>criarContaUsuario(email, senha),'Criando usuário')).uid;
     btn.dataset.uidCriado = uid;
     document.getElementById("novoEmail").readOnly = true;
     document.getElementById("novaSenha").readOnly = true;

@@ -1,6 +1,6 @@
 import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
-import { startListLoading } from './loading.js';
+import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 
@@ -95,13 +95,15 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 }
 
 export function iniciarEscolar(isAdmin,endpoint) {
+  const acessar=endpoint;
+  endpoint=(...args)=>withLoading(()=>acessar(...args),'Processando lista escolar');
   const cliente = document.getElementById('page-listas-escolares');
   const produtosPage = document.getElementById('page-produtos-escolares');
   const registrosPage = document.getElementById('page-orcamentos-escolares');
   const estado = { cadastro:{}, arquivos:[], itens:[], avisos:[], catalogo:[], orcamento:null, progresso:null, cancelar:null,
     registros:[], cursor:null, selecionados:new Set(), importacao:null, envio:false, revisaoEm:null, arquivar:false };
   async function executar(pagina,fn) {
-    try { await fn(); }
+    try { await withLoading(fn,'Processando lista escolar'); }
     catch (e) { avisar(pagina,e.message || 'Ocorreu um erro. Tente novamente.',true); }
   }
   function avisar(pagina,msg,erro=false) {
@@ -598,6 +600,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       </tr>`).join("")}</tbody></table></div>`;
   }
   if (!isAdmin) return;
+  let paginaProdutos=1;
+  const PRODUTOS_POR_PAGINA=7;
 
   function renderProdutos() {
     corpo(produtosPage).innerHTML = `<section class="es-painel">
@@ -624,7 +628,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       </div>
       <div class="es-acoes">${btn('Modelo JSON','modelo-json')}${btn('Modelo CSV','modelo-csv')}${btn('Excluir selecionados','excluir-produtos','es-discreto')}</div>
       <input type="file" class="es-importar-arquivo" accept=".json,.csv" aria-label="Importar catálogo" hidden>
-      <div class="es-prod-lista"></div>
+      <div class="es-prod-lista" id="es-produtos-pagina"></div>
     </section>
     <section class="es-painel"><div class="es-cab-linha"><h2>Associações aprendidas</h2>${btn('Carregar associações','associacoes')}</div><div class="es-associacoes"></div></section>
     <dialog class="es-dialog" aria-labelledby="es-importacao-titulo"></dialog>`;
@@ -634,14 +638,20 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const filtro = produtosPage.querySelector('.es-filtro-unidade').value;
     const busca = normalizar(produtosPage.querySelector('.es-busca-produto').value);
     const produtos = estado.catalogo.filter(p=> (!filtro||p.unidade===filtro) && normalizar(p.nome).includes(busca));
+    paginaProdutos=Math.min(Math.max(1,paginaProdutos),Math.max(1,Math.ceil(produtos.length/PRODUTOS_POR_PAGINA)));
+    const visiveis=produtos.slice((paginaProdutos-1)*PRODUTOS_POR_PAGINA,paginaProdutos*PRODUTOS_POR_PAGINA);
     const area = produtosPage.querySelector('.es-prod-lista');
     const excluir = produtosPage.querySelector('[data-es="excluir-produtos"]');
     excluir.disabled = !estado.selecionados.size;
     excluir.textContent = 'Excluir selecionados' + (estado.selecionados.size ? ` (${estado.selecionados.size})` : '');
-    area.innerHTML = produtos.length ? tabela(['Selecionar','Nome','Unidade','Valor unitário','Ações'],produtos.map(p => [
+    area.innerHTML = produtos.length ? tabela(['Selecionar','Nome','Unidade','Valor unitário','Ações'],visiveis.map(p => [
       `<input type="checkbox" class="es-marcar-produto" data-id="${esc(p.id)}" aria-label="Selecionar ${esc(p.nome)}" ${estado.selecionados.has(p.id)?'checked':''}>`,
       esc(p.nome),esc(p.unidade),dinheiro(p.valorCentavos),btn('Editar','editar-produto','',dados(p.id))+btn('Excluir','excluir-produto','es-discreto',dados(p.id)),
     ])) : nota('Nenhum produto encontrado.');
+    montarPaginacao(area,{pagina:paginaProdutos,anterior:paginaProdutos>1,proxima:paginaProdutos*PRODUTOS_POR_PAGINA<produtos.length,itens:visiveis},async passo=>{
+      if(!passo){paginaProdutos=1;await executar(produtosPage,carregarProdutos);return;}
+      paginaProdutos+=passo;renderTabelaProdutos();
+    });
   }
   async function carregarProdutos() {
     estado.catalogo=await endpoint('catalogo');
@@ -720,10 +730,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
     associacoes:carregarAssociacoes,
     desassociar:async (id) => { if (confirm('Desfazer esta associação?')) { await endpoint('desassociar',{id}); await carregarAssociacoes(); } },
   });
-  produtosPage.addEventListener('input',e => { if (e.target.matches('.es-busca-produto')) renderTabelaProdutos(); });
+  produtosPage.addEventListener('input',e => { if (e.target.matches('.es-busca-produto')) {paginaProdutos=1;renderTabelaProdutos();} });
   produtosPage.addEventListener('change',e => {
     const el=e.target;
-    if (el.matches('.es-filtro-unidade')) renderTabelaProdutos();
+    if (el.matches('.es-filtro-unidade')) {paginaProdutos=1;renderTabelaProdutos();}
     if (el.matches('.es-marcar-produto')) {
       if (el.checked) estado.selecionados.add(el.dataset.id);
       else estado.selecionados.delete(el.dataset.id);

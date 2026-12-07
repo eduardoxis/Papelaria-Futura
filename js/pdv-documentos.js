@@ -1,3 +1,4 @@
+import { withLoading } from "./loading.js";
 import {
   FORMAS_PDV,
   FORMAS_NOMES,
@@ -308,7 +309,7 @@ function rodapes(doc, emissao) {
     doc.text(`${i} / ${n}`, 198, 289, { align: "right" });
   }
 }
-export async function pdfComprovante(c, formato = "a4", baixar = true) {
+async function _loading_pdfComprovante(c, formato = "a4", baixar = true) {
   c = {...c, empresa: empresaPdv(c.empresa)};
   const { jsPDF } = window.jspdf;
   const logo = await imagemLogo();
@@ -529,7 +530,7 @@ function pdfTermico(c, logo, formato, baixar, altura = 297) {
   if (baixar) doc.save("Comprovante_" + c.vendaId + "_" + formato + "mm.pdf");
   return doc;
 }
-export async function pdfFechamento(f, baixar = true) {
+async function _loading_pdfFechamento(f, baixar = true) {
   const doc = new window.jspdf.jsPDF({ format: "a4" }),
     logo = await imagemLogo();
   doc.addImage(logo, "PNG", 12, 10, 24, 25);
@@ -750,7 +751,7 @@ export function htmlFechamentoLegado(s) {
     "</article>"
   );
 }
-export async function pdfFechamentoLegado(s, baixar = true) {
+async function _loading_pdfFechamentoLegado(s, baixar = true) {
   const doc = new window.jspdf.jsPDF({ format: "a4" }),
     logo = await imagemLogo();
   cabecalho(doc, logo, "FECHAMENTO DE CAIXA - LEGADO", {});
@@ -812,3 +813,9 @@ export async function pdfFechamentoLegado(s, baixar = true) {
   if (baixar) doc.save("Fechamento_legado_" + s.id + ".pdf");
   return doc;
 }
+
+export function pdfComprovante(...args) { return withLoading(()=>_loading_pdfComprovante(...args), "Gerando documento"); }
+
+export function pdfFechamento(...args) { return withLoading(()=>_loading_pdfFechamento(...args), "Gerando documento"); }
+
+export function pdfFechamentoLegado(...args) { return withLoading(()=>_loading_pdfFechamentoLegado(...args), "Gerando documento"); }
