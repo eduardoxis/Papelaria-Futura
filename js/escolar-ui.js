@@ -38,7 +38,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
   const alturaArte = (arte) => largura * arte.naturalHeight / arte.naturalWidth;
-  const margens = { top: alturaArte(artes[0]) + 5, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
+  const margens = { top: 11, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
   const azul = [0,58,151];
   const resumo = resumir(itens, orcamento?.desconto);
   const emissao = new Date(orcamento?.criadoEm || Date.now());
@@ -47,7 +47,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
 
   pdf.autoTable({
-    margin:margens, startY:margens.top, theme:'grid',
+    margin:margens, startY:alturaArte(artes[0]) + 5, theme:'grid',
     body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + [orcamento?.colegio,orcamento?.turma].filter(Boolean).map(v => '\n' + v).join('') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
       (orcamento?.numero ? 'LISTA Nº ' + orcamento.numero + '\n' : '') + 'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
     styles:{fontSize:10,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
@@ -86,11 +86,10 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     body:legenda.map(linha => [linha]), styles:{fontSize:8,cellPadding:1.2},
   });
 
-  for (let pagina = 1; pagina <= pdf.getNumberOfPages(); pagina++) {
-    pdf.setPage(pagina);
-    pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
-    pdf.addImage(artes[1], 'PNG', 0, altura - alturaArte(artes[1]), largura, alturaArte(artes[1]), 'rodape-escolar');
-  }
+  pdf.setPage(1);
+  pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
+  pdf.setPage(pdf.getNumberOfPages());
+  pdf.addImage(artes[1], 'PNG', 0, altura - alturaArte(artes[1]), largura, alturaArte(artes[1]), 'rodape-escolar');
   return pdf;
 }
 

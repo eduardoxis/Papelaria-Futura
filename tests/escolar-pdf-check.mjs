@@ -1,0 +1,48 @@
+// PDFs reais, com as mesmas artes e bibliotecas usadas no navegador.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {resumir,moeda} from '../js/escolar-core.js';
+const repo=fileURLToPath(new URL('../',import.meta.url));
+const saida=path.resolve(repo,'../escolar-pdf-qa');
+fs.mkdirSync(saida,{recursive:true});
+const contexto={console,Uint8Array,ArrayBuffer,TextEncoder,TextDecoder,Blob,atob,btoa,setTimeout,clearTimeout,URL,Intl,Date,navigator:{userAgent:'Node.js'}};
+contexto.window=contexto;contexto.self=contexto;
+vm.createContext(contexto);
+for(const arquivo of [process.env.PF_TEST_JSPDF||'../firebase-tests/pdf.js',process.env.PF_TEST_AUTOTABLE||'../firebase-tests/table.js']) {
+  vm.runInContext(fs.readFileSync(path.resolve(repo,arquivo),'utf8'),contexto);
+}
+const construtor=contexto.jspdf.jsPDF;
+let imagens=[];
+contexto.jspdf.jsPDF=function(){
+  const doc=new construtor();
+  const adicionar=doc.addImage, tabela=doc.autoTable;
+  doc.addImage=function(imagem,...args){imagens.push({pagina:doc.internal.getCurrentPageInfo().pageNumber,alias:args[5]});return adicionar.call(this,imagem.src,...args);};
+  doc.autoTable=function(opcoes){const r=tabela.call(this,opcoes);assert.ok(doc.lastAutoTable.finalY<=doc.internal.pageSize.getHeight()-opcoes.margin.bottom+.1,'Tabela deve respeitar o espaço reservado ao rodapé');return r;};
+  return doc;
+};
+contexto.Image=class {
+  set src(url){const bytes=fs.readFileSync(fileURLToPath(url));this.naturalWidth=bytes.readUInt32BE(16);this.naturalHeight=bytes.readUInt32BE(20);this.imagem='data:image/png;base64,'+bytes.toString('base64');}
+  get src(){return this.imagem;}
+  async decode(){}
+};
+contexto.resumir=resumir;
+contexto.dinheiro=c=>moeda.format(c/100);
+contexto.qtd=q=>(q/1000).toLocaleString('pt-BR');
+const fonte=fs.readFileSync(path.join(repo,'js/escolar-ui.js'),'utf8');
+const inicio=fonte.indexOf('async function pdfOrcamento('),fim=fonte.indexOf('\nexport function iniciarEscolar',inicio);
+assert.ok(inicio>=0&&fim>inicio);
+vm.runInContext(fonte.slice(inicio,fim).replaceAll('import.meta.url',JSON.stringify(new URL('../js/escolar-ui.js',import.meta.url).href))+'\nglobalThis.gerar=pdfOrcamento;',contexto);
+for(const quantidade of [1,60,150]) {
+  imagens=[];
+  const itens=Array.from({length:quantidade},(_,i)=>({nome:'Material de teste '+String(i+1).padStart(3,'0')+(i%3===0?' com descrição completa para conferir a quebra de linhas':''),unidade:'UN',quantidade:2000,valorCentavos:299,subtotalCentavos:598,status:'identificado'}));
+  const pdf=await contexto.gerar(itens,[],{numero:100,cliente:'Cliente de teste',criadoEm:'2026-12-08T12:00:00Z'});
+  const paginas=pdf.getNumberOfPages();
+  assert.equal(imagens.length,2);
+  assert.deepEqual(imagens,[{pagina:1,alias:'cabecalho-escolar'},{pagina:paginas,alias:'rodape-escolar'}]);
+  if(quantidade===1)assert.equal(paginas,1);else assert.ok(paginas>2);
+  fs.writeFileSync(path.join(saida,'lista-'+quantidade+'.pdf'),Buffer.from(pdf.output('arraybuffer')));
+  console.log('OK PDF ESCOLAR: '+quantidade+' materiais, '+paginas+' página(s), cabeçalho somente na primeira e rodapé somente na última.');
+}
