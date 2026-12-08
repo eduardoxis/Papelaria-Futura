@@ -86,6 +86,7 @@ export function iniciarCaixa(usuario, dadosUsuario) {
 
   const terminal = document.getElementById("caixaTerminalInput");
   terminal?.addEventListener("keydown", onTerminalKeydown);
+  document.addEventListener("keydown", confirmarVendaPorEnter);
 
   document.querySelectorAll(".caixa-atalho-card").forEach(el => {
     el.addEventListener("click", () => {
@@ -262,6 +263,19 @@ function lerBufferNumero() {
 function limparBufferTerminal() {
   const el = document.getElementById("caixaTerminalInput");
   if (el) el.value = "";
+}
+
+function confirmarVendaPorEnter(e) {
+  if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !modalAberto()) return;
+  const confirmar = document.getElementById('btnConfirmarVendedor');
+  if (!confirmar) return;
+  const alvo = e.target;
+  if (alvo?.closest?.('select,textarea,[contenteditable="true"],#btnCancelarVendedor')) return;
+  const vendedor = alvo?.closest?.('.caixa-vendedor-opcao');
+  if (vendedor && vendedor.dataset.uid !== _vendedorSelecionadoId) return;
+  e.preventDefault();
+  if (e.repeat || confirmar.disabled) return;
+  confirmar.click();
 }
 
 function onTerminalKeydown(e) {
@@ -834,7 +848,7 @@ async function prepararFinalizacaoVenda() {
 
   window.abrirModal("Selecionar Vendedor", body, `
     <button class="btn-ghost" id="btnCancelarVendedor">Cancelar</button>
-    <button class="btn-primary" id="btnConfirmarVendedor" disabled>Confirmar</button>
+    <button class="btn-primary" id="btnConfirmarVendedor" disabled>Confirmar (Enter)</button>
   `);
 
   const selectComissao = document.getElementById("mCaixaSelectComissao");
@@ -856,8 +870,10 @@ async function prepararFinalizacaoVenda() {
   document.getElementById("btnCancelarVendedor").onclick = () => window.fecharModal();
 
   const btnConfirmar = document.getElementById("btnConfirmarVendedor");
+  let confirmando = false;
   document.querySelectorAll("#mCaixaListaVendedores .caixa-vendedor-opcao").forEach(btn => {
     btn.addEventListener("click", () => {
+      if (confirmando) return;
       document.querySelectorAll("#mCaixaListaVendedores .caixa-vendedor-opcao").forEach(b => b.classList.remove("caixa-vendedor-opcao--ativo"));
       btn.classList.add("caixa-vendedor-opcao--ativo");
       _vendedorSelecionadoId = btn.dataset.uid;
@@ -866,9 +882,11 @@ async function prepararFinalizacaoVenda() {
   });
 
   btnConfirmar.onclick = async () => {
+    if (confirmando) return;
     const vendedor = vendedores.find(v => v.id === _vendedorSelecionadoId);
     if (!vendedor) return;
     const nomeCliente = document.getElementById("mCaixaNomeCliente")?.value.trim() || "";
+    confirmando = true;
     btnConfirmar.disabled = true;
     btnConfirmar.textContent = "Finalizando...";
     try {
@@ -880,7 +898,8 @@ async function prepararFinalizacaoVenda() {
         _estadoSessaoCaixa='cota';renderStatusCaixa();
       }
       btnConfirmar.disabled = false;
-      btnConfirmar.textContent = "Confirmar";
+      btnConfirmar.textContent = "Confirmar (Enter)";
+      confirmando = false;
     }
   };
 }
