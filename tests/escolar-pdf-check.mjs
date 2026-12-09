@@ -15,12 +15,12 @@ for(const arquivo of [process.env.PF_TEST_JSPDF||'../firebase-tests/pdf.js',proc
   vm.runInContext(fs.readFileSync(path.resolve(repo,arquivo),'utf8'),contexto);
 }
 const construtor=contexto.jspdf.jsPDF;
-let imagens=[];
+let imagens=[],tabelas=[];
 contexto.jspdf.jsPDF=function(){
   const doc=new construtor();
   const adicionar=doc.addImage, tabela=doc.autoTable;
   doc.addImage=function(imagem,...args){imagens.push({pagina:doc.internal.getCurrentPageInfo().pageNumber,alias:args[5]});return adicionar.call(this,imagem.src,...args);};
-  doc.autoTable=function(opcoes){const r=tabela.call(this,opcoes);assert.ok(doc.lastAutoTable.finalY<=doc.internal.pageSize.getHeight()-opcoes.margin.bottom+.1,'Tabela deve respeitar o espaço reservado ao rodapé');return r;};
+  doc.autoTable=function(opcoes){tabelas.push(opcoes.body);const r=tabela.call(this,opcoes);assert.ok(doc.lastAutoTable.finalY<=doc.internal.pageSize.getHeight()-opcoes.margin.bottom+.1,'Tabela deve respeitar o espaço reservado ao rodapé');return r;};
   return doc;
 };
 contexto.Image=class {
@@ -46,3 +46,12 @@ for(const quantidade of [1,60,150]) {
   fs.writeFileSync(path.join(saida,'lista-'+quantidade+'.pdf'),Buffer.from(pdf.output('arraybuffer')));
   console.log('OK PDF ESCOLAR: '+quantidade+' materiais, '+paginas+' página(s), cabeçalho somente na primeira e rodapé somente na última.');
 }
+tabelas=[];
+await contexto.gerar([
+  {texto:'Disponível',status:'identificado',quantidade:2000,valorCentavos:500,subtotalCentavos:1000},
+  {texto:'Manual em falta',status:'nao_identificado',quantidade:3000,precoManualCentavos:900,subtotalCentavos:2700,emFalta:true},
+  {texto:'Catálogo em falta',status:'identificado',quantidade:1000,valorCentavos:800,subtotalCentavos:800,emFalta:true},
+],[],{cliente:'Teste de disponibilidade'});
+const total=tabelas.find(t=>t.some(l=>String(l[0]).startsWith('TOTAL PARCIAL')));
+assert.ok(total[0][0].includes(moeda.format(10)));
+console.log('OK PDF ESCOLAR: valores manuais e de catálogo em falta permanecem fora do total.');

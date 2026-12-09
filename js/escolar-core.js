@@ -33,6 +33,10 @@ export function quantidadeMil(valor) {
 
 export const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 export function subtotal(quantidade, preco) { return Math.floor((quantidade * preco + 500) / 1000); }
+export function subtotalItemEscolar(item, preco = item.valorCentavos) {
+  if (item.emFalta) return 0;
+  return item.quantidade && preco != null ? subtotal(item.quantidade,preco) : null;
+}
 
 const unidadesTexto = {
   un:'UN', und:'UN', unid:'UN', unids:'UN', unidade:'UN', unidades:'UN', cx:'CX', caixa:'CX', caixas:'CX',

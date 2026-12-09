@@ -1,4 +1,4 @@
-import { centavos, moeda, normalizar, quantidadeMil, subtotal, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
+import { centavos, moeda, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
@@ -334,13 +334,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,produtoId:p.id});
       if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
-        valorCentavos:p.valorCentavos,subtotalCentavos:subtotal(converterQ,p.valorCentavos)});
+        valorCentavos:p.valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},p.valorCentavos)});
     } else {
       Object.assign(novo,{status:'nao_identificado',motivo:'Material sem associação no catálogo.'});
     }
     if (novo.status !== 'identificado' && novo.precoManualCentavos != null) {
       novo.valorCentavos = novo.precoManualCentavos;
-      novo.subtotalCentavos = q ? subtotal(q,novo.precoManualCentavos) : null;
+      novo.subtotalCentavos = subtotalItemEscolar(novo,novo.precoManualCentavos);
     }
     if (antigo) estado.itens = estado.itens.map(i => i.id===antigo.id ? novo : i);
     else estado.itens.push(novo);
@@ -397,7 +397,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         resultado.push(copia);
       } else {
         outro.quantidade += item.quantidade;
-        outro.subtotalCentavos = subtotal(outro.quantidade,outro.valorCentavos);
+        outro.subtotalCentavos = subtotalItemEscolar(outro);
         outro.original = [...new Set([outro.original,item.original].filter(Boolean))].join(' / ').slice(0,300);
       }
     }
@@ -441,7 +441,23 @@ export function iniciarEscolar(isAdmin,endpoint) {
     fechar:() => cliente.querySelector('dialog').close(),
     revisar:(id) => escolherProduto(estado.itens.find(i=>i.id===id)),
     adicionar:() => escolherProduto(null),
-    'remover-item':(id) => { estado.itens=estado.itens.filter(i=>i.id!==id); renderCliente(); },
+    'remover-item':(id) => {
+      const item=estado.itens.find(i=>i.id===id);
+      if(!item || !podeEditar())return;
+      const dialog=cliente.querySelector('dialog');
+      dialog.dataset.removerItem=id;
+      dialog.innerHTML=`<div class="es-confirmacao-remocao"><header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Remover material?</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Deseja remover este material da lista?</p><p><strong>${esc(item.nome || item.texto)}</strong></p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>${btn('Remover material','confirmar-remover-item','btn-danger',dados(id))}</footer></div>`;
+      dialog.addEventListener('close',()=>delete dialog.dataset.removerItem,{once:true});
+      dialog.showModal();
+      dialog.querySelector('.modal-footer [data-es="fechar"]').focus();
+    },
+    'confirmar-remover-item':(id) => {
+      const dialog=cliente.querySelector('dialog');
+      if(!podeEditar() || !dialog.open || dialog.dataset.removerItem!==id)return;
+      estado.itens=estado.itens.filter(i=>i.id!==id);
+      dialog.close();
+      renderCliente();
+    },
     consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
     pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
     'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
@@ -505,6 +521,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   clienteAcoes["listas-salvas"] = () => window.navegar("orcamentos-escolares");
   acionar(cliente,clienteAcoes);
+  function atualizarTotaisDaLista() {
+    const resumo=resumir(estado.itens,estado.orcamento?.desconto);
+    const total=cliente.querySelector('.total-value');
+    if(total)total.textContent=dinheiro(resumo.totalCentavos);
+    const valores=[resumo.subtotalCentavos,resumo.descontoCentavos,resumo.totalCentavos];
+    cliente.querySelectorAll('.cotacao-desconto-resumo strong').forEach((el,i)=>{el.textContent=dinheiro(valores[i]);});
+  }
   cliente.addEventListener('change',e => {
     const el=e.target;
     if (el.matches('.es-preco-na-linha')) {
@@ -514,8 +537,9 @@ export function iniciarEscolar(isAdmin,endpoint) {
         try {
           const preco = el.value.trim() ? centavos(el.value) : null;
           item.precoManualCentavos = item.valorCentavos = preco;
-          item.subtotalCentavos = preco != null && item.quantidade ? subtotal(item.quantidade,preco) : null;
+          item.subtotalCentavos = subtotalItemEscolar(item,preco);
           el.closest('td').nextElementSibling.textContent = item.emFalta ? '—' : dinheiro(item.subtotalCentavos);
+          atualizarTotaisDaLista();
           avisar(cliente,'Preço atualizado. Salve o orçamento para guardar a alteração.');
         } catch (erro) {
           el.value = item.precoManualCentavos == null ? '' : dinheiro(item.precoManualCentavos);

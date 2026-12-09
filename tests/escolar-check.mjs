@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { centavos, extrairLinhas, identificar, resumir, subtotal } from '../js/escolar-core.js';
+import { centavos, extrairLinhas, identificar, resumir, subtotal, subtotalItemEscolar } from '../js/escolar-core.js';
 import { lerCatalogo, revisarImportacao } from '../js/escolar-importacao.js';
 import { aplicarPrecos } from '../js/escolar-dados.js';
 
@@ -54,9 +54,24 @@ test('preserva disponibilidade e preço manual sem alterar o preço do catálogo
   ],new Map([[produto.id,produto]]));
   assert.equal(itens[0].emFalta,true);
   assert.equal(itens[0].valorCentavos,produto.valorCentavos);
+  assert.equal(itens[0].subtotalCentavos,0);
   assert.equal(itens[1].status,'nao_identificado');
   assert.equal(itens[1].valorCentavos,370);
   assert.equal(resumir(itens).totalCentavos,740);
+});
+
+test('exclui valores manuais e de catálogo em falta e aplica descontos apenas aos disponíveis',()=>{
+  const p=catalogo[0];
+  const originais=[{texto:'Disponível',quantidade:2000,precoManualCentavos:500},
+    {texto:'Manual em falta',quantidade:3000,precoManualCentavos:900,emFalta:true},
+    {texto:'Catálogo em falta',quantidade:4000,produtoId:p.id,emFalta:true}];
+  const itens=aplicarPrecos(originais,new Map([[p.id,p]]));
+  assert.deepEqual(itens.map(i=>i.subtotalCentavos),[1000,0,0]);
+  assert.equal(itens[1].precoManualCentavos,900);
+  assert.equal(resumir(itens,{tipo:'percentual',valor:1000}).totalCentavos,900);
+  assert.equal(resumir(itens,{tipo:'real',valor:3000}).totalCentavos,0);
+  assert.equal(subtotalItemEscolar({...itens[1],emFalta:false}),2700);
+  assert.equal(resumir([{emFalta:true,subtotalCentavos:999999}]).totalCentavos,0);
 });
 
 test('reconhece a lista tabulada com unidade separada e ignora os totais do PDF', () => {

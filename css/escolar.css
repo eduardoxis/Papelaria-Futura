@@ -131,7 +131,7 @@
 
 .es-corpo-padrao { display: block; }
 
-.es-dialog:has(.es-revisao) {
+.es-dialog:has(.es-revisao), .es-dialog:has(.es-confirmacao-remocao) {
   width: min(520px, calc(100vw - 24px));
   padding: 0;
   border: 0;

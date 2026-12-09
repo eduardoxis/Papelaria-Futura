@@ -1,4 +1,4 @@
-import {centavos, identificar, MAX_ITENS, normalizar, resumir, subtotal} from './escolar-core.js';
+import {centavos, identificar, MAX_ITENS, normalizar, resumir, subtotalItemEscolar} from './escolar-core.js';
 import {tipoArquivo} from './escolar-leitura.js';
 
 export function validarProduto(valor) {
@@ -35,9 +35,9 @@ export function aplicarPrecos(itens,precos) {
     const item = itemEscolar(valor);
     const p = precos.get(item.produtoId);
     if (!p) return {...item,produtoId:null,valorCentavos:item.precoManualCentavos,
-      subtotalCentavos:item.quantidade && item.precoManualCentavos != null ? subtotal(item.quantidade,item.precoManualCentavos) : null,motivo:item.motivo || 'Material pendente de revisão.'};
+      subtotalCentavos:subtotalItemEscolar(item,item.precoManualCentavos),motivo:item.motivo || 'Material pendente de revisão.'};
     return {...item,nome:p.nome,unidade:p.unidade,valorCentavos:p.valorCentavos,status:'identificado',motivo:'',
-      subtotalCentavos:subtotal(item.quantidade,p.valorCentavos)};
+      subtotalCentavos:subtotalItemEscolar(item,p.valorCentavos)};
   });
 }
 

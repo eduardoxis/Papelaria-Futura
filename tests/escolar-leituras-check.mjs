@@ -55,3 +55,15 @@ test('histórico volta sem reler preços e cursores, mas abrir um orçamento con
   assert.ok(lidas.every(p=>!p.includes('escolar_precos')&&!p.startsWith('escolar_produtos')));
   const antes=a.consultas.length;await a.acessar('orcamentos',{tamanho:15,atualizar:true});assert.equal(a.consultas.length,antes+1);
 });
+test('salvar e reabrir preserva valores preenchidos mas não soma materiais em falta',async()=>{
+  const a=ambiente(1),inicio=await a.acessar('inicio');
+  const itens=[{texto:'Disponível',quantidade:2000,precoManualCentavos:500},
+    {texto:'Manual em falta',quantidade:3000,precoManualCentavos:900,emFalta:true},
+    {texto:'Catálogo em falta',quantidade:4000,produtoId:'produto-00000',emFalta:true}];
+  const salvo=await a.acessar('salvar',{...inicio,itens});
+  assert.equal(salvo.resumo.totalCentavos,1000);
+  const aberto=await a.acessar('orcamento',{id:salvo.id});
+  assert.equal(aberto.resumo.totalCentavos,1000);
+  assert.equal(aberto.itens[1].precoManualCentavos,900);
+  assert.ok(aberto.itens.filter(i=>i.emFalta).every(i=>i.subtotalCentavos===0));
+});
