@@ -27,7 +27,7 @@ export function criarBancoEscolarTeste(quantidade=22) {
     async runTransaction(db,fn){const alteracoes=[];const r=await fn({get:sdk.getDocFromServer,set:(...a)=>alteracoes.push(['set',...a]),update:(...a)=>alteracoes.push(['update',...a]),delete:(...a)=>alteracoes.push(['delete',...a])});for(const a of alteracoes)alterar(...a);return r;},
     async setDoc(...a){alterar('set',...a);},async deleteDoc(...a){alterar('delete',...a);},
     serverTimestamp:()=>({toDate:()=>new Date('2026-12-07T12:00:00Z')}),
-    writeBatch(){const a=[];return {delete:r=>a.push(r),commit:async()=>a.forEach(r=>alterar('delete',r))};},
+    writeBatch(){const a=[];return {delete:r=>a.push(['delete',r]),set:(r,d)=>a.push(['set',r,d]),commit:async()=>a.forEach(v=>alterar(...v))};},
   };
   return {sdk,db:{},documentos,consultas,leituras,gravacoes,falhar:()=>falhar=true,aguardar:fn=>aguardar=fn};
 }

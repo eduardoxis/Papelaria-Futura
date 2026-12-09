@@ -52,7 +52,7 @@ async function hash(texto) {
 const chaveProduto = p => hash(normalizar(p.nome)+'|'+normalizar(p.unidade));
 
 export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
-  const {collection,doc,query,where,orderBy,limit,startAfter,getDocFromServer,getDocsFromServer,writeBatch,runTransaction,setDoc,deleteDoc,serverTimestamp} = sdk;
+  const {collection,doc,query,where,orderBy,limit,startAfter,getDocFromServer,getDocsFromServer,writeBatch,runTransaction,deleteDoc,serverTimestamp} = sdk;
   const refs = {
     produtos:collection(db,'escolar_produtos'),chaves:collection(db,'escolar_chaves'),
     orcamentos:collection(db,'escolar_orcamentos'),associacoes:collection(db,'escolar_associacoes'),
@@ -328,10 +328,18 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       admin();
       return memorizar('associacoes',async()=>(await listar(query(refs.associacoes,orderBy('texto'),limit(2000)))).docs.map(registro));
     },
-    async associar({texto,produtoId},_sinal,usuario) {
+    async associar({texto,textos=[],produtoId},_sinal,usuario) {
       admin();
-      const ref = doc(refs.associacoes,await hash(normalizar(texto)));
-      await setDoc(ref,{texto:String(texto).trim().slice(0,220),produtoId,confirmadoPor:usuario.uid});
+      if(!idValido(produtoId))throw new Error('Selecione um produto válido para memorizar.');
+      const variantes=new Map();
+      for(const valor of [texto,...(Array.isArray(textos)?textos.slice(0,2):[])]) {
+        const nome=String(valor??'').trim().slice(0,220),chave=normalizar(nome);
+        if(chave)variantes.set(chave,nome);
+      }
+      if(!variantes.size)throw new Error('Informe o texto do material para memorizar.');
+      const lote=writeBatch(db);
+      for(const [chave,nome] of variantes)lote.set(doc(refs.associacoes,await hash(chave)),{texto:nome,produtoId,confirmadoPor:usuario.uid});
+      await lote.commit();
       return {};
     },
     async desassociar({id}) {

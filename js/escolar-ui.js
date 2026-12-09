@@ -290,7 +290,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
-      ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender"> Memorizar para próximas listas (cadastra o produto se necessário)</label>`:''}
+      ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender" checked> Memorizar para próximas listas (cadastra o produto se necessário)</label><p class="es-nota">Ao aplicar, a associação confirmada será usada nas próximas listas. Para cadastrar um material novo, informe unidade e preço. Desmarque para alterar somente esta lista.</p>`:''}
       `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
     estado.revisaoEm = item;
@@ -337,7 +337,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (p) {
       const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
-      if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,produtoId:p.id});
+      if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id});
       if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
         valorCentavos:p.valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},p.valorCentavos)});
@@ -352,7 +352,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
     else estado.itens.push(novo);
     form.closest('dialog').close();
     renderCliente();
-    if (memorizar) await salvar();
+    if (memorizar) {
+      await salvar();
+      avisar(cliente,'Orçamento salvo e associação memorizada para próximas listas.');
+    }
   }
   function abrirBlob(blob,nome) {
     baixar(blob,nome);
