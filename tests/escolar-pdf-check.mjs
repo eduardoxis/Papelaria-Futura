@@ -5,6 +5,12 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {resumir,moeda} from '../js/escolar-core.js';
+import {formatarTextoPdf} from '../js/escolar-texto-pdf.js';
+assert.equal(formatarTextoPdf('  lapis\t de cor ,  apontador com deposito '),'LÁPIS DE COR, APONTADOR COM DEPÓSITO');
+assert.equal(formatarTextoPdf('regua  plastica 30cm ;  catalogo ( 50 plasticos )'),'RÉGUA PLÁSTICA 30 CM; CATÁLOGO (50 PLÁSTICOS)');
+assert.equal(formatarTextoPdf('  Joa\u0303o  São José\n  EMISSAO  '),'JOÃO SÃO JOSÉ\nEMISSÃO');
+assert.equal(formatarTextoPdf('R$\u00a01.234,56'),'R$ 1.234,56');
+assert.equal(formatarTextoPdf('constructor Faber-Castell'),'CONSTRUCTOR FABER-CASTELL');
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const saida=path.resolve(repo,'../escolar-pdf-qa');
 fs.mkdirSync(saida,{recursive:true});
@@ -29,6 +35,7 @@ contexto.Image=class {
   async decode(){}
 };
 contexto.resumir=resumir;
+contexto.formatarTextoPdf=formatarTextoPdf;
 contexto.dinheiro=c=>moeda.format(c/100);
 contexto.qtd=q=>(q/1000).toLocaleString('pt-BR');
 const fonte=fs.readFileSync(path.join(repo,'js/escolar-ui.js'),'utf8');
@@ -53,5 +60,16 @@ await contexto.gerar([
   {texto:'Catálogo em falta',status:'identificado',quantidade:1000,valorCentavos:800,subtotalCentavos:800,emFalta:true},
 ],[],{cliente:'Teste de disponibilidade'});
 const total=tabelas.find(t=>t.some(l=>String(l[0]).startsWith('TOTAL PARCIAL')));
-assert.ok(total[0][0].includes(moeda.format(10)));
+assert.ok(total[0][0].includes(formatarTextoPdf(moeda.format(10))));
 console.log('OK PDF ESCOLAR: valores manuais e de catálogo em falta permanecem fora do total.');
+tabelas=[];
+const material={nome:'  lapis  e regua plastica 30cm ',marca:'  Faber-Castell  ',unidade:' un ',quantidade:1000,valorCentavos:125,subtotalCentavos:125,status:'identificado'};
+const cadastro={cliente:'  Joa\u0303o  São José ',colegio:' Colégio   São  José ',turma:' Pré-escola  ',elaboradoPor:' José  ',criadoEm:'2026-12-09T12:00:00Z'};
+const original=JSON.stringify([material,cadastro]);
+const padronizado=await contexto.gerar([material],[],cadastro);
+assert.equal(JSON.stringify([material,cadastro]),original);
+for(const celula of tabelas.flat(2))assert.equal(celula,celula.toLocaleUpperCase('pt-BR'));
+assert.ok(tabelas.flat(2).some(t=>t.includes('LÁPIS E RÉGUA PLÁSTICA 30 CM')));
+assert.ok(tabelas.flat(2).some(t=>t.includes('JOÃO SÃO JOSÉ')));
+fs.writeFileSync(path.join(saida,'lista-padronizada.pdf'),Buffer.from(padronizado.output('arraybuffer')));
+console.log('OK TEXTO PDF: caixa alta, acentos compostos, termos escolares, espaços, pontuação e dados originais preservados.');

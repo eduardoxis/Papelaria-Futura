@@ -3,6 +3,7 @@ import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_B
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
+import { formatarTextoPdf } from './escolar-texto-pdf.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dinheiro = (c) => Number.isInteger(c) ? moeda.format(c/100) : '—';
@@ -28,6 +29,11 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   if (!window.jspdf?.jsPDF) throw new Error('Não foi possível carregar o gerador de PDF. Verifique a conexão.');
   const pdf = new window.jspdf.jsPDF();
   if (!pdf.autoTable) throw new Error('O gerador de tabelas do PDF está indisponível.');
+  const tabelaPdf = opcoes => pdf.autoTable({
+    ...opcoes,
+    ...(opcoes.head ? {head:opcoes.head.map(linha=>linha.map(formatarTextoPdf))} : {}),
+    body:opcoes.body.map(linha=>linha.map(formatarTextoPdf)),
+  });
 
   const artes = await Promise.all(['cabecalho', 'rodape'].map(async (parte) => {
     const imagem = new Image();
@@ -46,7 +52,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const validade = '28 dias';
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
 
-  pdf.autoTable({
+  tabelaPdf({
     margin:margens, startY:alturaArte(artes[0]) + 5, theme:'grid',
     body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + [orcamento?.colegio,orcamento?.turma].filter(Boolean).map(v => '\n' + v).join('') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
       (orcamento?.numero ? 'LISTA Nº ' + orcamento.numero + '\n' : '') + 'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
@@ -55,7 +61,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   });
 
   const linhas = itens;
-  pdf.autoTable({
+  tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 7, theme:'grid',
     head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
@@ -73,7 +79,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   const valorTotal = [parcial ? 'TOTAL PARCIAL' : 'VALOR TOTAL', dinheiro(resumo.totalCentavos)];
   if (resumo.descontoCentavos) valorTotal.push('Subtotal: ' + dinheiro(resumo.subtotalCentavos), 'Desconto: ' + dinheiro(resumo.descontoCentavos));
-  pdf.autoTable({
+  tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 6, theme:'grid', rowPageBreak:'avoid',
     body:[[valorTotal.join('\n'), 'VÁLIDO POR\n' + validade, 'LUZIÂNIA/GO\n' + data({dateStyle:'long'})]],
     styles:{fontSize:10,textColor:azul,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
@@ -81,7 +87,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   const legenda = ['Legenda: Em falta = indisponível e fora do total. Preço sem descrição = valor manual ou R$ 0,00 se ficar vazio.'];
   if (orcamento?.elaboradoPor) legenda.unshift('Elaborado por: ' + orcamento.elaboradoPor);
-  if (legenda.length) pdf.autoTable({
+  if (legenda.length) tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 4, theme:'plain',
     body:legenda.map(linha => [linha]), styles:{fontSize:8,cellPadding:1.2},
   });
