@@ -110,7 +110,7 @@ function construir() {
     `<div class="card"><div class="vc-cabecalho"><h3>Vendas e Comissões</h3><button class="btn-secondary" id="vcAtualizar">Atualizar</button></div><p>Vendas do caixa. Configure os percentuais antes de vender: sem configuração, a comissão é 0%. Alterações valem somente para vendas futuras.</p><div class="vc-filtros">
   ${campo("Período das vendas", '<select class="field-input--plain" id="vcPeriodo"><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="semana">Últimos 7 dias</option><option value="mes" selected>Este mês</option><option value="anterior">Mês anterior</option><option value="ano">Este ano</option><option value="personalizado">Personalizado</option></select>')}
   ${campo("De", '<input type="date" id="vcInicio" class="field-input--plain" disabled>')}${campo("Até", '<input type="date" id="vcFim" class="field-input--plain" disabled>')}
-  ${campo("Vendedor", '<select class="field-input--plain" id="vcVendedor"></select>')}${campo("Pesquisar", '<input class="field-input--plain" id="vcBusca" placeholder="Nome do vendedor">')}
+  ${campo("Selecionar vendedor", '<select class="field-input--plain" id="vcVendedor"><option value="">Todos os vendedores</option></select>')}
   ${campo("Ordenar", '<select class="field-input--plain" id="vcOrdem"><option value="faturamento">Maior faturamento</option><option value="vendas">Mais vendas</option><option value="comissao">Maior comissão</option></select>')}</div>
   <p id="vcStatus" role="status" aria-live="polite">Carregando...</p><div class="vc-acoes"><button class="btn-secondary" id="vcBase">Base de cálculo</button><button class="btn-secondary" id="vcRetro">Conferir vendas antigas</button><button class="btn-secondary" id="vcPagar">Registrar pagamento</button><button class="btn-ghost" id="vcPDF">PDF</button><button class="btn-ghost" id="vcExcel">Excel</button></div></div>
   <div class="vc-cards" id="vcCards"></div><div class="card"><h3>Vendedores</h3><p>Valores pagos e pendentes correspondem às vendas do período. O percentual atual é informativo: o cálculo usa o percentual histórico de cada venda.</p><div class="table-wrap"><table class="data-table vc-table"><thead><tr><th>Vendedor</th><th>Vendas</th><th>Faturamento</th><th>% atual</th><th>Comissão</th><th>Paga</th><th>Pendente</th><th>Ações</th></tr></thead><tbody id="vcTabela"></tbody></table></div><div id="vcPagina" class="vc-paginacao"></div></div>
@@ -147,11 +147,10 @@ function construir() {
     $("vcPagamentos").textContent = "Vendedor alterado. Consulte novamente.";
     $("vcMaisPag").hidden = true;
   };
-  for (const id of ["vcBusca", "vcOrdem"])
-    $(id).addEventListener(id === "vcBusca" ? "input" : "change", () => {
-      pagina = 0;
-      renderizar();
-    });
+  $("vcOrdem").addEventListener("change", () => {
+    pagina = 0;
+    renderizar();
+  });
   $("vcBase").onclick = editarBase;
   $("vcRetro").onclick = () => executar(null, conferirRetroativas);
   $("vcPagar").onclick = () =>
@@ -200,9 +199,10 @@ async function atualizar() {
     for (const [id, c] of cadastro.configs)
       if (!ids.has(id)) ids.set(id, c.nome || id);
     $("vcVendedor").innerHTML =
-      '<option value="">Todos</option>' +
+      '<option value="">Todos os vendedores</option>' +
       [...ids]
-        .map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`)
+        .sort(([idA,a],[idB,b]) => String(a||idA).localeCompare(String(b||idB),'pt-BR'))
+        .map(([id, n]) => `<option value="${esc(id)}">${esc(n || id)}</option>`)
         .join("") +
       '<option value="__sem_vendedor__">Vendedor não identificado</option>';
     $("vcVendedor").value = selecionado;
@@ -260,10 +260,6 @@ function renderizar() {
     vendedores,
     cadastro.configs,
     vendedorId(),
-  ).filter((l) =>
-    l.nome
-      .toLocaleLowerCase("pt-BR")
-      .includes($("vcBusca").value.trim().toLocaleLowerCase("pt-BR")),
   );
   const ordem = $("vcOrdem").value;
   linhas.sort((a, b) => b[ordem] - a[ordem] || a.nome.localeCompare(b.nome));
