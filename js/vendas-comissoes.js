@@ -283,17 +283,17 @@ function renderizar() {
     .join("");
   $("vcStatus").textContent =
     `${periodoTexto()} • Atualização automática ativa. ${soma("semComissao")} venda(s) elegível(is) sem comissão gerada.${soma("recuperar") ? " Atenção: " + moeda(soma("recuperar")) + " pagos excedem as comissões após estornos; valor a recuperar." : ""}`;
-  pagina = Math.min(pagina, Math.max(0, Math.ceil(linhas.length / 25) - 1));
+  pagina = Math.min(pagina, Math.max(0, Math.ceil(linhas.length / 30) - 1));
   $("vcTabela").innerHTML =
     linhas
-      .slice(pagina * 25, pagina * 25 + 25)
+      .slice(pagina * 30, pagina * 30 + 30)
       .map(
         (l) =>
           `<tr><td><button class="btn-ghost" data-vc="detalhes" data-id="${esc(l.id)}">${esc(l.nome)}</button></td><td>${l.vendas}</td><td>${moeda(l.faturamento)}</td><td>${pct(l.bps)}</td><td>${moeda(l.comissao)}</td><td>${moeda(l.pago)}</td><td>${moeda(l.pendente)}${l.recuperar ? "<br>A recuperar: " + moeda(l.recuperar) : ""}</td><td><div class="vc-acoes">${l.id !== "__sem_vendedor__" ? `<button class="btn-secondary btn-sm" data-vc="percentual" data-id="${esc(l.id)}">Editar comissão</button><button class="btn-ghost" data-vc="pagar" data-id="${esc(l.id)}">Pagar</button>` : ""}</div></td></tr>`,
       )
       .join("") || '<tr><td colspan="8">Nenhum vendedor encontrado.</td></tr>';
   $("vcPagina").innerHTML =
-    `<button class="btn-ghost" id="vcAnt" ${pagina === 0 ? "disabled" : ""}>Anterior</button><span>${pagina + 1} / ${Math.max(1, Math.ceil(linhas.length / 25))}</span><button class="btn-ghost" id="vcProx" ${(pagina + 1) * 25 >= linhas.length ? "disabled" : ""}>Próxima</button>`;
+    `<button class="btn-ghost" id="vcAnt" ${pagina === 0 ? "disabled" : ""}>Anterior</button><span>${pagina + 1} / ${Math.max(1, Math.ceil(linhas.length / 30))}</span><button class="btn-ghost" id="vcProx" ${(pagina + 1) * 30 >= linhas.length ? "disabled" : ""}>Próxima</button>`;
   $("vcAnt").onclick = () => {
     pagina--;
     renderizar();
@@ -443,7 +443,7 @@ function detalhes(id) {
       "Vendas de " + nome(id),
       `<p>${periodoTexto()}. Para consultar o histórico completo, altere o período. ${lista.length} registro(s), incluindo vendas canceladas e não pagas.</p><div class="table-wrap"><table class="data-table vc-table"><thead><tr><th>Venda / Data</th><th>Valor</th><th>Base / %</th><th>Comissão</th><th>Paga / Pendente</th><th>Situação</th><th>Ações</th></tr></thead><tbody>${
         lista
-          .slice(p * 25, p * 25 + 25)
+          .slice(p * 30, p * 30 + 30)
           .map((v) => {
             const r = registros.get(v.id),
               c = r
@@ -458,7 +458,7 @@ function detalhes(id) {
           })
           .join("") || '<tr><td colspan="7">Nenhuma venda.</td></tr>'
       }</tbody></table></div>`,
-      `<button class="btn-ghost" id="vcDetAnt" ${p === 0 ? "disabled" : ""}>Anterior</button><span>Página ${p + 1}</span><button class="btn-ghost" id="vcDetProx" ${(p + 1) * 25 >= lista.length ? "disabled" : ""}>Próxima</button><button class="btn-ghost" onclick="window.fecharModal()">Fechar</button>`,
+      `<button class="btn-ghost" id="vcDetAnt" ${p === 0 ? "disabled" : ""}>Anterior</button><span>Página ${p + 1}</span><button class="btn-ghost" id="vcDetProx" ${(p + 1) * 30 >= lista.length ? "disabled" : ""}>Próxima</button><button class="btn-ghost" onclick="window.fecharModal()">Fechar</button>`,
     );
     $("vcDetAnt").onclick = () => {
       p--;
@@ -516,7 +516,7 @@ async function conferirRetroativas() {
       "Conferir comissões retroativas",
       `<p>${periodoTexto()}. Somente vendas pagas e sem comissão. Confira o percentual histórico: a sugestão é o percentual atual. Até 25 por confirmação.</p><div class="table-wrap"><table class="data-table vc-table"><thead><tr><th>Gerar</th><th>Venda</th><th>Vendedor</th><th>Total</th><th>% histórico</th><th>Prevista</th></tr></thead><tbody>${
         candidatas
-          .slice(p * 25, p * 25 + 25)
+          .slice(p * 30, p * 30 + 30)
           .map((v) => {
             const bps =
               selecionadas.get(v.id)?.bps ??
@@ -527,7 +527,7 @@ async function conferirRetroativas() {
           .join("") ||
         '<tr><td colspan="6">Nenhuma venda elegível aguardando comissão.</td></tr>'
       }</tbody></table></div><p id="vcRetroTotal">${selecionadas.size} selecionada(s).</p>`,
-      `<button class="btn-ghost" id="vcRetAnt" ${p === 0 ? "disabled" : ""}>Anterior</button><button class="btn-ghost" id="vcRetProx" ${(p + 1) * 25 >= candidatas.length ? "disabled" : ""}>Próxima</button><button class="btn-primary" id="vcGerarRetro">Gerar selecionadas</button>`,
+      `<button class="btn-ghost" id="vcRetAnt" ${p === 0 ? "disabled" : ""}>Anterior</button><button class="btn-ghost" id="vcRetProx" ${(p + 1) * 30 >= candidatas.length ? "disabled" : ""}>Próxima</button><button class="btn-primary" id="vcGerarRetro">Gerar selecionadas</button>`,
     );
     const atualizarLinha = (id) => {
       const v = candidatas.find((v) => v.id === id),

@@ -14,7 +14,7 @@ import { db } from "./firebase-config.js";
 import { formatarMoeda } from "./database.js";
 import { temCargo } from "./auth.js";
 import { criarPaginador, montarPaginacao } from './paginacao.js';
-const paginasVersoesCarta = criarPaginador({tamanho:15});
+const paginasVersoesCarta = criarPaginador({tamanho:30});
 
 const COL_CLIENTES   = "prom_clientes";
 const COL_COMPRAS    = "prom_compras";

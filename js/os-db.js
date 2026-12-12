@@ -351,17 +351,17 @@ export async function historicoOs({
   let lotes = 0;
   let ultimo = cursor,
     mais = true;
-  while (itens.length < 40 && mais && continuar() && lotes++ < 4) {
-    const f = [...base, orderBy("dataEntrada", "desc"), limit(40)];
+  while (itens.length < 30 && mais && continuar() && lotes++ < 4) {
+    const f = [...base, orderBy("dataEntrada", "desc"), limit(30)];
     if (ultimo) f.push(startAfter(ultimo));
     const s = await getDocs(query(collection(db, COL_OS.ordens), ...f));
-    mais = s.size === 40;
+    mais = s.size === 30;
     for (let i = 0; i < s.docs.length; i++) {
       const d = s.docs[i];
       ultimo = d;
       const ordem = { ...d.data(), id: d.id };
       if (filtrarOs([ordem], filtros).length) itens.push(ordem);
-      if (itens.length === 40) {
+      if (itens.length === 30) {
         mais = mais || i < s.docs.length - 1;
         break;
       }

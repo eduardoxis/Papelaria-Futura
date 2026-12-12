@@ -2,6 +2,7 @@ import { centavos, moeda, normalizar, quantidadeMil, subtotalItemEscolar, resumi
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
+import { iniciarPaginacaoTabelas } from './tabelas-paginadas.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 import { formatarTextoPdf } from './escolar-texto-pdf.js';
 
@@ -100,6 +101,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 }
 
 export function iniciarEscolar(isAdmin,endpoint) {
+  iniciarPaginacaoTabelas();
   const acessar=endpoint;
   endpoint=(...args)=>withLoading(()=>acessar(...args),'Processando lista escolar');
   const cliente = document.getElementById('page-listas-escolares');
@@ -187,7 +189,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
           </div></section>
         ${pendentes.length ? `<section class="card" id="es-pendencias" tabindex="-1"><h3 class="card-section-title">Produtos não identificados</h3>
           ${nota('Selecione Revisar para associar um produto do catálogo ou informar um preço manual.')}
-          <ul class="es-pendencias-lista" aria-label="Materiais pendentes">${pendentes.map(i => `<li><strong>${esc(i.texto)}</strong>${botaoRevisar(i.id,semEdicao)}</li>`).join('')}</ul></section>` : ''}
+          <ul data-paginar-registros class="es-pendencias-lista" aria-label="Materiais pendentes">${pendentes.map(i => `<li><strong>${esc(i.texto)}</strong>${botaoRevisar(i.id,semEdicao)}</li>`).join('')}</ul></section>` : ''}
         <section class="es-painel es-final">
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
@@ -518,7 +520,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const area=cliente.querySelector('.es-historico');
     if (!cursor) area.replaceChildren();
     area.querySelector('[data-es="meus-mais"]')?.remove();
-    area.insertAdjacentHTML('beforeend',htmlOrcamentos(r.registros));
+    if(cursor&&area.querySelector('tbody')){
+      const lote=document.createElement('div');lote.innerHTML=htmlOrcamentos(r.registros);
+      area.querySelector('tbody').append(...(lote.querySelector('tbody')?.children||[]));
+    }else area.insertAdjacentHTML('beforeend',htmlOrcamentos(r.registros));
     if (r.proximo) area.insertAdjacentHTML('beforeend',btn('Carregar mais','meus-mais','',dados(r.proximo)));
   }
   function acionar(pagina,acoes) {
@@ -841,7 +846,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const alvo = registrosPage.querySelector('#es-listas-pagina');
     const concluir = startListLoading(alvo,'Carregando orçamentos escolares');
     try {
-      const r = await endpoint('orcamentos',{cursor:cursoresRegistros[pagina-1],tamanho:15,atualizar});
+      const r = await endpoint('orcamentos',{cursor:cursoresRegistros[pagina-1],tamanho:30,atualizar});
       if (!alvo.isConnected) return;
       estado.registros = r.registros;
       estado.cursor = r.proximo;

@@ -796,7 +796,7 @@ async function mostrarEventos(o) {
   let cursor = null;
   modal(
     "Histórico · " + o.numero,
-    '<div id="osEventos"></div>',
+    '<div id="osEventos" data-paginar-registros></div>',
     '<button class="btn-secondary" id="osMaisEventos">Carregar mais alterações</button><button class="btn-primary" id="osConcluir">Concluir</button>',
   );
   async function carregar() {

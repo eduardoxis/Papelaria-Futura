@@ -98,6 +98,7 @@ export function criarPaginador({ tamanho = 30 } = {}) {
 
 export function montarPaginacao(alvo, estado, mudar) {
   if (!alvo) return;
+  alvo.setAttribute('data-paginacao-remota','');
   const id = alvo.id + "Paginador";
   let barra = document.getElementById(id);
   if (!barra) {

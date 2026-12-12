@@ -245,13 +245,13 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       // existente: catálogo completo apenas quando esses recursos são usados.
       if(termo || unidade || cache.get('catalogo')?.ate>Date.now()){
         const produtos=(await catalogo()).filter(p=>(!unidade||p.unidade===unidade)&&normalizar(p.nome).includes(termo));
-        pagina=Math.min(pagina,Math.max(1,Math.ceil(produtos.length/7)));
-        return {pagina,itens:produtos.slice((pagina-1)*7,pagina*7),anterior:pagina>1,proxima:pagina*7<produtos.length};
+        pagina=Math.min(pagina,Math.max(1,Math.ceil(produtos.length/30)));
+        return {pagina,itens:produtos.slice((pagina-1)*30,pagina*30),anterior:pagina>1,proxima:pagina*30<produtos.length};
       }
       async function carregar(n) {
         return memorizar('produtos-pagina:'+n,async()=>{
           const versao=geracao;
-          const filtros=[orderBy('nome'),limit(8)];
+          const filtros=[orderBy('nome'),limit(31)];
           if(n>1){
             const anterior=await carregar(n-1);
             if(!anterior.proxima)return anterior;
@@ -259,8 +259,8 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
           }
           const snap=await listar(query(refs.produtos,...filtros));
           if(versao!==geracao)throw new Error('O catálogo foi atualizado durante a consulta. Atualize a página de produtos.');
-          if(snap.docs.length)cursoresProdutos.set(n,snap.docs[Math.min(6,snap.docs.length-1)]);
-          return {pagina:n,itens:snap.docs.slice(0,7).map(registro),anterior:n>1,proxima:snap.size>7};
+          if(snap.docs.length)cursoresProdutos.set(n,snap.docs[Math.min(29,snap.docs.length-1)]);
+          return {pagina:n,itens:snap.docs.slice(0,30).map(registro),anterior:n>1,proxima:snap.size>30};
         });
       }
       return carregar(pagina);
@@ -366,9 +366,18 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       return memorizar('orcamentos:'+JSON.stringify([cursor,apenasMeus,tamanho]),async()=>{
       const filtros = !isAdmin || apenasMeus ? [where('dono','==',usuario.uid)] : [];
       filtros.push(orderBy('criadoEm','desc'));
-      if (cursor) filtros.push(startAfter(await memorizar('cursor:'+cursor,()=>obter(doc(refs.orcamentos,cursor)))));
-      const porPagina = tamanho === 15 ? 15 : 20;
-      const snap = await listar(query(refs.orcamentos,...filtros,limit(porPagina+1)));
+      let depois=cursor?await memorizar('cursor:'+cursor,()=>obter(doc(refs.orcamentos,cursor))):null;
+      const porPagina = 30;
+      // Compatível com as regras atuais: cada consulta aceita até 21 documentos.
+      const docs=[];
+      while(docs.length<porPagina+1){
+        const tamanhoLote=Math.min(21,porPagina+1-docs.length);
+        const lote=await listar(query(refs.orcamentos,...filtros,...(depois?[startAfter(depois)]:[]),limit(tamanhoLote)));
+        docs.push(...lote.docs);
+        if(lote.size<tamanhoLote)break;
+        depois=lote.docs.at(-1);
+      }
+      const snap={docs,size:docs.length};
       for(const documento of snap.docs) guardarCache('cursor:'+documento.id,{ate:Date.now()+120000,promessa:Promise.resolve(documento)});
       return {registros:await Promise.all(snap.docs.slice(0,porPagina).map(lerOrcamento)),proximo:snap.size>porPagina?snap.docs[porPagina-1].id:null};
       });

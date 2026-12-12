@@ -84,7 +84,7 @@ let _dadosUsuario = null;
 let _fotoAtual = null; // base64 da foto sendo editada no modal (null = sem foto)
 let _marcas = [];
 
-const ITENS_POR_PAGINA = 50;
+const ITENS_POR_PAGINA = 30;
 let _produtosFiltrados = []; // resultado atual (após busca/filtro), fatiado em páginas na renderização
 let _paginaAtual = 1;
 

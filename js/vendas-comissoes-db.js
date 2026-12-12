@@ -358,14 +358,14 @@ export async function consultarHistorico(
     where(campo, ">=", inicio),
     where(campo, "<", fim),
     orderBy(campo, "desc"),
-    limit(50),
+    limit(30),
   ];
   if (vendedor) filtros.push(where("vendedorId", "==", vendedor));
   if (cursor) filtros.push(startAfter(cursor));
   const snap = await getDocs(query(collection(db, colecao), ...filtros));
   return {
     itens: snap.docs.map((d) => ({ ...d.data(), id: d.id })),
-    cursor: snap.docs.length === 50 ? snap.docs.at(-1) : null,
+    cursor: snap.docs.length === 30 ? snap.docs.at(-1) : null,
   };
 }
 export async function listarPendentes(vendedorId, cursor = null) {
@@ -373,7 +373,7 @@ export async function listarPendentes(vendedorId, cursor = null) {
     where("vendedorId", "==", vendedorId),
     where("status", "==", "pendente"),
     orderBy("dataVenda", "asc"),
-    limit(50),
+    limit(30),
   ];
   if (cursor) filtros.push(startAfter(cursor));
   const snap = await getDocs(
@@ -381,6 +381,6 @@ export async function listarPendentes(vendedorId, cursor = null) {
   );
   return {
     itens: snap.docs.map((d) => ({ ...d.data(), id: d.id })),
-    cursor: snap.docs.length === 50 ? snap.docs.at(-1) : null,
+    cursor: snap.docs.length === 30 ? snap.docs.at(-1) : null,
   };
 }

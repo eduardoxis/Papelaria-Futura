@@ -129,7 +129,7 @@ try {
     const {iniciarEscolar}=await import('/js/escolar-ui.js');
     const {criarAcessoEscolar}=await import('/js/escolar-dados.js');
     const {criarBancoEscolarTeste}=await import('/tests/escolar-sdk-memoria.mjs');
-    const bancoEscolar=criarBancoEscolarTeste(22);
+    const bancoEscolar=criarBancoEscolarTeste(95);
     let liberarCatalogo;
     bancoEscolar.aguardar(()=>new Promise(r=>liberarCatalogo=r));
     const acessar=criarAcessoEscolar(bancoEscolar.sdk,bancoEscolar.db,()=>({uid:'admin'}),{isAdmin:true});
@@ -140,27 +140,27 @@ try {
     const linhas=()=>[...area().querySelectorAll('tbody tr')];
     const pag=n=>document.querySelector('#es-produtos-paginaPaginador [data-pag="'+n+'"]');
     const ir=async(n,pagina)=>{pag(n).click();await esperar(()=>document.querySelector('#es-produtos-paginaPaginador span')?.textContent==='Página '+pagina);};
-    await esperar(()=>linhas().length===7);
-    checar(bancoEscolar.consultas.length===1&&bancoEscolar.consultas[0].quantidade===8,'Abertura deve ler só oito documentos');
+    await esperar(()=>linhas().length===30);
+    checar(bancoEscolar.consultas.length===1&&bancoEscolar.consultas[0].quantidade===31,'Abertura deve ler só 31 documentos');
     const primeiro=linhas()[0].textContent;
     linhas()[0].querySelector('input').click();
-    await ir(1,2);checar(linhas().length===7&&linhas()[0].textContent!==primeiro,'Próxima página deve trocar produtos');
-    await ir(1,3);checar(linhas().length===7,'Terceira página');
-    await ir(1,4);checar(linhas().length===1&&pag(1).disabled,'Última página com um produto');
+    await ir(1,2);checar(linhas().length===30&&linhas()[0].textContent!==primeiro,'Próxima página deve trocar produtos');
+    await ir(1,3);checar(linhas().length===30,'Terceira página');
+    await ir(1,4);checar(linhas().length===5&&pag(1).disabled,'Última página com um produto');
     await ir(-1,3);await ir(-1,2);await ir(-1,1);
     checar(linhas()[0].querySelector('input').checked,'Seleção deve persistir');
     checar(bancoEscolar.consultas.length===4,'Voltar não deve consultar novamente');
     await ir(1,2);
     const busca=document.querySelector('.es-busca-produto');busca.value='Material 000';busca.dispatchEvent(new Event('input',{bubbles:true}));
     await esperar(()=>linhas().length===1&&pag(-1).disabled);
-    busca.value='';busca.dispatchEvent(new Event('input',{bubbles:true}));await esperar(()=>linhas().length===7);
+    busca.value='';busca.dispatchEvent(new Event('input',{bubbles:true}));await esperar(()=>linhas().length===30);
     const unidade=document.querySelector('.es-filtro-unidade');unidade.value='UN';unidade.dispatchEvent(new Event('change',{bubbles:true}));
-    await esperar(()=>linhas().length===7&&linhas().every(r=>r.textContent.includes('UN')));
-    await ir(1,2);checar(linhas().length===4,'Segunda página do filtro');
+    await esperar(()=>linhas().length===30&&linhas().every(r=>r.textContent.includes('UN')));
+    await ir(1,2);checar(linhas().length===18,'Segunda página do filtro');
     bancoEscolar.falhar();pag(0).click();
     await esperar(()=>document.querySelector('#page-produtos-escolares .es-feedback').textContent.includes('Falha de catálogo'));
     await esperar(()=>indicador().hidden);
-    return {produtos:22,porPagina:7,consultas:bancoEscolar.consultas,concorrencia:true,falhaTratada:true};
+    return {produtos:95,porPagina:30,consultas:bancoEscolar.consultas,concorrencia:true,falhaTratada:true};
   })()`,
   });
   assert.equal(

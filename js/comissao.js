@@ -38,7 +38,7 @@ let _registrosCursor = null;
 let _registrosTemMais = false;
 let _carregandoMaisRegistros = false;
 const _nomesCriadoresComissao = new Map();
-const REGISTROS_POR_PAGINA = 50;
+const REGISTROS_POR_PAGINA = 30;
 
 // ================================================================
 // BUSCA DE DESCRIÇÃO — sugestões das linhas já preenchidas

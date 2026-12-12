@@ -449,13 +449,13 @@ export async function historicoFechamentos({
   };
 }
 export async function listarVendasPdv(cursor = null, operador = null) {
-  const filtros = [orderBy("criadoEm", "desc"), limit(25)];
+  const filtros = [orderBy("criadoEm", "desc"), limit(30)];
   if (operador) filtros.push(where("operadorUid", "==", operador));
   if (cursor) filtros.push(startAfter(cursor));
   const s = await getDocs(query(collection(db, "pf_vendas"), ...filtros));
   return {
     itens: s.docs.map((d) => ({ ...d.data(), id: d.id })),
-    cursor: s.docs.length === 25 ? s.docs.at(-1) : null,
+    cursor: s.docs.length === 30 ? s.docs.at(-1) : null,
   };
 }
 // Executar antes das primeiras escritas de uma transação de ajuste.
@@ -502,7 +502,7 @@ export async function listarAjustes(id, cursor = null) {
   const filtros = [
     where("fechamentoId", "==", id),
     orderBy("criadoEm", "asc"),
-    limit(50),
+    limit(30),
   ];
   if (cursor) filtros.push(startAfter(cursor));
   const snap = await getDocs(
@@ -510,14 +510,14 @@ export async function listarAjustes(id, cursor = null) {
   );
   return {
     itens: snap.docs.map((d) => ({ ...d.data(), id: d.id })),
-    cursor: snap.docs.length === 50 ? snap.docs.at(-1) : null,
+    cursor: snap.docs.length === 30 ? snap.docs.at(-1) : null,
   };
 }
 export async function listarMovimentos(id, cursor = null) {
   const filtros = [
     where("sessaoId", "==", id),
     orderBy("criadoEm", "asc"),
-    limit(50),
+    limit(30),
   ];
   if (cursor) filtros.push(startAfter(cursor));
   const snap = await getDocs(
@@ -525,7 +525,7 @@ export async function listarMovimentos(id, cursor = null) {
   );
   return {
     itens: snap.docs.map((d) => ({ ...d.data(), id: d.id })),
-    cursor: snap.docs.length === 50 ? snap.docs.at(-1) : null,
+    cursor: snap.docs.length === 30 ? snap.docs.at(-1) : null,
   };
 }
 export async function encerrarSessaoLegada(id, contado, motivo) {

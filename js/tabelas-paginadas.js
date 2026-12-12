@@ -1,68 +1,194 @@
-// Detalhes financeiros já carregados para apurar saldos: pagina apenas a tela,
-// mantendo todos os dados para cálculos, exportação e impressão.
+// Paginação dos registros já necessários aos cálculos, edição e impressão.
+// As consultas paginadas do banco continuam sendo responsabilidade de cada módulo.
+const TAMANHO = 30;
 let iniciado = false;
+const revelar = new WeakMap();
+export function revelarRegistroPaginado(el) {
+  revelar.get(el?.closest?.("tr") || el)?.();
+}
 export function iniciarPaginacaoTabelas() {
   if (iniciado) return;
   iniciado = true;
-  const estados = new WeakMap();
-  const exibicaoOriginal = new WeakMap();
+  window.mostrarRegistroPaginado = revelarRegistroPaginado;
+  const estados = new Map();
+  const observadas = new Set();
+  const redimensionar = new ResizeObserver((entradas) =>
+    entradas.forEach(({ target }) => {
+      const tabela = target.querySelector("table[data-pf-registros]");
+      if (!tabela) return;
+      const colunas =
+        tabela.querySelector("thead tr:last-child")?.children.length || 0;
+      tabela.toggleAttribute(
+        "data-pf-cartoes",
+        colunas > 5 && target.clientWidth / colunas < 110,
+      );
+    }),
+  );
+  const remotos = [
+    ["#tbodyComissao", "#btnCarregarMaisComissao"],
+    ["#pdvListaFechamentos tbody", "#pdvMaisFechamentos"],
+    ["#vcPagamentos tbody", "#vcMaisPag"],
+    ["#vcHistorico tbody", "#vcMaisAudit"],
+    ["#osLista tbody", "#osMais"],
+    [
+      "#modalBody tbody",
+      "#pdvMaisVendas,#pdvMaisLegados,#vcMaisPend,#osMaisEventos",
+    ],
+    ["#pdvAjustes", "#pdvMaisAjustes,#pdvMaisMovs"],
+    ["#osEventos", "#osMaisEventos"],
+    [".es-historico tbody", '[data-es="meus-mais"]'],
+  ];
   const estilo = document.createElement("style");
   estilo.textContent =
-    "@media print{tbody[data-paginacao-local]>tr{display:table-row!important}[data-paginacao-local-controles]{display:none!important}}";
+    "@media screen{[data-pf-pagina-oculta][data-pf-pagina-oculta][data-pf-pagina-oculta][data-pf-pagina-oculta]{display:none!important}[data-pf-fonte-paginacao]{display:none!important}}@media print{[data-paginacao-local-controles]{display:none!important}}";
   document.head.append(estilo);
   let agendado = false;
   function atualizar() {
     agendado = false;
-    document.querySelectorAll("table tbody").forEach((corpo) => {
-      if (corpo.querySelector('input,select,textarea,[contenteditable="true"]'))
-        return;
-      const linhas = [...corpo.children].filter((el) => el.tagName === "TR");
-      const antes = estados.get(corpo);
+    for (const alvo of observadas)
+      if (!alvo.isConnected) {
+        redimensionar.unobserve(alvo);
+        observadas.delete(alvo);
+      }
+    const candidatos = [
+      ...document.querySelectorAll(
+        "table tbody,[data-paginar-registros],#pdvAjustes",
+      ),
+    ];
+    candidatos.forEach((corpo) => {
+      if (corpo.closest(".pdv-previa,.papel,[data-paginacao-ignorar]")) return;
+      const tabela = corpo.closest("table");
+      if (tabela) {
+        tabela.dataset.pfRegistros = "";
+        if (tabela.parentElement && !observadas.has(tabela.parentElement)) {
+          observadas.add(tabela.parentElement);
+          redimensionar.observe(tabela.parentElement);
+        }
+        const titulos = [
+          ...tabela.querySelectorAll("thead tr:last-child th"),
+        ].map((t) => t.textContent.trim());
+        for (const tr of corpo.children)
+          [...tr.children].forEach((td, i) => {
+            if (titulos[i] && td.colSpan === 1)
+              td.dataset.pfColuna = titulos[i];
+          });
+      }
+      if (corpo.hasAttribute("data-paginacao-remota")) return;
+      const remoto = remotos.find(
+        ([s, b]) => corpo.matches(s) && document.querySelector(b),
+      );
+      const fonte = remoto && document.querySelector(remoto[1]);
+      const mais =
+        !!fonte &&
+        !fonte.hidden &&
+        !fonte.parentElement?.hidden &&
+        (!fonte.disabled || /aguarde|carregando/i.test(fonte.textContent));
+      const linhas = [...corpo.children].filter((el) =>
+        tabela
+          ? el.tagName === "TR" &&
+            !(el.children.length === 1 && el.children[0].colSpan > 1)
+          : el.tagName ===
+            (corpo.id === "pdvAjustes"
+              ? "P"
+              : corpo.id === "osEventos"
+                ? "SECTION"
+                : "LI"),
+      );
+      if (!linhas.length) return;
+      const chave = remoto ? remoto[0] : corpo.id || corpo;
+      let estado = estados.get(chave);
+      const igual =
+        estado &&
+        estado.linhas.length === linhas.length &&
+        linhas.every((l, i) => l === estado.linhas[i]);
+      if (igual && estado?.pendente && fonte?.disabled) return;
       if (
-        antes &&
-        antes.linhas.length === linhas.length &&
-        linhas.every((r, i) => r === antes.linhas[i])
+        igual &&
+        estado.mais === mais &&
+        !(estado.pendente && !fonte?.disabled)
       )
         return;
-      antes?.barra.remove();
-      if (linhas.length <= 50) {
-        linhas.forEach((l) => {
-          if (exibicaoOriginal.has(l))
-            l.style.display = exibicaoOriginal.get(l);
-        });
-        estados.set(corpo, { linhas, barra: { remove() {} } });
+      const assinatura = linhas[0].textContent;
+      if (!estado) estado = { pagina: 0 };
+      estado.barra?.remove();
+      if (estado.pendente) {
+        estado.pagina =
+          linhas.length > estado.linhas.length
+            ? estado.pagina + 1
+            : estado.pagina;
+        estado.pendente = false;
+      } else if (estado.assinatura !== assinatura) estado.pagina = 0;
+      const ativa = document.activeElement?.closest("tr");
+      if (ativa && linhas.includes(ativa))
+        estado.pagina = Math.floor(linhas.indexOf(ativa) / TAMANHO);
+      Object.assign(estado, { linhas, mais, assinatura, fonte });
+      estados.set(chave, estado);
+      if (fonte) fonte.dataset.pfFontePaginacao = "";
+      linhas.forEach((l) => l.removeAttribute("data-pf-pagina-oculta"));
+      if (linhas.length <= TAMANHO && !mais) {
+        estado.barra = null;
         return;
       }
-      const barra = document.createElement("div");
+      const barra = document.createElement("nav");
       barra.dataset.paginacaoLocalControles = "";
+      barra.setAttribute("aria-label", "Paginação dos registros");
       barra.style.cssText =
-        "display:flex;gap:12px;align-items:center;margin:16px 0";
-      const total = Math.ceil(linhas.length / 30);
-      const estado = { linhas, barra, pagina: 0 };
-      estados.set(corpo, estado);
-      corpo.dataset.paginacaoLocal = "";
-      const exibicoes = linhas.map((l) => {
-        if (!exibicaoOriginal.has(l)) exibicaoOriginal.set(l, l.style.display);
-        return exibicaoOriginal.get(l);
-      });
+        "display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0";
+      estado.barra = barra;
+      const ancora = tabela?.parentElement || corpo;
+      ancora.after(barra);
       function render() {
-        linhas.forEach((l, i) => {
-          l.style.display =
-            Math.floor(i / 30) === estado.pagina ? exibicoes[i] : "none";
-        });
-        barra.innerHTML = `<button type="button" class="btn-secondary" data-anterior ${estado.pagina ? "" : "disabled"}>Anterior</button><span>Página ${estado.pagina + 1} de ${total} · ${linhas.length} registros</span><button type="button" class="btn-secondary" data-proxima ${estado.pagina + 1 < total ? "" : "disabled"}>Próxima</button>`;
+        const total = Math.max(1, Math.ceil(linhas.length / TAMANHO));
+        estado.pagina = Math.min(estado.pagina, total - 1);
+        linhas.forEach((l, i) =>
+          l.toggleAttribute(
+            "data-pf-pagina-oculta",
+            Math.floor(i / TAMANHO) !== estado.pagina,
+          ),
+        );
+        barra.innerHTML =
+          '<button type="button" class="btn-secondary" data-anterior ' +
+          (!estado.pagina || estado.pendente ? "disabled" : "") +
+          '>Anterior</button><span role="status">Página ' +
+          (estado.pagina + 1) +
+          " de " +
+          total +
+          (estado.mais ? " ou mais" : "") +
+          " · " +
+          linhas.length +
+          ' registros carregados</span><button type="button" class="btn-secondary" data-proxima ' +
+          (estado.pendente || (estado.pagina + 1 >= total && !estado.mais)
+            ? "disabled"
+            : "") +
+          ">Próxima</button>";
         barra.querySelector("[data-anterior]").onclick = () => {
           estado.pagina--;
           render();
         };
         barra.querySelector("[data-proxima]").onclick = () => {
-          estado.pagina++;
-          render();
+          if ((estado.pagina + 1) * TAMANHO < linhas.length) {
+            estado.pagina++;
+            render();
+          } else if (estado.mais && estado.fonte && !estado.fonte.disabled) {
+            estado.pendente = true;
+            render();
+            estado.fonte.click();
+          }
         };
       }
-      corpo.closest("table").parentElement.after(barra);
+      linhas.forEach((linha, i) =>
+        revelar.set(linha, () => {
+          estado.pagina = Math.floor(i / TAMANHO);
+          render();
+        }),
+      );
       render();
     });
+    for (const [chave, estado] of estados)
+      if (!estado.linhas[0]?.isConnected) {
+        estado.barra?.remove();
+        estados.delete(chave);
+      }
   }
   const observador = new MutationObserver(() => {
     if (!agendado) {
@@ -70,6 +196,11 @@ export function iniciarPaginacaoTabelas() {
       queueMicrotask(atualizar);
     }
   });
-  observador.observe(document.body, { childList: true, subtree: true });
+  observador.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "disabled"],
+  });
   atualizar();
 }

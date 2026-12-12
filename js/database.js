@@ -142,7 +142,7 @@ export async function listarCotacoes({
   cliente = null,
   dataInicio = null,
   dataFim = null,
-  limitQtd = 50,
+  limitQtd = 30,
   cursor = null,
   tipoOrcamento = "original"
 } = {}) {
@@ -426,7 +426,7 @@ export async function listarVendasEntre(dataInicio, dataFim) {
 // ----------------------------------------------------------------
 const COL_VENDAS_LOG = "pf_vendas";
 
-export async function listarVendas({ limitQtd = 100 } = {}) {
+export async function listarVendas({ limitQtd = 30 } = {}) {
   try {
     const snapshot = await getDocs(
       query(collection(db, COL_VENDAS_LOG), orderBy("criadoEm", "desc"), limit(limitQtd))

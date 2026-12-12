@@ -14,6 +14,7 @@ const chrome =
   process.env.CHROME_BIN ||
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const paginacaoTotal=process.env.PF_TEST_PAGINACAO_TOTAL==='1';
 const responsivo=process.env.PF_TEST_RESPONSIVO==='1';
 const desconto=process.env.PF_TEST_DESCONTO==='1';
 const comissaoStatus=process.env.PF_TEST_COMISSAO_STATUS==='1';
@@ -28,12 +29,14 @@ registros.comissoes[1].ativaNoCaixa=false;registros.comissoes[2].ativaNoCaixa=tr
 registros.pf_caixa_sessoes=[{id:'sessao-teste',versaoPdv:2,caixaNumero:'CX-01',status:'aberto',operadorAberturaUid:'admin',operadorAberturaNome:'Admin Teste',abertoEm:ts}];registros.pf_caixa_controle=[{id:'CX-01',sessaoId:'sessao-teste'}];` : ''}
 ${responsivo ? "registros.comissoes.forEach(c=>{c.senhaHash='a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3';c.titulo='Planilha de comissão da equipe com título completo '+c.id;registros['comissoes/'+c.id+'/registros']=Array.from({length:8},(_,i)=>({id:String(i),cliente:'Cliente de nome completo '+i,descricao:'Serviço de impressão e acabamento com descrição completa '+i,qtdFolhas:20,valorUnitario:5,valorTotal:100,categoria:'Pix',data:'2026-11-04',dataCriacao:ts}));});registros.pf_caixa_sessoes=[{id:'sessao-teste',versaoPdv:2,caixaNumero:'CX-01',status:'aberto',operadorAberturaUid:'admin',operadorAberturaNome:'Admin Teste',abertoEm:ts}];registros.pf_caixa_controle=[{id:'CX-01',sessaoId:'sessao-teste'}];" : ''}
 registros.clientes_cadastro=registros.prom_clientes.map(c=>({...c,nomeBusca:c.nome.toLowerCase()}));
+registros.pf_vendas=Array.from({length:65},(_,i)=>({id:'venda'+String(i).padStart(4,'0'),numero:i,vendedorNome:'Vendedor '+i,criadoEm:new Timestamp(ts.seconds+i),itens:[],total:10}));
 registros.cotacoes=Array.from({length:65},(_,i)=>
   [['Futura',undefined],['FM3','fm3'],['HTL','htl']].map(([modelo,tipoOrcamento])=>({
     id:modelo+i,cliente:modelo+' '+(i>=30?'Grupo ':'')+i,tipoOrcamento,
     status:'ativa',criadoPor:'admin',dataCriacao:new Timestamp(ts.seconds+i),valorTotal:10
   }))
 ).flat();
+registros.cotacoes.forEach(c=>c.historico=Array.from({length:65},(_,i)=>({acao:'edição',usuario:'Responsável '+i,data:ts})));
 export const collection=(db,...p)=>({type:'collection',path:p.join('/')});
 export const collectionGroup=collection;
 export const doc=(base,...p)=>({type:'document',path:base?.path ? base.path+'/'+(p.join('/')||'novo') : p.join('/'),id:p.at(-1)||'novo'});
@@ -251,11 +254,12 @@ try {
     }
     const tabela=document.createElement('div');tabela.innerHTML='<table><tbody id="qaDetalhes">'+Array.from({length:65},(_,i)=>'<tr><td>'+i+'</td></tr>').join('')+'</tbody></table>';document.body.append(tabela);
     await esperar(()=>tabela.parentElement.querySelector('[data-paginacao-local-controles]'));
-    checar([...document.querySelectorAll('#qaDetalhes tr')].filter(r=>r.style.display!=='none').length===30,'Paginação local incorreta');
+    checar([...document.querySelectorAll('#qaDetalhes tr')].filter(r=>getComputedStyle(r).display!=='none').length===30,'Paginação local incorreta');
     checar(!window.__erros.length,window.__erros.join(' | '));
     return {relatorio,erros:window.__erros,consultas:window.__leituras.length};
   })()`);
   assert.equal(resultado.erros.length, 0);
+  if(paginacaoTotal) await (await import("./paginacao-total-interface.mjs")).verificarPaginacaoTotal({avaliar,comando,pausa,pasta});
   if(desconto) await (await import("./orcamento-desconto-interface.mjs")).verificarDesconto({avaliar,comando,pausa,pasta});
   if(comissaoStatus) await (await import("./comissao-status-interface.mjs")).verificarStatusComissao({avaliar,comando,pausa,pasta});
   if(responsivo) await (await import("./responsividade-interface.mjs")).verificarResponsividade({avaliar,comando,pausa,pasta});

@@ -1,4 +1,3 @@
-import {listarVendasPdv} from './pdv-db.js';
 import {iniciarPdvUi,iniciarHistoricoCaixas,mostrarComprovante,acaoVendaPdv} from './pdv-ui.js';
 import { iniciarVendasComissoes, abrirPainelComissoes, fecharPainelComissoes } from "./vendas-comissoes.js";
 import { coletarBackup, COLECOES_INATIVAS } from "./backup.js";
@@ -30,11 +29,8 @@ let _dadosUsuario = null;
 let _painelAdminAtual = 'usuarios';
 
 // Paginação do Histórico de Alterações
-const HISTORICO_POR_PAGINA = 50;
-let _histFiltroAtual    = "";
-let _histPaginaCursor   = null;
-let _histTemMais        = false;
-let _histCarregandoMais = false;
+const paginasVendas = criarPaginador();
+const paginasHistorico = criarPaginador();
 
 export function iniciarAdmin(usuario, dadosUsuario) {
   _dadosUsuario = dadosUsuario;
@@ -46,7 +42,7 @@ export function iniciarAdmin(usuario, dadosUsuario) {
     const registro = _todasVendasCache.find(item => item.id === venda);
     acaoVendaPdv(venda, pdvAcao, registro).catch(erro => window.mostrarToast?.(erro.message, "error"));
   });
-  document.getElementById('btnAdminMaisVendasPdv')?.addEventListener('click',()=>carregarVendas(document.getElementById('filtroBuscaVendas')?.value||'',true));
+
   iniciarVendasComissoes(usuario, dadosUsuario);
 
   // Só carrega se for admin
@@ -87,7 +83,7 @@ export function iniciarAdmin(usuario, dadosUsuario) {
   document.getElementById("filtroBuscaHistorico")?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") carregarHistoricoCotacoes(e.target.value.trim());
   });
-  document.getElementById("btnCarregarMaisHistorico")?.addEventListener("click", carregarMaisHistorico);
+
 
   // Event delegation da tabela de histórico
   document.getElementById("tbodyHistoricoCotacoes")?.addEventListener("click", (e) => {
@@ -1345,11 +1341,15 @@ let _todasCotacoesAprovadasCache = [];
 let _percentualComissaoCriador = 0;
 let _ccgFiltroStatus = "todas"; // "todas" | "pagas" | "naopagas"
 
-let _cursorVendasPdv = null;
-async function carregarVendas(termoBusca = '',mais=false) {
-  const tbody=document.getElementById('tbodyVendas'),botao=document.getElementById('btnAdminMaisVendasPdv');if(!tbody)return;
-  if(botao)botao.disabled=true;
-  try {if(!mais){_cursorVendasPdv=null;_todasVendasCache=[];}const resultado=await listarVendasPdv(_cursorVendasPdv);_cursorVendasPdv=resultado.cursor;_todasVendasCache.push(...resultado.itens);const termo=termoBusca.trim().toLowerCase(),vendas=termo?_todasVendasCache.filter(v=>(v.vendedorNome||'').toLowerCase().includes(termo)):_todasVendasCache;tbody.innerHTML=vendas.map(linhaVendaHtml).join('')||'<tr><td colspan="8">Nenhuma venda nas páginas carregadas.</td></tr>';if(botao)botao.hidden=!_cursorVendasPdv;}catch(e){tbody.innerHTML='<tr><td colspan="8">Erro ao carregar vendas.</td></tr>';window.mostrarToast?.(e.message,'error');}finally{if(botao)botao.disabled=false;}
+async function carregarVendas(termoBusca = '', estado = null) {
+  const tbody=document.getElementById('tbodyVendas');if(!tbody)return;
+  try {
+    const termo=termoBusca.trim().toLocaleLowerCase('pt-BR');
+    if(!estado)estado=await paginasVendas.iniciar(query(collection(db,'pf_vendas'),orderBy('criadoEm','desc')),v=>!termo||String(v.vendedorNome||'').toLocaleLowerCase('pt-BR').includes(termo));
+    _todasVendasCache=estado.itens;
+    tbody.innerHTML=estado.itens.map(linhaVendaHtml).join('')||'<tr><td colspan="8">Nenhuma venda neste trecho da busca.</td></tr>';
+    montarPaginacao(tbody,estado,async delta=>carregarVendas(termoBusca,delta?await paginasVendas.mover(delta):null));
+  } catch(e){tbody.innerHTML='<tr><td colspan="8">Erro ao carregar vendas. Tente novamente.</td></tr>';window.mostrarToast?.(e.message,'error');}
 }
 
 function linhaVendaHtml(v) {
@@ -1371,80 +1371,14 @@ function linhaVendaHtml(v) {
     </tr>`;
 }
 
-async function carregarHistoricoCotacoes(termoBusca = "") {
-  const tbody = document.getElementById("tbodyHistoricoCotacoes");
-  if (!tbody) return;
-  tbody.innerHTML = `<tr><td colspan="4" class="loading-cell">Carregando...</td></tr>`;
-
-  _histFiltroAtual  = termoBusca;
-  _histPaginaCursor = null;
-  _histTemMais      = false;
-
-  const resultado = await listarCotacoes({ cliente: termoBusca || null, limitQtd: HISTORICO_POR_PAGINA });
-
-  if (!resultado.sucesso) {
-    tbody.innerHTML = `<tr><td colspan="4" class="loading-cell">Erro ao carregar histórico.</td></tr>`;
-    atualizarBotaoCarregarMaisHistorico();
-    return;
-  }
-
-  const { cotacoes, proximoCursor, temMais } = resultado;
-  _histPaginaCursor = proximoCursor;
-  _histTemMais      = !!temMais;
-
-  if (cotacoes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="empty-cell">Nenhuma cotação encontrada.</td></tr>`;
-    atualizarBotaoCarregarMaisHistorico();
-    return;
-  }
-
-  tbody.innerHTML = cotacoes.map(linhaHistoricoHtml).join("");
-  atualizarBotaoCarregarMaisHistorico();
-}
-
-// ----------------------------------------------------------------
-// Carregar mais — próxima página do histórico (mesmo filtro atual)
-// ----------------------------------------------------------------
-async function carregarMaisHistorico() {
-  if (_histCarregandoMais || !_histTemMais) return;
-  _histCarregandoMais = true;
-
-  const btn = document.getElementById("btnCarregarMaisHistorico");
-  if (btn) { btn.disabled = true; btn.textContent = "Carregando..."; }
-
-  const resultado = await listarCotacoes({
-    cliente: _histFiltroAtual || null,
-    limitQtd: HISTORICO_POR_PAGINA,
-    cursor: _histPaginaCursor
-  });
-
-  _histCarregandoMais = false;
-
-  if (!resultado.sucesso) {
-    window.mostrarToast?.("Erro ao carregar mais histórico.", "error");
-    if (btn) { btn.disabled = false; btn.textContent = "Carregar mais"; }
-    return;
-  }
-
-  const { cotacoes, proximoCursor, temMais } = resultado;
-  _histPaginaCursor = proximoCursor;
-  _histTemMais      = !!temMais;
-
-  document.getElementById("tbodyHistoricoCotacoes").insertAdjacentHTML(
-    "beforeend",
-    cotacoes.map(linhaHistoricoHtml).join("")
-  );
-
-  atualizarBotaoCarregarMaisHistorico();
-}
-
-function atualizarBotaoCarregarMaisHistorico() {
-  const wrap = document.getElementById("wrapCarregarMaisHistorico");
-  const btn  = document.getElementById("btnCarregarMaisHistorico");
-  if (!wrap || !btn) return;
-  wrap.style.display = _histTemMais ? "flex" : "none";
-  btn.disabled = false;
-  btn.textContent = "Carregar mais";
+async function carregarHistoricoCotacoes(termoBusca = '', estado = null) {
+  const tbody=document.getElementById('tbodyHistoricoCotacoes');if(!tbody)return;
+  try {
+    const termo=termoBusca.trim().toLocaleLowerCase('pt-BR');
+    if(!estado)estado=await paginasHistorico.iniciar(query(collection(db,'cotacoes'),orderBy('dataCriacao','desc')),c=>!termo||String(c.cliente||'').toLocaleLowerCase('pt-BR').includes(termo));
+    tbody.innerHTML=estado.itens.map(linhaHistoricoHtml).join('')||'<tr><td colspan="4">Nenhuma cotação neste trecho da busca.</td></tr>';
+    montarPaginacao(tbody,estado,async delta=>carregarHistoricoCotacoes(termoBusca,delta?await paginasHistorico.mover(delta):null));
+  }catch(e){tbody.innerHTML='<tr><td colspan="4">Erro ao carregar histórico.</td></tr>';window.mostrarToast?.(e.message,'error');}
 }
 
 function linhaHistoricoHtml(c) {
@@ -1472,7 +1406,7 @@ function abrirModalHistorico(cliente, historico) {
 
   const listaHtml = itens.length === 0
     ? `<p class="page-subtitle" style="margin:0">Nenhum registro de alteração para esta cotação.</p>`
-    : `<ul class="historico-lista">
+    : `<ul class="historico-lista" data-paginar-registros>
         ${itens.map(h => `
           <li class="historico-item">
             <span class="historico-item-acao">${escHtml(h.acao === "criação" ? "Criou" : "Editou")}</span>

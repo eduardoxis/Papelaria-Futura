@@ -1054,6 +1054,7 @@ function adicionarLinha(dados = {}) {
     if (!campoDestino || campoDestino.disabled) return;
 
     e.preventDefault();
+    window.mostrarRegistroPaginado?.(linhaDestino);
     campoDestino.focus();
   });
 
