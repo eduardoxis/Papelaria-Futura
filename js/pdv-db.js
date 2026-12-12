@@ -406,6 +406,19 @@ export async function buscarFechamento(id) {
   if (!f.exists()) throw Error("Fechamento não encontrado.");
   return { ...f.data(), id: f.id };
 }
+export async function listarNumerosCaixas() {
+  const numeros=[];
+  let cursor=null,mais=true;
+  while(mais){
+    const filtros=[limit(100)];
+    if(cursor)filtros.push(startAfter(cursor));
+    const snap=await getDocs(query(collection(db,COL_PDV.controle),...filtros));
+    numeros.push(...snap.docs.map(d=>d.id));
+    cursor=snap.docs.at(-1);
+    mais=snap.size===100;
+  }
+  return numeros.sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+}
 export async function buscarVenda(id) {
   const f = await getDoc(ref("pf_vendas", id));
   if (!f.exists()) throw Error("Venda não encontrada.");

@@ -17,6 +17,7 @@ import {
   conferirSessao,
   confirmarFechamento,
   buscarFechamento,
+  listarNumerosCaixas,
   buscarVenda,
   historicoFechamentos,
   listarVendasPdv,
@@ -135,22 +136,27 @@ export async function fecharPdv(sessaoId, nome, aposFechar) {
       if (!$("pdvContado").value.trim())
         throw Error("Informe o dinheiro contado.");
       const f = montar();
-      await confirmarFechamento(s.id, s.revisao, f.contadoCentavos, nome);
+      const fechamentoId=await confirmarFechamento(s.id, s.revisao, f.contadoCentavos, nome);
       await aposFechar?.();
       toast("Fechamento realizado e armazenado com sucesso.", "success");
       window.abrirModal(
         "Caixa fechado com sucesso",
         "<p>Conferência registrada. O relatório completo está disponível no ADM, em Histórico de Caixas.</p>",
-        '<button class="btn-primary" onclick="window.fecharModal()">Concluir</button>',
+        '<button class="btn-primary" id="pdvPdfAposFechar">Baixar relatório PDF</button><button class="btn-secondary" id="pdvVerAposFechar">Visualizar fechamento</button><button class="btn-ghost" onclick="window.fecharModal()">Concluir</button>',
+        {tamanho:'lg'},
       );
+      let documento;
+      const obter=()=>documento ??= buscarFechamento(fechamentoId).catch(e=>{documento=null;throw e;});
+      $('pdvPdfAposFechar').onclick=e=>fazer(e.currentTarget,async()=>pdfFechamento(await obter()));
+      $('pdvVerAposFechar').onclick=e=>fazer(e.currentTarget,async()=>visualizarFechamento(fechamentoId,await obter()));
     });
 }
-export async function visualizarFechamento(id) {
-  const f = await buscarFechamento(id);
+export async function visualizarFechamento(id, carregado = null) {
+  const f = carregado?.id===id ? carregado : await buscarFechamento(id);
   window.abrirModal(
     "Fechamento de caixa confirmado",
-    preview(htmlFechamento(f)) + `<div id="pdvAjustes"></div>`,
-    `<button class="btn-secondary" id="pdvBaixarFechamento">Baixar relatório PDF</button><button class="btn-secondary" id="pdvImprimirFechamento">Imprimir relatório</button><button class="btn-ghost" id="pdvVisualizarFechamento">Visualizar fechamento</button><button class="btn-ghost" id="pdvConsultarMovimentos">Movimentações registradas</button><button class="btn-ghost" id="pdvConsultarAjustes">Ajustes posteriores</button>${temCargo(perfil, "admin") ? '<button class="btn-ghost" id="pdvCorrigirFechamento">Registrar correção</button>' : ""}<button class="btn-primary" onclick="window.fecharModal()">Concluir</button>`,
+    `<div id="pdvFechamentoPrevia">${preview(htmlFechamento(f))}</div><div id="pdvAjustes"></div>`,
+    `<button class="btn-primary" id="pdvBaixarFechamento">Baixar relatório PDF</button><button class="btn-secondary" id="pdvImprimirFechamento">Imprimir relatório</button><button class="btn-ghost" id="pdvVisualizarFechamento">Visualizar fechamento</button><button class="btn-ghost" id="pdvConsultarMovimentos">Movimentações registradas</button><button class="btn-ghost" id="pdvConsultarAjustes">Ajustes posteriores</button>${temCargo(perfil, "admin") ? '<button class="btn-ghost" id="pdvCorrigirFechamento">Registrar correção</button>' : ""}<button class="btn-secondary" onclick="window.fecharModal()">Concluir</button>`,
     { tamanho: "lg" },
   );
   $("pdvBaixarFechamento").onclick = (e) =>
@@ -348,11 +354,12 @@ export async function iniciarHistoricoCaixas() {
   if (!temCargo(perfil, "admin")) return;
   const raiz = $("pdvHistoricoCaixas");
   if (!raiz) return;
-  raiz.innerHTML = `<div class="card"><h3>Histórico de caixas</h3><div class="pdv-form"><label>Mês<input type="month" id="pdvMesHist" value="${dataLocal().slice(0, 7)}"></label><label>De<input type="date" id="pdvInicioHist"></label><label>Até<input type="date" id="pdvFimHist"></label><label>Operador<select id="pdvOperadorHist"><option value="">Todos</option></select></label><label>Número do caixa<input id="pdvNumeroHist" placeholder="Todos"></label><button class="btn-secondary" id="pdvFiltrarHist">Consultar</button><button class="btn-ghost" id="pdvConfigLoja">Dados da loja / impressão</button><button class="btn-secondary" id="pdvMovimentarAdm">Movimentação de dinheiro</button><button class="btn-ghost" id="pdvLegados">Fechamentos antigos</button></div><div id="pdvListaFechamentos"></div><button class="btn-secondary" id="pdvMaisFechamentos" hidden>Carregar mais</button></div>`;
+  raiz.innerHTML = `<div class="card"><h3>Histórico de caixas</h3><div class="pdv-form"><label>Mês<input type="month" id="pdvMesHist" value="${dataLocal().slice(0, 7)}"></label><label>De<input type="date" id="pdvInicioHist"></label><label>Até<input type="date" id="pdvFimHist"></label><label>Operador<select id="pdvOperadorHist"><option value="">Todos</option></select></label><label>Número do caixa<select id="pdvNumeroHist"><option value="">Todos os caixas</option></select></label><button class="btn-secondary" id="pdvFiltrarHist">Consultar</button><button class="btn-ghost" id="pdvConfigLoja">Dados da loja / impressão</button><button class="btn-secondary" id="pdvMovimentarAdm">Movimentação de dinheiro</button><button class="btn-ghost" id="pdvLegados">Fechamentos antigos</button></div><div id="pdvListaFechamentos"></div><button class="btn-secondary" id="pdvMaisFechamentos" hidden>Carregar mais</button></div>`;
   const p = intervalo("mes");
   $("pdvInicioHist").value = dataLocal(p.inicio);
   $("pdvFimHist").value = dataLocal();
-  const usuarios = await getDocs(collection(db, "usuarios"));
+  const [usuarios,numeros] = await Promise.all([getDocs(collection(db, "usuarios")),listarNumerosCaixas()]);
+  for(const numero of numeros)$("pdvNumeroHist").add(new Option(numero,numero));
   $("pdvOperadorHist").innerHTML += [...usuarios.docs]
     .map(
       (d) =>
@@ -361,8 +368,10 @@ export async function iniciarHistoricoCaixas() {
     .join("");
   let cursor = null,
     itens = [],
-    filtro = null;
+    filtro = null,
+    consulta = 0;
   const carregar = async (mais = false) => {
+    const token=mais?consulta:++consulta;
     if (!mais) {
       cursor = null;
       itens = [];
@@ -377,6 +386,9 @@ export async function iniciarHistoricoCaixas() {
       };
     }
     const r = await historicoFechamentos({ ...filtro, cursor });
+    if(token!==consulta)return;
+    const seletor=$("pdvNumeroHist"), conhecidos=new Set([...seletor.options].map(o=>o.value));
+    for(const f of r.itens)if(f.caixaNumero&&!conhecidos.has(f.caixaNumero)){seletor.add(new Option(f.caixaNumero,f.caixaNumero));conhecidos.add(f.caixaNumero);}
     cursor = r.cursor;
     itens.push(...r.itens);
     $("pdvListaFechamentos").innerHTML =
@@ -387,7 +399,7 @@ export async function iniciarHistoricoCaixas() {
       .forEach(
         (b) =>
           (b.onclick = () =>
-            fazer(b, () => visualizarFechamento(b.dataset.fechamento))),
+            fazer(b, () => visualizarFechamento(b.dataset.fechamento,itens.find(f=>f.id===b.dataset.fechamento)))),
       );
     document
       .querySelectorAll("[data-fechapdf]")
@@ -414,6 +426,7 @@ export async function iniciarHistoricoCaixas() {
     $("pdvFimHist").value = dataLocal(new Date(a, m, 0));
     fazer(null, () => carregar());
   };
+  $("pdvNumeroHist").onchange = () => fazer(null,()=>carregar());
   $("pdvFiltrarHist").onclick = (e) => fazer(e.currentTarget, () => carregar());
   $("pdvMaisFechamentos").onclick = (e) =>
     fazer(e.currentTarget, () => carregar(true));
