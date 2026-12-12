@@ -236,3 +236,20 @@
   table[data-pf-registros] tbody tr {grid-template-columns:minmax(0,1fr)!important;}
   #modal:has(table[data-pf-registros]) {width:calc(100vw - 16px);}
 }
+
+/* Modais de registros aproveitam a tela antes de comprimir as colunas. */
+@media screen and (min-width:901px) {
+  #modal:has(table[data-pf-registros]) {
+    width:calc(100vw - 24px)!important;
+    max-width:calc(100vw - 24px)!important;
+    max-height:calc(100dvh - 24px);
+  }
+  #modal:has(table[data-pf-registros]) .modal-body { padding:16px; }
+  #modal table[data-pf-registros]:not([data-pf-cartoes]) { table-layout:auto; }
+  #modal table[data-pf-registros] :is(th,td) {
+    overflow-wrap:normal;word-break:normal;padding:10px 8px;
+  }
+  #modal table[data-pf-registros] :is(button,a) {
+    white-space:normal;overflow-wrap:normal;word-break:normal;
+  }
+}
