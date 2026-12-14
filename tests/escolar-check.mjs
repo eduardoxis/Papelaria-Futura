@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { centavos, extrairLinhas, identificar, resumir, subtotal, subtotalItemEscolar } from '../js/escolar-core.js';
+import { centavos, limparNomeMaterial, extrairLinhas, identificar, resumir, subtotal, subtotalItemEscolar } from '../js/escolar-core.js';
 import { lerCatalogo, revisarImportacao } from '../js/escolar-importacao.js';
 import { aplicarPrecos } from '../js/escolar-dados.js';
 
@@ -35,7 +35,7 @@ test('lê características, quantidades, abreviações, plurais e converte folha
 test('encaminha correspondências ambíguas, quantidades ausentes e produtos fora do catálogo',() => {
   const linhas=extrairLinhas('2 Cadernos\nCaderno 96 folhas\n2 cola branca 40g\n2 papel A4 300 folhas\n04 sopradores\n250 folhas de papel A4');
   const itens=linhas.map(i=>identificar(i,catalogo));
-  assert.deepEqual(itens.map(i=>i.status),['confirmar','confirmar','nao_identificado','nao_identificado','nao_identificado','confirmar']);
+  assert.deepEqual(itens.map(i=>i.status),['confirmar','identificado','nao_identificado','nao_identificado','nao_identificado','confirmar']);
   assert.equal(identificar(linhas[2],catalogo,catalogo[7].id).produtoId,null);
   assert.equal(identificar(extrairLinhas('2 papel a4 500 folhas')[0],catalogo).quantidade,2000);
 });
@@ -120,7 +120,7 @@ test('aceita unidade ao final, acentos, plurais, ordem das palavras e pequenos e
     assert.equal(item.unidade,'UN');
   }
   assert.equal(identificar({texto:'Elastez UN',quantidade:1000},[{...produto,nome:'Elastex'}]).status,'identificado');
-  assert.equal(identificar({texto:'Apontador com deposito UN',quantidade:null},[produto]).status,'confirmar');
+  assert.equal(identificar({texto:'Apontador com deposito UN',quantidade:null},[produto]).status,'identificado');
 });
 
 test('mantém confirmação para variações, embalagens e correspondências ambíguas', () => {
@@ -166,12 +166,25 @@ NÃO RECEBEMOS MATERIAL NO PRIMEIRO DIA DE AULA.
 Trazer a lista com os materiais todos identificados para
 conferência na escola no dia 11 de janeiro de 2027.`,{avisos});
   assert.equal(itens.length,10);
-  assert.deepEqual(itens.map(i=>i.quantidade),[2000,1000,2000,1000,null,1000,3000,2000,1000,2000]);
+  assert.deepEqual(itens.map(i=>i.quantidade),[2000,1000,2000,1000,1000,1000,3000,2000,1000,2000]);
   assert.ok(itens.some(i=>i.unidade==='CX'&&i.texto.includes('massa de modelar')&&i.texto.includes('Soft')));
   assert.ok(itens.some(i=>i.texto.includes('48 folhas')));
   assert.ok(!itens.some(i=>/INSTITUTO|ESCOLA|Material coletivo|E-mail|ULICAD|^AM$|Van escolar|Trazer/i.test(i.texto)));
   assert.ok(avisos.some(a=>a.includes('quantidades')));
-  assert.equal(extrairLinhas('livro de literatura')[0].quantidade,null);
+  assert.equal(extrairLinhas('livro de literatura')[0].quantidade,1000);
   assert.deepEqual(extrairLinhas('03 lápis de escrever, 02 borrachas e 01 apontador;').map(i=>i.quantidade),[3000,2000,1000]);
   assert.equal(extrairLinhas('01 caixa de lápis de cor com 12 unidades;').length,1);
+});
+
+
+test('limpa marcações sem remover características e usa quantidade 1 quando ausente',()=>{
+  assert.equal(limparNomeMaterial('() 1- Caixa de lápis de cor'),'Caixa de lápis de cor');
+  assert.equal(limparNomeMaterial('(2) Caderno 96 folhas (capa dura)'),'Caderno 96 folhas capa dura');
+  assert.equal(limparNomeMaterial('Cola 90 g'),'Cola 90 g');
+  const linhas=extrairLinhas('() 1- Caixa de lápis de cor\n[ ] 3- Caderno 96 folhas\nBorracha branca');
+  assert.deepEqual(linhas.map(i=>i.quantidade),[1000,3000,1000]);
+  assert.equal(linhas[0].texto,'lápis de cor');
+  assert.equal(linhas[1].texto,'Caderno 96 folhas');
+  assert.equal(linhas[0].original,'() 1- Caixa de lápis de cor');
+  assert.equal(aplicarPrecos([{texto:'Borracha branca',quantidade:null}],new Map())[0].quantidade,1000);
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {resumir,moeda} from '../js/escolar-core.js';
+import {resumir,moeda,limparNomeMaterial} from '../js/escolar-core.js';
 import {formatarTextoPdf} from '../js/escolar-texto-pdf.js';
 assert.equal(formatarTextoPdf('  lapis\t de cor ,  apontador com deposito '),'LÁPIS DE COR, APONTADOR COM DEPÓSITO');
 assert.equal(formatarTextoPdf('regua  plastica 30cm ;  catalogo ( 50 plasticos )'),'RÉGUA PLÁSTICA 30 CM; CATÁLOGO (50 PLÁSTICOS)');
@@ -35,6 +35,7 @@ contexto.Image=class {
   async decode(){}
 };
 contexto.resumir=resumir;
+contexto.limparNomeMaterial=limparNomeMaterial;
 contexto.formatarTextoPdf=formatarTextoPdf;
 contexto.dinheiro=c=>moeda.format(c/100);
 contexto.qtd=q=>(q/1000).toLocaleString('pt-BR');
@@ -73,3 +74,10 @@ assert.ok(tabelas.flat(2).some(t=>t.includes('LÁPIS E RÉGUA PLÁSTICA 30 CM'))
 assert.ok(tabelas.flat(2).some(t=>t.includes('JOÃO SÃO JOSÉ')));
 fs.writeFileSync(path.join(saida,'lista-padronizada.pdf'),Buffer.from(padronizado.output('arraybuffer')));
 console.log('OK TEXTO PDF: caixa alta, acentos compostos, termos escolares, espaços, pontuação e dados originais preservados.');
+
+
+tabelas=[];
+await contexto.gerar([{...material,nome:'() 1- Caderno 96 folhas (capa dura)',quantidade:null}],[],cadastro);
+assert.ok(tabelas.flat(2).includes('CADERNO 96 FOLHAS CAPA DURA'));
+assert.ok(tabelas.some(t=>t.some(l=>l[1]==='CADERNO 96 FOLHAS CAPA DURA'&&l[4]==='1')));
+console.log('OK PDF: nome limpo, características preservadas e quantidade padrão 1.');

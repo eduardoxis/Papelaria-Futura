@@ -1,6 +1,15 @@
 export const UNIDADES = ['UN','CX','PCT','RESMA','KIT','DZ','PAR','KG','M','FOLHA'];
 export const MAX_ITENS = 150;
 
+// Remove marcadores da lista sem apagar medidas e características do produto.
+export function limparNomeMaterial(valor) {
+  return String(valor ?? '').trim()
+    .replace(/^(?:(?:\(\s*[xX]?\s*\)|\[\s*[xX]?\s*\]|[☐☑□✓✔•●▪*])\s*)+/u,'')
+    .replace(/^(?:\(\s*\d+\s*\)|\[\s*\d+\s*\])\s*[-.:]?\s*/u,'')
+    .replace(/^\d+\s*[-–—.):]\s*(?=\p{L})/u,'')
+    .replace(/[()[\]]/g,' ').replace(/\s+/g,' ').trim();
+}
+
 export function normalizar(texto) {
   return String(texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/(\d)\s*(gramas?|gr|g)\b/g, '$1 g').replace(/(\d)\s*ml\b/g, '$1 ml')
@@ -62,7 +71,7 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
   const cabecalho = /\b(instituto|igreja|presbiteriana|dobrasil|sugestao de materiais|pre escola|material coletivo|material de uso diario|trazer a lista|conferencia na escola)\b/;
   const secao = /^(material coletivo|material (?:de )?uso|materiais individuais|materiais coletivos)\b/;
   const limpar = bruta => {
-    let linha = bruta.trim().replace(/^[*•●▪–—-]+\s*/, '');
+    let linha = bruta.trim().replace(/^(?:(?:\(\s*[xX]?\s*\)|\[\s*[xX]?\s*\]|[☐☑□✓✔])\s*)+/u,'').replace(/^[*•●▪–—-]+\s*/, '');
     linha = linha.replace(/^[eo]\s+(?=[0-9OIl|]{1,3}(?:\s|\p{L}))/u,'');
     linha = linha.replace(/^([0-9OoIl|]{1,3})(?=\s|$)/u,(v)=>{
       const n=v.replace(/[Oo]/g,'0').replace(/[Il|]/g,'1');
@@ -110,7 +119,7 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
       .replace(/\b(l[áa]pis|borrachas?|canetas?)de(?=\s|\p{L})/giu,'$1 de ');
     const qtde = quantidadeMil(inicio?.[1] ?? fim?.[2]);
     const prefixo = nome.match(/^([\p{L}.]+)\s+(.+)$/u);
-    const unidadePrefixo = qtde && prefixo ? unidadesTexto[normalizar(prefixo[1])] : null;
+    const unidadePrefixo = prefixo ? unidadesTexto[normalizar(prefixo[1])] : null;
     let unidade = unidadePrefixo || (!inicio && fim?.[3] ? unidadesTexto[normalizar(fim[3])] : null);
     if (unidadePrefixo) nome = prefixo[2].replace(/^d[eoa]\s+/i,'');
     const separado = separarUnidade(nome);
@@ -120,7 +129,7 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
       if(/^\d/.test(linha) || /^[•●▪*]/.test(bruta.trim()))duvidosas++;
       return [];
     }
-    return [{ original: bruta.slice(0, 300), texto: nome.replace(/[;,.]+$/,'').trim(), quantidade: qtde, unidade: unidade ?? null }];
+    return [{ original: bruta.slice(0, 300), texto: limparNomeMaterial(nome.replace(/[;,.]+$/,'')), quantidade: qtde ?? 1000, unidade: unidade ?? null }];
   }).slice(0, MAX_ITENS + 1);
   if(duvidosas)avisos.push('Há '+duvidosas+' linha(s) de possíveis materiais ilegíveis. Confira o original e inclua o que estiver faltando.');
   if(corrigidas)avisos.push('Algumas quantidades tinham letras no lugar dos números (como OI/01). Confira as quantidades no documento original.');
@@ -200,7 +209,7 @@ export function converter(item, produto) {
 
 export function identificar(item, produtos, aprendido) {
   const separado = separarUnidade(item.texto);
-  item = {...item,texto:separado.texto,unidade:item.unidade || separado.unidade};
+  item = {...item,quantidade:item.quantidade ?? 1000,texto:limparNomeMaterial(separado.texto),unidade:item.unidade || separado.unidade};
   const sugestoes = ranquear(item, produtos);
   const produtoAprendido = produtos.find(p => p.id === aprendido);
   const lider = sugestoes[0];

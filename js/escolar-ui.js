@@ -1,4 +1,4 @@
-import { centavos, moeda, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
+import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
@@ -8,7 +8,7 @@ import { formatarTextoPdf } from './escolar-texto-pdf.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dinheiro = (c) => Number.isInteger(c) ? moeda.format(c/100) : '—';
-const qtd = (n) => n ? (n/1000).toLocaleString('pt-BR',{maximumFractionDigits:3}) : '—';
+const qtd = (n) => ((n ?? 1000)/1000).toLocaleString('pt-BR',{maximumFractionDigits:3});
 const btn = (texto,acao,classe='',extra='') => `<button type="button" class="${classe.startsWith('btn-') ? classe : 'es-btn ' + classe}" data-es="${acao}" ${extra}>${texto}</button>`;
 const statusItem = {identificado:'Identificado',confirmar:'Necessita confirmação',nao_identificado:'Não identificado'};
 const nota = (msg) => `<p class="es-nota">${esc(msg)}</p>`;
@@ -67,8 +67,8 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
       if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
-      return [indice + 1, (i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || 'UN',
-        qtd(i.quantidade), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
+      return [indice + 1, limparNomeMaterial(i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || 'UN',
+        qtd(i.quantidade ?? 1000), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
     styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
     bodyStyles:{fillColor:[235,243,254]},
@@ -147,7 +147,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const topo = cliente.querySelector('.page-header');
     topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
     const linhas = itens => itens.map((i,indice) => [indice+1,
-      esc(i.nome || i.texto),esc(i.unidade || 'UN'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
+      esc(limparNomeMaterial(i.nome || i.texto)),esc(i.unidade || 'UN'),'<span class="es-quantidade">'+qtd(i.quantidade)+'</span>',!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
       botaoRevisar(i.id,semEdicao) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
@@ -282,9 +282,9 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">${item ? 'Detalhes do material' : 'Adicionar material'}</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form">
       ${item?.original?`<p class="es-nota"><strong>Texto original</strong><br>${esc(item.original)}</p>`:''}
       ${item?.motivo?nota(item.motivo):''}
-      <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(item?.texto)}" ${semEdicao?'readonly':''}></label>
+      <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(limparNomeMaterial(item?.texto))}" ${semEdicao?'readonly':''}></label>
       <div class="es-campos">
-        <label class="field"><span class="field-label">Quantidade</span><input class="field-input field-input--plain" name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Quantidade</span><input name="quantidade" class="field-input field-input--plain es-quantidade-material" inputmode="decimal" value="${(item?.quantidade ?? 1000)/1000}" ${semEdicao?'readonly':''}></label>
         <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade || 'UN')}" ${semEdicao?'readonly':''}></label>
       </div>
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
@@ -322,8 +322,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   async function aplicarMaterial(form) {
     const d = new FormData(form), antigo = estado.revisaoEm;
-    const q = quantidadeMil(d.get('quantidade'));
-    const texto = d.get('texto').trim(), unidade = d.get('unidade').trim().toUpperCase();
+    const q = d.get('quantidade').trim() ? quantidadeMil(d.get('quantidade')) : 1000;
+    const texto = limparNomeMaterial(d.get('texto')), unidade = d.get('unidade').trim().toUpperCase();
     if (!texto || (d.get('quantidade').trim() && !q)) throw new Error('Informe o material e uma quantidade válida.');
     let p = estado.produtosRevisao.find(p => p.id === d.get('produto'));
     if (!p && antigo?.produtoId && antigo.produtoId === d.get('produto')) p = {...antigo,id:antigo.produtoId};

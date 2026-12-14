@@ -13,7 +13,7 @@ export function validarProduto(valor) {
 export function itemEscolar(valor) {
   const texto = typeof valor.texto === 'string' ? valor.texto.trim().slice(0,220) : '';
   if (!texto) throw new Error('Informe o nome do material.');
-  const quantidade = valor.quantidade;
+  const quantidade = valor.quantidade ?? 1000;
   if (quantidade != null && (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 10000000)) {
     throw new Error('Quantidade inválida.');
   }

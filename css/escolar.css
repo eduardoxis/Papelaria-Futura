@@ -234,3 +234,8 @@
     font-size: var(--text-sm);
   }
 }
+
+/* Quantidade legível durante a conferência do material. */
+.es-revisao .es-quantidade-material {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;min-height:44px;}
+
+#page-listas-escolares .es-quantidade {display:inline-block;min-width:28px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--gray-900);}
