@@ -334,3 +334,13 @@
   #tabelaCotacoes[data-pf-registros] .td-actions-col {padding:12px;}
   #tabelaCotacoes[data-pf-registros] .td-actions-wrap--cotacoes {display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap!important;gap:8px;}
 }
+
+/* Listas escolares: os botões não podem invadir a célula de status. */
+@media screen and (min-width:901px) {
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-last-child(2) {width:180px!important;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros]:has([data-es="editar-salvo"]) th:last-child {width:380px!important;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] td {vertical-align:middle;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] td:nth-last-child(2) {padding:12px;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] .td-actions-col {padding:12px;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {gap:6px;align-items:center;}
+}

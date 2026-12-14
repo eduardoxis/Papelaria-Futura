@@ -656,7 +656,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
 
   function htmlOrcamentos(registros, historico = false) {
     if (!registros.length) return nota('Nenhum orçamento encontrado.');
-    return `<div class="table-wrap"><table class="data-table" ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
+    return `<div class="table-wrap"><table class="data-table es-orcamentos-tabela" ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
       <th>Cliente</th><th>Colégio</th><th>Turma</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
         <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>

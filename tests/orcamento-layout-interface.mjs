@@ -14,5 +14,14 @@ export async function verificarLayoutOrcamentos({avaliar,comando,pausa,pasta}) {
     assert.equal(await avaliar('window.__envioAcionado'),1);
     fs.writeFileSync(path.join(pasta,'orcamento-linha-'+modelo+'.png'),Buffer.from((await comando('Page.captureScreenshot',{format:'png'})).data,'base64'));
   }
+  await avaliar(`(()=>{
+    document.querySelectorAll('.page--active').forEach(p=>{p.classList.remove('page--active');p.hidden=true;});
+    const root=document.getElementById('page-orcamentos-escolares');root.hidden=false;root.classList.add('page--active');
+    root.innerHTML='<div class="card"><div class="table-wrap"><table class="data-table es-orcamentos-tabela" id="tabelaListasEscolares"><thead><tr><th>Cliente</th><th>Colégio</th><th>Turma</th><th>Data</th><th>Valor total</th><th>Status</th><th>Ações</th></tr></thead><tbody><tr><td>Cliente</td><td>Colégio</td><td>Turma</td><td>14/12/2026</td><td>R$ 159,96</td><td><span class="badge badge--expirada">Aguardando revisão</span></td><td class="td-actions-col"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button class="btn-action btn-action--view">Abrir</button><button class="btn-action btn-action--pdf">PDF</button><button class="btn-action btn-action--edit" data-es="editar-salvo">Editar</button><button class="btn-action btn-action--delete">Excluir</button></div></td></tr></tbody></table></div></div>';
+  })()`);
+  await pausa(200);
+  const escolar=await avaliar(`(()=>{const t=document.getElementById('tabelaListasEscolares'),td=t.querySelectorAll('tbody td'),b=[...td[6].querySelectorAll('button')].map(el=>el.getBoundingClientRect()),status=td[5].getBoundingClientRect();return {botoes:b.length,naMesmaLinha:b.every(r=>Math.abs(r.top-b[0].top)<1),separados:b[0].left>=status.right,semSobreposicao:b.every((r,i)=>!i||r.left>=b[i-1].right),dentro:b.at(-1).right<=td[6].getBoundingClientRect().right};})()`);
+  assert.ok(escolar.botoes===5&&escolar.naMesmaLinha&&escolar.separados&&escolar.semSobreposicao&&escolar.dentro,JSON.stringify(escolar));
+  fs.writeFileSync(path.join(pasta,'listas-escolares-acoes.png'),Buffer.from((await comando('Page.captureScreenshot',{format:'png'})).data,'base64'));
   console.log('OK LAYOUT/ORÇAMENTOS: cabeçalho, cinco ações alinhadas, status sem sobreposição e envio disponível em Abrir nos três modelos.');
 }
