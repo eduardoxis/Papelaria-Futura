@@ -259,6 +259,16 @@ try {
     return {relatorio,erros:window.__erros,consultas:window.__leituras.length};
   })()`);
   assert.equal(resultado.erros.length, 0);
+  await avaliar(`(async()=>{
+    const area=document.createElement('div');area.innerHTML='<div><table><thead><tr><th>Informação</th><th>Ações</th></tr></thead><tbody><tr><td>'+('Informação completa '.repeat(30))+'</td><td><button data-original>Editar</button></td></tr></tbody></table></div>';document.body.append(area);
+    for(let i=0;i<100&&!area.querySelector('[data-pf-abrir]');i++)await new Promise(r=>setTimeout(r,20));
+    const botao=area.querySelector('[data-pf-abrir]');if(!botao)throw Error('Botão Abrir ausente');
+    botao.click();const d=document.querySelector('.pf-detalhes-registro');
+    if(!d?.open||!d.querySelector('dd').textContent.includes('Informação completa '.repeat(20)))throw Error('Detalhe incompleto');
+    if(!area.querySelector('[data-original]'))throw Error('Ação original removida');
+    d.close();area.remove();
+  })()`);
+
   if(paginacaoTotal) await (await import("./paginacao-total-interface.mjs")).verificarPaginacaoTotal({avaliar,comando,pausa,pasta});
   if(desconto) await (await import("./orcamento-desconto-interface.mjs")).verificarDesconto({avaliar,comando,pausa,pasta});
   if(comissaoStatus) await (await import("./comissao-status-interface.mjs")).verificarStatusComissao({avaliar,comando,pausa,pasta});

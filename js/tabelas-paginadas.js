@@ -1,3 +1,4 @@
+import { prepararDetalhesRegistro } from './registros-detalhes.js';
 // Paginação dos registros já necessários aos cálculos, edição e impressão.
 // As consultas paginadas do banco continuam sendo responsabilidade de cada módulo.
 const TAMANHO = 30;
@@ -18,10 +19,7 @@ export function iniciarPaginacaoTabelas() {
       if (!tabela) return;
       const colunas =
         tabela.querySelector("thead tr:last-child")?.children.length || 0;
-      tabela.toggleAttribute(
-        "data-pf-cartoes",
-        colunas > 5 && target.clientWidth / colunas < 110,
-      );
+      tabela.removeAttribute("data-pf-cartoes");
     }),
   );
   const remotos = [
@@ -58,13 +56,7 @@ export function iniciarPaginacaoTabelas() {
     candidatos.forEach((corpo) => {
       if (corpo.closest(".pdv-previa,.papel,[data-paginacao-ignorar]")) return;
       const tabela = corpo.closest("table");
-      const visualAdministrativo = tabela && (tabela.closest('#page-admin') ||
-        (tabela.closest('#modalBody') && document.querySelector('#page-admin.page--active')));
-      if (tabela && !visualAdministrativo) {
-        tabela.removeAttribute('data-pf-registros');
-        tabela.removeAttribute('data-pf-cartoes');
-      }
-      if (visualAdministrativo) {
+      if (tabela && !tabela.querySelector('input:not([type="checkbox"]),textarea,select')) {
         tabela.dataset.pfRegistros = "";
         if (tabela.parentElement && !observadas.has(tabela.parentElement)) {
           observadas.add(tabela.parentElement);
@@ -79,6 +71,7 @@ export function iniciarPaginacaoTabelas() {
               td.dataset.pfColuna = titulos[i];
           });
       }
+      if(tabela?.hasAttribute('data-pf-registros')) prepararDetalhesRegistro(tabela,corpo);
       if (corpo.hasAttribute("data-paginacao-remota")) return;
       const remoto = remotos.find(
         ([s, b]) => corpo.matches(s) && document.querySelector(b),

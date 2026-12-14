@@ -253,3 +253,18 @@
     white-space:normal;overflow-wrap:normal;word-break:normal;
   }
 }
+
+/* Texto abreviado nas listagens; conteúdo integral em Abrir. */
+@media screen {
+  table[data-pf-registros] .pf-registro-resumo {display:block!important;min-width:0;max-width:100%;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
+  table[data-pf-registros] .pf-registro-resumo * {white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:100%;}
+  table[data-pf-registros] [data-pf-abrir] {margin:4px;}
+  #modal table[data-pf-registros] {table-layout:fixed!important;}
+  .pf-detalhes-registro {width:min(1000px,calc(100vw - 32px));max-height:90dvh;border:0;border-radius:16px;padding:24px;color:var(--gray-900);}
+  .pf-detalhes-registro::backdrop {background:rgb(0 0 0 / .5);}
+  .pf-detalhes-registro dl {display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,3fr);gap:16px;}
+  .pf-detalhes-registro dt {font-weight:600;}
+  .pf-detalhes-registro dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;}
+}
+@media screen and (max-width:600px){.pf-detalhes-registro dl {grid-template-columns:1fr;gap:8px;}.pf-detalhes-registro dd {margin-bottom:12px;}}
+@media print{[data-pf-abrir],.pf-detalhes-registro {display:none!important;}}
