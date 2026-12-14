@@ -1,3 +1,4 @@
+import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
 import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
@@ -241,15 +242,21 @@ export function iniciarEscolar(isAdmin,endpoint) {
     progresso('Preparando leitura');
     alterarInputs(false);
     try {
-      inicio = await endpoint('inicio');
       sinal.throwIfAborted();
-      const {itens,avisos} = await lerArquivos(estado.arquivos,{sinal,progresso});
+      const leitura = await lerArquivos(estado.arquivos,{sinal,progresso});
+      const avisos=leitura.avisos;
+      let itens=leitura.itens;
       if (!itens.length) {
         estado.avisos = avisos;
         throw new Error('Nenhum material pôde ser lido. Tente novamente ou adicione os itens manualmente.');
       }
+      progresso('Conferindo materiais antes da consulta ao catálogo');
+      itens=await conferirLeitura(itens,avisos,sinal,estado.arquivos);
+      sinal.throwIfAborted();
       progresso('Consultando produtos cadastrados');
       const resultado = await endpoint('identificar',{itens},sinal);
+      sinal.throwIfAborted();
+      inicio=await endpoint('inicio');
       sinal.throwIfAborted();
       progresso('Calculando valores e registrando orçamento');
       cliente.querySelector('[data-es="cancelar-leitura"]').disabled = true;
@@ -266,6 +273,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       estado.avisos = estado.orcamento.avisos;
       if (resultado.catalogoVazio) avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
     } catch (e) {
+      if(e.name==='AbortError'&&!sinal.aborted)controle.abort();
       if (inicio) await endpoint('excluir',{id:inicio.id,versao:inicio.versao}).catch(() => {});
       if (sinal.aborted) avisar(cliente,'Leitura cancelada. Os arquivos estão disponíveis para tentar novamente.');
       else throw e;
@@ -292,6 +300,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
+      ${item ? `<div class="es-acoes">${btn('Dividir material','dividir-material','btn-secondary',dados(item.id))}${estado.itens.findIndex(i=>i.id===item.id)>0?btn('Unir com anterior','unir-material','btn-secondary',dados(item.id)):''}</div>` : ''}
       ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender" checked> Memorizar para próximas listas (cadastra o produto se necessário)</label><p class="es-nota">Ao aplicar, a associação confirmada será usada nas próximas listas. Para cadastrar um material novo, informe unidade e preço. Desmarque para alterar somente esta lista.</p>`:''}
       `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
@@ -468,6 +477,27 @@ export function iniciarEscolar(isAdmin,endpoint) {
       estado.itens=estado.itens.filter(i=>i.id!==id);
       dialog.close();
       renderCliente();
+    },
+    'dividir-material':(id)=>{
+      const item=estado.itens.find(i=>i.id===id);if(!item||!podeEditar())return;
+      const dialog=cliente.querySelector('dialog'),texto=dialog.querySelector('[name="texto"]')?.value||item.texto;
+      dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Dividir material</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Escreva um produto por linha, com sua quantidade. Exemplo: 1 Caixa de lápis de cor e, na linha seguinte, 4 Cadernos 96 folhas. Os preços e associações serão revisados para cada novo produto.</p><textarea class="field-input es-texto-divisao" rows="6" aria-label="Um produto por linha"></textarea></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>'+btn('Confirmar divisão','confirmar-divisao','btn-primary',dados(id))+'</footer>';
+      dialog.querySelector('textarea').value=texto;
+    },
+    'confirmar-divisao':(id)=>{
+      const i=estado.itens.findIndex(item=>item.id===id);if(i<0||!podeEditar())return;
+      const dialog=cliente.querySelector('dialog'),novos=dividirMaterial(estado.itens[i],dialog.querySelector('textarea').value);
+      if(estado.itens.length+novos.length-1>MAX_ITENS)throw Error('Limite de 150 materiais.');
+      estado.itens.splice(i,1,...novos);dialog.close();renderCliente();
+    },
+    'unir-material':(id)=>{
+      const i=estado.itens.findIndex(item=>item.id===id);if(i<1||!podeEditar())return;
+      const dialog=cliente.querySelector('dialog');
+      dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Unir descrições?</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>'+esc(estado.itens[i-1].texto)+' + '+esc(estado.itens[i].texto)+'</p><p>A quantidade do material anterior será preservada. Confira novamente o produto e o preço antes de salvar.</p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>'+btn('Confirmar união','confirmar-uniao','btn-primary',dados(id))+'</footer>';
+    },
+    'confirmar-uniao':(id)=>{
+      const i=estado.itens.findIndex(item=>item.id===id);if(i<1||!podeEditar())return;
+      estado.itens.splice(i-1,2,unirMateriais(estado.itens[i-1],estado.itens[i]));cliente.querySelector('dialog').close();renderCliente();
     },
     consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
     pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },

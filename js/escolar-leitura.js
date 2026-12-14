@@ -1,3 +1,4 @@
+import { textoPosicionadoOcr, regioesTabelasOcr } from './escolar-ocr-layout.js';
 import { extrairLinhas, MAX_ITENS } from './escolar-core.js';
 
 const cdn = 'https://cdn.jsdelivr.net/npm/';
@@ -115,19 +116,19 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
     }
     try {
       sinal.throwIfAborted();
-      limparImagemOcr(canvas);
+      // Preserva letras e números coloridos das tabelas na primeira leitura.
       await worker.setParameters({preserve_interword_spaces:'1',tessedit_pageseg_mode:'3',user_defined_dpi:'300'});
-      const reconhecer = () => new Promise((resolve,reject) => {
+      const reconhecer = (rectangle) => new Promise((resolve,reject) => {
         cancelarOCR = reject;
-        worker.recognize(canvas,{rotateAuto:true}).then(resolve,reject);
+        worker.recognize(canvas,rectangle?{rectangle}:{rotateAuto:true},{text:true,tsv:true}).then(r=>{r.data.text=textoPosicionadoOcr(r.data);resolve(r);},reject);
       });
       let resultado=await reconhecer();
       const pontuar=data=>{
         const linhas=extrairLinhas(data.text);
-        return linhas.filter(i=>i.quantidade!=null).length*4+linhas.length+Number(data.confidence||0)/100;
+        return linhas.filter(i=>!i.quantidadePadrao).length*4+linhas.length+Number(data.confidence||0)/100;
       };
       const linhas=extrairLinhas(resultado.data.text);
-      if(resultado.data.confidence<75 || linhas.length<3 || linhas.filter(i=>!i.quantidade).length>linhas.length*.3){
+      if(resultado.data.confidence<75 || linhas.length<3 || linhas.filter(i=>i.quantidadePadrao).length>linhas.length*.3){
         sinal.throwIfAborted();
         progresso('Conferindo leitura da imagem');
         try {
@@ -135,6 +136,15 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
           const alternativa=await reconhecer();
           if(pontuar(alternativa.data)>pontuar(resultado.data))resultado=alternativa;
         }catch(e){sinal.throwIfAborted();}
+      }
+      const regioes=Math.abs(resultado.data.rotateRadians||0)<.01?regioesTabelasOcr(resultado.data,canvas.width,canvas.height):[];
+      if(regioes.length){
+        progresso('Relendo tabelas separadamente e conferindo quantidades');
+        await worker.setParameters({tessedit_pageseg_mode:'6'});
+        const tabelas=[];
+        for(const regiao of regioes){sinal.throwIfAborted();tabelas.push((await reconhecer(regiao)).data.text);}
+        const texto=tabelas.join('\n');
+        if(pontuar({text:texto,confidence:resultado.data.confidence})>pontuar(resultado.data))resultado={data:{...resultado.data,text:texto}};
       }
       return resultado;
     } finally { cancelarOCR = null; }

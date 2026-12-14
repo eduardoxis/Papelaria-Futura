@@ -7,7 +7,7 @@ export function limparNomeMaterial(valor) {
     .replace(/^(?:(?:\(\s*[xX]?\s*\)|\[\s*[xX]?\s*\]|[☐☑□✓✔•●▪*])\s*)+/u,'')
     .replace(/^(?:\(\s*\d+\s*\)|\[\s*\d+\s*\])\s*[-.:]?\s*/u,'')
     .replace(/^\d+\s*[-–—.):]\s*(?=\p{L})/u,'')
-    .replace(/[()[\]]/g,' ').replace(/\s+/g,' ').trim();
+    .replace(/^[—–-]+\s*/u,'').replace(/[()[\]]/g,' ').replace(/\s+/g,' ').trim();
 }
 
 export function normalizar(texto) {
@@ -17,6 +17,7 @@ export function normalizar(texto) {
     .replace(/\b(?:apontadores|depositos|blocos|bastoes)\b/g, v => ({apontadores:'apontador',depositos:'deposito',blocos:'bloco',bastoes:'bastao'})[v])
     .replace(/\b(?:cadernos|borrachas|pretos|brancos|brancas|canetas|liras|colas|lapiseiras|resmas|cores)\b/g,
       v => v === 'cores' ? 'cor' : v.slice(0,-1))
+    .replace(/\bcademo(s)?\b/g,'caderno')
     .replace(/\blapis (?:de escrever|grafite(?: para escrita)?)\b/g,'lapis preto')
     .replace(/n[º°]\s*/g, ' ').replace(/\b(?:sulfite|de|da|do|com|para|no)\b/g,' ')
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
@@ -93,23 +94,38 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
   };
   // Reúne continuações de descrição, sem juntar duas linhas de materiais.
   // Só divide números de novos materiais; "12 unidades" e "48 folhas" são características.
-  const novoMaterial = '(?:l[áa]pis|borrachas?|apontador(?:es)?|canetas?|cadernos?|cola|tesoura|pasta|livro|agenda|caixa|resma|bloco|envelopes?|fita|cartolina|papel|giz|r[ée]gua|pinc[eé]is|metros?|folhas? de|EVA|TNT)\\b';
-  const separar = new RegExp('(?:[,;]\\s*(?:e\\s+)?|\\s+e\\s+)(?=[0-9OoIl|]{1,3}\\s*'+novoMaterial+')','giu');
+  const novoMaterial = '(?:l[áa]pis|borrachas?|apontador(?:es)?|canetas?|cadernos?|cola|tesoura|pasta|livro|agenda|caixa|resma|bloco|envelopes?|fita|cartolina|papel|giz|r[ée]gua|pinc(?:el|[eé]is)|metros?|folhas? de|EVA|TNT)\\b';
+  const separar = new RegExp('(?:[,;]\\s*(?:e\\s+)?|\\s+e\\s+|(?<=\\d)e\\s*)(?=[0-9OoIl|]{1,3}\\s*'+novoMaterial+')','giu');
   const itens = String(texto ?? '').split(/\r?\n/).flatMap((linha) => {
-    const trechos = linha.split(/\t+/).filter(t => t.trim());
+    const celulas = linha.split(/\t+/).map(t=>t.trim()).filter(Boolean);
+    const trechos=[];
+    for(let i=0;i<celulas.length;i++){
+      if(/^[0-9OoIl|]{1,3}(?:[,.]\d{1,3})?$/.test(celulas[i])&&/\p{L}/u.test(celulas[i+1]||''))trechos.push(celulas[i]+' '+celulas[++i]);
+      else trechos.push(celulas[i]);
+    }
     const colunasIndependentes = trechos.length > 1 && trechos.every(t => /\p{L}/u.test(t) && /^\s*\d+\s+\p{L}/u.test(t));
     return colunasIndependentes ? trechos : [linha];
   }).reduce((acumuladas,bruta)=>{
     const linha=limpar(bruta);
     if(ignorar(linha))return acumuladas;
     const anterior=acumuladas.at(-1);
+    const iniciaMaterial = new RegExp('^(?:'+novoMaterial+')','iu').test(linha);
     const continuacao=/^(folhas?\b|unidades?\b|cores?\b|gramas?\b|g\b|ml\b|de\b|com\b|sem\b|encapad|se possivel\b)/i.test(linha) ||
       (anterior && /(?:marca|cor|com|de|—|–|-)\s*$/i.test(anterior.linha));
-    if(anterior && continuacao && !/^\d/.test(linha) && !/[;.!?]$/.test(anterior.linha)) {
+    if(anterior && continuacao && !iniciaMaterial && !/^\d/.test(linha) && !/[;.!?]$/.test(anterior.linha)) {
       anterior.linha+=' '+linha;anterior.bruta+=' '+bruta;
     }else acumuladas.push({linha,bruta});
     return acumuladas;
-  },preparadas).flatMap(({linha,bruta})=>linha.split(separar).map(t=>({linha:limpar(t),bruta}))).flatMap(({linha,bruta}) => {
+  },preparadas).flatMap(({linha,bruta})=>{
+    const partes=linha.split(separar);
+    const total=partes.length>1&&partes[0].match(/^(\d+)\s+(\d+\s+.+)$/u);
+    if(total){
+      partes[0]=total[2];
+      const soma=partes.reduce((s,p)=>s+Number(p.match(/^\d+/)?.[0]||0),0);
+      if(soma!==Number(total[1]))avisos.push('Confira as quantidades dos produtos compostos: '+bruta.slice(0,140));
+    }
+    return partes.map(t=>({linha:limpar(t),bruta}));
+  }).flatMap(({linha,bruta}) => {
     const inicio = linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*(?:[x×)\-–:]\s*)?\s+(.+)$/i)
       ?? linha.match(/^(\d+(?:[,.]\d{1,3})?)\s*[x×)\-–:]\s*(.+)$/i);
     const fim = linha.match(/^(.+?)\s*(?:\t+|\s{2,}|\s[-–—]\s)\s*(\d+(?:[,.]\d{1,3})?)(?:\s+(un(?:idades?)?|cx|pct|resmas?|folhas?))?$/i);
@@ -129,7 +145,7 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
       if(/^\d/.test(linha) || /^[•●▪*]/.test(bruta.trim()))duvidosas++;
       return [];
     }
-    return [{ original: bruta.slice(0, 300), texto: limparNomeMaterial(nome.replace(/[;,.]+$/,'')), quantidade: qtde ?? 1000, unidade: unidade ?? null }];
+    return [{ original: bruta.slice(0, 300), texto: limparNomeMaterial(nome.replace(/[;,.]+$/,'')), quantidade: qtde ?? 1000, ...(qtde == null ? {quantidadePadrao:true} : {}), unidade: unidade ?? null }];
   }).slice(0, MAX_ITENS + 1);
   if(duvidosas)avisos.push('Há '+duvidosas+' linha(s) de possíveis materiais ilegíveis. Confira o original e inclua o que estiver faltando.');
   if(corrigidas)avisos.push('Algumas quantidades tinham letras no lugar dos números (como OI/01). Confira as quantidades no documento original.');
@@ -137,7 +153,7 @@ export function extrairLinhas(texto, {avisos = []} = {}) {
 }
 
 function caracteristicas(chave) {
-  return new Set(chave.match(/\b(?:a[0-9]|\d+ (?:folha|cor|g|ml|mm|cm|m|un)|hb \d+)\b/g) ?? []);
+  return new Set(chave.match(/\b(?:pincel \d+|\d+ x \d+(?: (?:cm|mm|m))?|a[0-9]|\d+ (?:folha|cor|g|ml|mm|cm|m|un)|hb \d+)\b/g) ?? []);
 }
 
 function caracteristicasCompativeis(requisitos, nome) {
@@ -157,7 +173,7 @@ function termosComparaveis(texto, outro) {
   ));
 }
 function variantesCompativeis(texto, nome) {
-  const cores = /\b(?:azul|amarelo|amarela|verde|vermelho|vermelha|preto|preta|branco|branca|rosa|roxo|roxa|laranja|marrom|cinza|prata|dourado|dourada)\b/g;
+  const cores = /\b(?:alaranjado|alaranjada|azul|amarelo|amarela|verde|vermelho|vermelha|preto|preta|branco|branca|rosa|roxo|roxa|laranja|marrom|cinza|prata|dourado|dourada)\b/g;
   const origem = texto.match(cores) || [], destino = nome.match(cores) || [];
   return !origem.length || !destino.length || origem.every(c=>destino.includes(c));
 }
@@ -236,7 +252,7 @@ export function identificar(item, produtos, aprendido) {
     texto === 'lapis preto' && nomeLider.startsWith('lapis preto hb '))) &&
     (!sugestoes[1] || lider.pontos - sugestoes[1].pontos >= .15);
   const requisitos = caracteristicas(texto);
-  const aprendizadoCompativel = produtoAprendido && caracteristicasCompativeis(requisitos,normalizar(produtoAprendido.nome));
+  const aprendizadoCompativel = produtoAprendido && caracteristicasCompativeis(requisitos,normalizar(produtoAprendido.nome)) && variantesCompativeis(texto,normalizar(produtoAprendido.nome));
   const produto = (aprendizadoCompativel && produtoAprendido) || (pontuacaoAlta ? produtos.find(p => p.id === lider.id) : null);
   const qtde = produto && converter(item,produto);
   if (produto && qtde) return { ...item, quantidade:qtde, unidade:produto.unidade, produtoId:produto.id, status:'identificado', sugestoes, motivo:'' };

@@ -271,6 +271,7 @@ try {
   })()`);
 
   if(process.env.PF_TEST_DETALHES==='1') await (await import("./detalhes-registro-interface.mjs")).verificarDetalhesRegistro({avaliar,comando,pausa,pasta});
+  if(process.env.PF_TEST_CONFERENCIA==='1') await (await import('./escolar-conferencia-interface.mjs')).verificarConferencia({avaliar});
   if(paginacaoTotal) await (await import("./paginacao-total-interface.mjs")).verificarPaginacaoTotal({avaliar,comando,pausa,pasta});
   if(desconto) await (await import("./orcamento-desconto-interface.mjs")).verificarDesconto({avaliar,comando,pausa,pasta});
   if(comissaoStatus) await (await import("./comissao-status-interface.mjs")).verificarStatusComissao({avaliar,comando,pausa,pasta});

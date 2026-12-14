@@ -21,6 +21,7 @@ const servidor = http.createServer((req, res) => {
       '<!doctype html><link rel="stylesheet" href="/css/loading.css"><div id="page-listas-escolares"></div><div id="page-produtos-escolares"></div><div id="page-orcamentos-escolares"></div>',
     );
   }
+  if(p==='/js/escolar-leitura.js'&&process.env.PF_TEST_FLUXO_CONFERENCIA)return res.end("export const LIMITE_ARQUIVOS=12,LIMITE_BYTES=20000000;export async function tipoArquivo(){return 'image/png';}export async function serializarArquivos(){return [];}export async function lerArquivos(){return {itens:[{texto:'Régua para atividade',quantidade:1000,unidade:'UN'},{texto:'Cadernos 96 folhas',quantidade:4000,unidade:'UN'}],avisos:[]};}");
   if (p === "/sdk.js")
     return res.end(
       'export const queryEqual=()=>false,query=(...a)=>a,limit=n=>n,startAfter=d=>d;export function onSnapshot(ref,next,error){const timer=setTimeout(()=>error(Error("Falha simulada do listener")),20);return ()=>clearTimeout(timer);}',
@@ -100,7 +101,7 @@ try {
 const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+document.getElementById('page-listas-escolares').textContent);};
 const {criarAcessoEscolar}=await import('/js/escolar-dados.js');const {criarBancoEscolarTeste}=await import('/tests/escolar-sdk-memoria.mjs');
 const b=criarBancoEscolarTeste(0),endpoint=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
-const {iniciarEscolar}=await import('/js/escolar-ui.js');iniciarEscolar(true,endpoint);
+window.__acoesEscolar=[];const {iniciarEscolar}=await import('/js/escolar-ui.js');iniciarEscolar(true,(acao,...args)=>{window.__acoesEscolar.push(acao);return endpoint(acao,...args);});
 const root=document.getElementById('page-listas-escolares'),dialog=()=>root.querySelector('dialog');
 root.querySelector('[data-es="adicionar"]').click();await esperar(()=>dialog().open);
 let form=dialog().querySelector('form');checar(form.elements.aprender.checked,'Memorização deve vir marcada');
@@ -118,6 +119,7 @@ checar(b.gravacoes.length===antes,'Desmarcar deve preservar edição somente na 
 return {memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true};
 })()`});
 if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
+if(process.env.PF_TEST_FLUXO_CONFERENCIA)await (await import('./escolar-fluxo-conferencia.mjs')).verificarFluxoConferencia(comando);
 console.log('OK MEMORIZAÇÃO/INTERFACE: '+JSON.stringify(resultado.result.value));
 } finally {
   if (ws?.readyState === 1) {
