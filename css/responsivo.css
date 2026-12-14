@@ -268,3 +268,10 @@
 }
 @media screen and (max-width:600px){.pf-detalhes-registro dl {grid-template-columns:1fr;gap:8px;}.pf-detalhes-registro dd {margin-bottom:12px;}}
 @media print{[data-pf-abrir],.pf-detalhes-registro {display:none!important;}}
+
+@media screen {
+  table[data-pf-registros] .pf-registro-acoes {display:flex!important;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:nowrap!important;}
+  table[data-pf-registros] .pf-registro-acoes > :is(button,a) {flex-shrink:0;white-space:nowrap!important;}
+  table[data-pf-registros] [data-pf-abrir] {margin:0!important;padding:5px 10px;font-size:var(--text-xs);min-height:0;}
+  table[data-pf-registros]:has(.pf-registro-acoes) th:last-child {width:240px!important;}
+}

@@ -9,10 +9,13 @@ export function prepararDetalhesRegistro(tabela,corpo){
       resumo.append(...celula.childNodes);celula.append(resumo);
     }
     if(linha.querySelector('[data-pf-abrir]'))continue;
-    const abrir=document.createElement('button');abrir.type='button';abrir.className='btn-secondary';
+    const abrir=document.createElement('button');abrir.type='button';abrir.className='btn-action btn-action--view';
     abrir.dataset.pfAbrir='';abrir.textContent='Abrir';abrir.setAttribute('aria-label','Abrir informações completas do registro');
     abrir.onclick=e=>{e.stopPropagation();mostrar(linha,tabela);};
-    linha.lastElementChild.append(abrir);
+    const celula=linha.lastElementChild;
+    let acoes=celula.querySelector('.td-actions-wrap,.vc-acoes,.pf-registro-acoes');
+    if(!acoes){acoes=document.createElement('div');acoes.className='pf-registro-acoes';acoes.append(...celula.childNodes);celula.append(acoes);}
+    acoes.classList.add('pf-registro-acoes');acoes.append(abrir);
   }
 }
 function mostrar(linha,tabela){
