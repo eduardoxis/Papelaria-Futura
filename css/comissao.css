@@ -650,3 +650,15 @@
     min-height: 44px;
   }
 }
+
+/* Separação entre a data do registro e a forma de pagamento. */
+@media screen {
+  #tableWrapComissao .col-com-data {
+    width:160px;
+    padding-right:20px!important;
+  }
+  #tableWrapComissao .col-com-cat {
+    width:180px;
+    padding-left:20px!important;
+  }
+}

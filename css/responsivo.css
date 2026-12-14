@@ -275,3 +275,18 @@
   table[data-pf-registros] [data-pf-abrir] {margin:0!important;padding:5px 10px;font-size:var(--text-xs);min-height:0;}
   table[data-pf-registros]:has(.pf-registro-acoes) th:last-child {width:240px!important;}
 }
+
+/* Rótulos dos botões sempre inteiros. O grupo pode mudar de linha. */
+@media screen {
+  :is(button,.btn-primary,.btn-secondary,.btn-ghost,.btn-action,.es-btn) {
+    white-space:nowrap!important;
+    overflow-wrap:normal!important;
+    word-break:normal!important;
+    hyphens:none!important;
+  }
+  :is(button,.btn-primary,.btn-secondary,.btn-ghost,.btn-action,.es-btn) :is(span,strong,small) {
+    white-space:nowrap!important;
+    overflow-wrap:normal!important;
+    word-break:normal!important;
+  }
+}
