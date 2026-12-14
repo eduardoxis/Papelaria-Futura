@@ -101,7 +101,7 @@ try {
 const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+document.getElementById('page-listas-escolares').textContent);};
 const {criarAcessoEscolar}=await import('/js/escolar-dados.js');const {criarBancoEscolarTeste}=await import('/tests/escolar-sdk-memoria.mjs');
 const b=criarBancoEscolarTeste(0),endpoint=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
-window.__acoesEscolar=[];const {iniciarEscolar}=await import('/js/escolar-ui.js');iniciarEscolar(true,(acao,...args)=>{window.__acoesEscolar.push(acao);return endpoint(acao,...args);});
+window.__acoesEscolar=[];const {iniciarEscolar}=await import('/js/escolar-ui.js');iniciarEscolar(true,(acao,...args)=>{window.__acoesEscolar.push(acao);if(acao==='associar'&&window.__memoriaSemConfirmacao)return Promise.resolve({});if(acao==='salvar'&&window.__falharOrcamento)return Promise.reject(new Error('Falha de orçamento simulada'));return endpoint(acao,...args);});
 const root=document.getElementById('page-listas-escolares'),dialog=()=>root.querySelector('dialog');
 root.querySelector('[data-es="adicionar"]').click();await esperar(()=>dialog().open);
 let form=dialog().querySelector('form');checar(form.elements.aprender.checked,'Memorização deve vir marcada');
@@ -125,7 +125,22 @@ dialog().querySelector('textarea').value='Mensagem editada para o cliente';dialo
 await esperar(()=>window.__mensagemCopiada==='Mensagem editada para o cliente');
 checar(!!dialog().querySelector('[data-es="compartilhar-mensagem-cliente"]'),'Compartilhar PDF deve continuar disponível');
 dialog().querySelector('[data-es="fechar"]').click();await esperar(()=>!dialog().open);
-return {memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true,mensagemCliente:true,copiaEditada:true};
+
+root.querySelector('.excel-table [data-es="revisar"]').click();await esperar(()=>dialog().open);form=dialog().querySelector('form');
+const numeroAssociacoes=()=>[...b.documentos.keys()].filter(k=>k.startsWith('escolar_associacoes/')).length;
+const antesFalha=numeroAssociacoes();window.__memoriaSemConfirmacao=true;
+form.elements.texto.value='Novo material que deve ser memorizado';form.requestSubmit();
+await esperar(()=>form.querySelector('.es-form-erro')?.textContent.includes('confirmar a gravação'));
+checar(dialog().open,'Sem confirmação do banco, o modal deve continuar aberto');
+checar(numeroAssociacoes()===antesFalha,'Não deve criar uma associação falsa');
+window.__memoriaSemConfirmacao=false;window.__falharOrcamento=true;
+await esperar(()=>!form.querySelector('[type=submit]').disabled);form.requestSubmit();await esperar(()=>!dialog().open);
+await esperar(()=>root.querySelector('.es-feedback').textContent.includes('o orçamento ainda precisa ser salvo'));
+const novaLeitura=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'cliente'}));
+const memorizado=await novaLeitura('identificar',{itens:[{texto:'Novo material que deve ser memorizado',quantidade:1000,unidade:'UN'}]});
+checar(memorizado.itens[0].status==='identificado','A falha do orçamento não deve apagar uma associação já gravada');
+window.__falharOrcamento=false;
+return {memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true,mensagemCliente:true,copiaEditada:true,confirmacaoBancoObrigatoria:true,falhasSemFalsoSucesso:true};
 })()`});
 if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
 if(process.env.PF_TEST_FLUXO_CONFERENCIA)await (await import('./escolar-fluxo-conferencia.mjs')).verificarFluxoConferencia(comando);

@@ -13,7 +13,8 @@ const original='Pedido da professora',corrigido='Material selecionado para a esc
 const entrada=texto=>({texto,quantidade:2000,unidade:'UN'});
 let r=await equipe('identificar',{itens:[entrada(original)]});
 assert.notEqual(r.itens[0].status,'identificado');
-await equipe('associar',{texto:original,textos:[original,corrigido],produtoId:p.id});
+const memoria=await equipe('associar',{texto:original,textos:[original,corrigido],produtoId:p.id});
+assert.deepEqual(memoria,{salvoNoBanco:true,produtoId:p.id,associacoes:2});
 assert.equal([...b.documentos.keys()].filter(k=>k.startsWith('escolar_associacoes/')).length,2);
 // Uma sessão nova lê o aprendizado persistido, sem depender da memória da tela anterior.
 const outraTela=acesso();
@@ -34,3 +35,10 @@ const associacoes=await equipe('associacoes');
 await equipe('desassociar',{id:associacoes.find(a=>a.texto===corrigido).id});
 assert.notEqual((await equipe('identificar',{itens:[entrada(corrigido)]})).itens[0].status,'identificado');
 console.log('OK APRENDIZADO: cadastro sem duplicação, texto original/corrigido persistentes, reutilização em nova sessão, preços atuais sem alterar histórico, permissões e desfazer associação.');
+
+// Uma falha de gravação não pode gerar um comprovante de memorização.
+const falha=criarBancoEscolarTeste(0);
+falha.sdk.writeBatch=()=>({set(){},commit:async()=>{const e=new Error('Sem permissão');e.code='permission-denied';throw e;}});
+const acessoFalha=criarAcessoEscolar(falha.sdk,falha.db,()=>({uid:'admin'}),{isAdmin:true});
+await assert.rejects(acessoFalha('associar',{texto:original,produtoId:p.id}),/Acesso recusado/);
+assert.equal([...falha.documentos.keys()].filter(k=>k.startsWith('escolar_associacoes/')).length,0);

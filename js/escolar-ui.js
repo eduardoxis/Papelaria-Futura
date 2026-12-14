@@ -311,7 +311,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
       ${item ? `<div class="es-acoes">${btn('Dividir material','dividir-material','btn-secondary',dados(item.id))}${estado.itens.findIndex(i=>i.id===item.id)>0?btn('Unir com anterior','unir-material','btn-secondary',dados(item.id)):''}</div>` : ''}
-      ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender" checked> Memorizar para próximas listas (cadastra o produto se necessário)</label><p class="es-nota">Ao aplicar, a associação confirmada será usada nas próximas listas. Para cadastrar um material novo, informe unidade e preço. Desmarque para alterar somente esta lista.</p>`:''}
+      ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender" checked> Memorizar para próximas listas (cadastra o produto se necessário)</label><p class="es-nota">Ao aplicar, a associação é salva no banco de dados para outras listas, mesmo depois de fechar o sistema. Para cadastrar um material novo, informe unidade e preço. Desmarque para alterar somente esta lista.</p>`:''}
       `}</div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">${semEdicao ? 'Fechar' : 'Cancelar'}</button>${semEdicao ? '' : '<button class="btn-primary" type="submit">Aplicar alteração</button>'}</footer>
       </form>`;
     estado.revisaoEm = item;
@@ -358,7 +358,12 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (p) {
       const converterQ = unidade && unidade !== p.unidade && !novo.unidadeInferida ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
-      if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id});
+      if (memorizar) {
+        const memoria=await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id});
+        if(memoria?.salvoNoBanco!==true || memoria.produtoId!==p.id || !memoria.associacoes) {
+          throw new Error('Não foi possível confirmar a gravação da associação no banco. Tente novamente.');
+        }
+      }
       if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,unidadeInferida:false,produtoId:p.id,status:'identificado',
         valorCentavos:p.valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},p.valorCentavos)});
@@ -374,8 +379,12 @@ export function iniciarEscolar(isAdmin,endpoint) {
     form.closest('dialog').close();
     renderCliente();
     if (memorizar) {
-      await salvar();
-      avisar(cliente,'Orçamento salvo e associação memorizada para próximas listas.');
+      try {
+        if(!await salvar())throw new Error('Aguarde a operação em andamento e salve o orçamento.');
+      } catch(erro) {
+        throw new Error('A associação foi salva no banco para próximas listas, mas o orçamento ainda precisa ser salvo. '+erro.message);
+      }
+      avisar(cliente,'Orçamento salvo e associação memorizada no banco para próximas listas.');
     }
   }
   function abrirBlob(blob,nome) {
@@ -411,9 +420,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Salvando orçamento…');
     try {
       const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
-      carregarOrcamento(await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto,cadastro:estado.cadastro}));
+      const salvo=await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto,cadastro:estado.cadastro});
+      carregarOrcamento(salvo);
       if (arquivos.length) estado.arquivos=[];
       avisar(cliente,'Orçamento salvo.');
+      return salvo;
     } finally { estado.envio=false; alterarInputs(true); }
   }
   function consolidar() {
@@ -671,6 +682,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
     if (!e.target.matches('.es-revisao')) return;
     e.preventDefault();
+    if(e.target.dataset.salvando==='true')return;
+    e.target.dataset.salvando='true';
     const botao = e.target.querySelector('[type=submit]');
     botao.disabled = true;
     executar(cliente,async () => {
@@ -685,7 +698,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
           botao.before(msg);
         }
         msg.textContent = erro.message;
-      } finally { botao.disabled = false; }
+      } finally { botao.disabled = false; delete e.target.dataset.salvando; }
     });
   });
 

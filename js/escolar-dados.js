@@ -341,8 +341,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       if(!variantes.size)throw new Error('Informe o texto do material para memorizar.');
       const lote=writeBatch(db);
       for(const [chave,nome] of variantes)lote.set(doc(refs.associacoes,await hash(chave)),{texto:nome,produtoId,confirmadoPor:usuario.uid});
+      // O commit só resolve depois da confirmação do Firestore.
       await lote.commit();
-      return {};
+      return {salvoNoBanco:true,produtoId,associacoes:variantes.size};
     },
     async desassociar({id}) {
       admin();
