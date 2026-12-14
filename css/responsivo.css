@@ -290,3 +290,32 @@
     word-break:normal!important;
   }
 }
+
+/* Detalhes do registro: cabeçalho e ações acessíveis, conteúdo completo. */
+@media screen {
+  .pf-detalhes-registro {width:min(1120px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--gray-200);box-sizing:border-box;background:var(--white,#fff);box-shadow:0 24px 80px rgb(0 0 0 / .25);font-size:16px;line-height:1.5;}
+  .pf-detalhes-registro[open] {display:flex;flex-direction:column;}
+  .pf-detalhes-cabecalho {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px 28px;flex-shrink:0;}
+  .pf-detalhes-cabecalho h2 {font-size:24px;line-height:1.3;margin:0;color:var(--gray-900);}
+  .pf-detalhes-fechar {display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border:0;border-radius:10px;background:var(--gray-100);color:var(--gray-900);font-size:28px;cursor:pointer;}
+  .pf-detalhes-conteudo {padding:0 28px 28px;overflow:auto;min-height:0;}
+  .pf-detalhes-registro dl {display:flex;flex-direction:column;gap:14px;margin:0;}
+  .pf-detalhes-campo {display:grid;grid-template-columns:minmax(180px,26%) minmax(0,1fr);align-items:center;gap:24px;padding:16px 18px;border-radius:12px;background:var(--gray-050,#f5f7fa);}
+  .pf-detalhes-registro dt {display:flex;align-items:center;gap:14px;font-weight:600;min-width:0;}
+  .pf-detalhes-registro dd {margin:0;border-left:2px solid var(--gray-200);padding-left:24px;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;}
+  .pf-detalhes-icone {display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;border-radius:10px;background:var(--blue-100,#dbeafe);color:var(--blue-600,#1d4ed8);}
+  .pf-detalhes-icone svg {width:23px;height:23px;}
+  .pf-detalhes-rodape {display:flex;justify-content:flex-end;padding:18px 28px;border-top:1px solid var(--gray-200);flex-shrink:0;background:var(--gray-050,#f5f7fa);}
+  .pf-detalhes-rodape button {min-width:120px;}
+  .pf-detalhes-registro button:focus-visible {outline:3px solid var(--blue-400,#60a5fa);outline-offset:2px;}
+}
+@media screen and (max-width:600px){
+  .pf-detalhes-registro {width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);}
+  .pf-detalhes-cabecalho {padding:18px 16px;gap:10px;}
+  .pf-detalhes-cabecalho h2 {font-size:20px;}
+  .pf-detalhes-conteudo {padding:0 16px 16px;}
+  .pf-detalhes-campo {grid-template-columns:minmax(0,1fr);gap:10px;padding:14px;}
+  .pf-detalhes-registro dd {border-left:0;padding-left:0;margin:0;}
+  .pf-detalhes-rodape {padding:14px 16px;}
+  .pf-detalhes-fechar {width:44px;height:44px;}
+}
