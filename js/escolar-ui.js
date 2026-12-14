@@ -67,7 +67,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
       if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
-      return [indice + 1, (i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || '—',
+      return [indice + 1, (i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || 'UN',
         qtd(i.quantidade), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
     styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
@@ -147,7 +147,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const topo = cliente.querySelector('.page-header');
     topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
     const linhas = itens => itens.map((i,indice) => [indice+1,
-      esc(i.nome || i.texto),esc(i.unidade || '—'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
+      esc(i.nome || i.texto),esc(i.unidade || 'UN'),qtd(i.quantidade),!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
       botaoRevisar(i.id,semEdicao) +
         (semEdicao ? '' : btn('Remover','remover-item','es-discreto',dados(i.id))),
@@ -285,7 +285,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(item?.texto)}" ${semEdicao?'readonly':''}></label>
       <div class="es-campos">
         <label class="field"><span class="field-label">Quantidade</span><input class="field-input field-input--plain" name="quantidade" inputmode="decimal" value="${item?.quantidade ? item.quantidade/1000 : ''}" ${semEdicao?'readonly':''}></label>
-        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade)}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade || 'UN')}" ${semEdicao?'readonly':''}></label>
       </div>
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
@@ -335,7 +335,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (!q || !unidade || !precoManual) throw new Error('Informe quantidade, unidade e preço para cadastrar o produto.');
       p = await endpoint('produto_memorizar',{produto:{nome:texto,unidade,valorUnitario:precoManual}});
     }
-    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || null };
+    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || 'UN' };
     if (p) {
       const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');

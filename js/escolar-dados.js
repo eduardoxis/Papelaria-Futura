@@ -23,7 +23,7 @@ export function itemEscolar(valor) {
   const precoManualCentavos = Number.isSafeInteger(valor.precoManualCentavos) && valor.precoManualCentavos >= 0 && valor.precoManualCentavos <= 1000000 ? valor.precoManualCentavos : null;
   return {id,texto,quantidade:quantidade ?? null,produtoId,emFalta:valor.emFalta === true,precoManualCentavos,
     original:typeof valor.original === 'string' ? valor.original.slice(0,300) : '',
-    unidade:typeof valor.unidade === 'string' ? valor.unidade.slice(0,24) : null,
+    unidade:typeof valor.unidade === 'string' ? valor.unidade.trim().slice(0,24) || null : null,
     motivo:typeof valor.motivo === 'string' ? valor.motivo.slice(0,180) : '',
     status:valor.status === 'confirmar' ? 'confirmar' : 'nao_identificado'};
 }
@@ -34,7 +34,7 @@ export function aplicarPrecos(itens,precos) {
   return itens.map(valor => {
     const item = itemEscolar(valor);
     const p = precos.get(item.produtoId);
-    if (!p) return {...item,produtoId:null,valorCentavos:item.precoManualCentavos,
+    if (!p) return {...item,unidade:item.unidade || 'UN',produtoId:null,valorCentavos:item.precoManualCentavos,
       subtotalCentavos:subtotalItemEscolar(item,item.precoManualCentavos),motivo:item.motivo || 'Material pendente de revisão.'};
     return {...item,nome:p.nome,unidade:p.unidade,valorCentavos:p.valorCentavos,status:'identificado',motivo:'',
       subtotalCentavos:subtotalItemEscolar(item,p.valorCentavos)};
@@ -184,7 +184,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
     const anterior = await obter(ref);
     const base = versaoAtual(anterior,corpo.versao);
     if (encerrado(base.fase)) throw new Error('Reabra o orçamento antes de editar.');
-    const itens = (forcar ? base.itens : corpo.itens)?.map(itemEscolar);
+    const itens = (forcar ? base.itens : corpo.itens)?.map(itemEscolar).map(item=>({...item,unidade:item.unidade || 'UN'}));
     if (!itens?.length || itens.length>MAX_ITENS) throw new Error('Adicione de 1 a 150 materiais.');
     if (new Set(itens.map(i=>i.id)).size!==itens.length) throw new Error('Cada material deve ter um identificador diferente.');
     const tabela = base.tabela + Number(forcar);

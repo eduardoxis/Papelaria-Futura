@@ -10,6 +10,17 @@ const catalogo = [
   ['Papel A4 500 folhas','RESMA',2990],['Cola branca 90g','UN',550],['Tesoura sem ponta','UN',650],
 ].map(([nome,unidade,valorCentavos],i)=>({id:'produto-teste-'+i,nome,unidade,valorCentavos}));
 
+test('usa UN quando não identifica a unidade e preserva embalagens reconhecidas',()=>{
+  const itens=extrairLinhas('2 Material inexistente\n3 caixas de material inexistente').map(i=>identificar(i,[]));
+  assert.equal(itens[0].unidade,'UN');
+  assert.equal(itens[1].unidade,'CX');
+  assert.equal(itens[0].status,'nao_identificado');
+  const antigo={id:'item-teste-antigo',texto:'Material antigo',quantidade:2000,unidade:null};
+  assert.equal(aplicarPrecos([antigo],new Map())[0].unidade,'UN');
+  assert.equal(aplicarPrecos([{...antigo,unidade:'PCT'}],new Map())[0].unidade,'PCT');
+  assert.equal(identificar(extrairLinhas('2 papel a4 500 folhas')[0],catalogo).unidade,'RESMA');
+});
+
 test('lê características, quantidades, abreviações, plurais e converte folhas em resmas',() => {
   const linhas=extrairLinhas('ESCOLA FUTURA\nAluno: Exemplo\n01/02/2026\n3 lápis de escrever\n02 borrachas brancas\n04 cadernos de 96 fls\n02 colas brancas 90 gramas\n01 caixa de lápis de cor 12 un\n500 folhas de papel A4');
   const itens=linhas.map(i=>identificar(i,catalogo));

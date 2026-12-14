@@ -231,7 +231,7 @@ export function identificar(item, produtos, aprendido) {
   const produto = (aprendizadoCompativel && produtoAprendido) || (pontuacaoAlta ? produtos.find(p => p.id === lider.id) : null);
   const qtde = produto && converter(item,produto);
   if (produto && qtde) return { ...item, quantidade:qtde, unidade:produto.unidade, produtoId:produto.id, status:'identificado', sugestoes, motivo:'' };
-  return { ...item, produtoId:null, status:(lider || produto) ? 'confirmar' : 'nao_identificado', sugestoes,
+  return { ...item, unidade:item.unidade || 'UN', produtoId:null, status:(lider || produto) ? 'confirmar' : 'nao_identificado', sugestoes,
     motivo: !item.quantidade ? 'Quantidade precisa ser confirmada.' : produto ? 'Confirme a quantidade na unidade de venda.' :
       lider ? 'Confirme qual produto corresponde ao texto.' : 'Nenhum produto compatível no cadastro.' };
 }
