@@ -1,3 +1,4 @@
+import {colegioSomenteColetivo, textoSomenteColetivo, regiaoColetiva} from './escolar-colegios.js';
 import { textoPosicionadoOcr, regioesTabelasOcr } from './escolar-ocr-layout.js';
 import { extrairLinhas, MAX_ITENS } from './escolar-core.js';
 
@@ -90,6 +91,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
   let worker;
   let tarefa;
   let cancelarOCR;
+  let somenteColetivo = false;
   const cancelar = () => {
     cancelarOCR?.(sinal.reason);
     worker?.terminate().catch(() => {});
@@ -118,9 +120,9 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
       sinal.throwIfAborted();
       // Preserva letras e números coloridos das tabelas na primeira leitura.
       await worker.setParameters({preserve_interword_spaces:'1',tessedit_pageseg_mode:'3',user_defined_dpi:'300'});
-      const reconhecer = (rectangle) => new Promise((resolve,reject) => {
+      const reconhecer = (rectangle,fonte=canvas,posicionar=true) => new Promise((resolve,reject) => {
         cancelarOCR = reject;
-        worker.recognize(canvas,rectangle?{rectangle}:{rotateAuto:true},{text:true,tsv:true}).then(r=>{r.data.text=textoPosicionadoOcr(r.data);resolve(r);},reject);
+        worker.recognize(fonte,rectangle?{rectangle}:{rotateAuto:true},{text:true,tsv:true}).then(r=>{if(posicionar)r.data.text=textoPosicionadoOcr(r.data);resolve(r);},reject);
       });
       let resultado=await reconhecer();
       const pontuar=data=>{
@@ -137,6 +139,29 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
           if(pontuar(alternativa.data)>pontuar(resultado.data))resultado=alternativa;
         }catch(e){sinal.throwIfAborted();}
       }
+      somenteColetivo ||= colegioSomenteColetivo(resultado.data.text);
+      if(somenteColetivo){
+        progresso('Selecionando somente os materiais de uso coletivo do Colégio CVO');
+        let regiao=regiaoColetiva(resultado.data,canvas.width,canvas.height);
+        if(!regiao){
+          // Realça títulos coloridos que podem desaparecer na leitura inicial.
+          const copia=prepararCanvas(canvas.width,canvas.height);
+          try {
+            copia.getContext('2d').drawImage(canvas,0,0);
+            limparImagemOcr(copia);
+            await worker.setParameters({tessedit_pageseg_mode:'11'});
+            const conferencia=await reconhecer(null,copia);
+            regiao=regiaoColetiva(conferencia.data,canvas.width,canvas.height);
+          } finally {copia.width=0;}
+        }
+        if(!regiao)return {data:{text:'',confidence:resultado.data.confidence,somenteColetivo:true,secaoColetivaEncontrada:false}};
+        await worker.setParameters({tessedit_pageseg_mode:'6'});
+        const recorte=await reconhecer(regiao,canvas,false);
+        // Neste recorte há uma única coluna de materiais; espaços largos
+        // separam os textos dos desenhos, não produtos de outra coluna.
+        recorte.data.text=recorte.data.text.split(/\r?\n/).map(l=>l.trim().split(/\s{3,}/)[0]).join('\n');
+        return {data:{...recorte.data,somenteColetivo:true,secaoColetivaEncontrada:true}};
+      }
       const regioes=Math.abs(resultado.data.rotateRadians||0)<.01?regioesTabelasOcr(resultado.data,canvas.width,canvas.height):[];
       if(regioes.length){
         progresso('Relendo tabelas separadamente e conferindo quantidades');
@@ -151,7 +176,17 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
   }
   const avisos = [], itens = [];
   let paginas = 0;
-  function lerTexto(texto,rotulo,confianca = 100,imagem=false) {
+  function lerTexto(texto,rotulo,confianca = 100,imagem=false,filtrado=false) {
+    somenteColetivo ||= colegioSomenteColetivo(texto);
+    if(somenteColetivo){
+      const coletivo=filtrado?texto:textoSomenteColetivo(texto);
+      if(coletivo==null || !coletivo.trim()){
+        avisos.push(rotulo+' — Colégio CVO: não foi possível delimitar os materiais de uso coletivo. Nenhuma outra seção foi importada; confira o original.');
+        return;
+      }
+      texto=coletivo;
+      avisos.push(rotulo+' — Colégio CVO: somente os materiais de uso coletivo foram selecionados. Uso individual, materiais específicos, aviamentos e higiene não foram importados.');
+    }
     progresso('Identificando materiais e quantidades',rotulo);
     const alertas=[];
     const linhas = extrairLinhas(texto,{avisos:alertas});
@@ -169,6 +204,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
         break;
       }
       const rotulo = arquivo.name;
+      somenteColetivo = false;
       progresso('Validando documentos',rotulo);
       try {
         const tipo = await tipoArquivo(arquivo);
@@ -179,7 +215,7 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
           try {
             progresso('Extraindo texto da imagem',rotulo);
             const {data} = await ocr(canvas);
-            lerTexto(data.text,rotulo,data.confidence,true);
+            lerTexto(data.text,rotulo,data.confidence,true,data.secaoColetivaEncontrada);
           } finally { canvas.width = 0; }
           continue;
         }
@@ -201,7 +237,21 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
           try {
             pagina = await pdf.getPage(i);
             progresso('Extraindo texto do PDF',nome);
-            const texto = linhasPDF((await pagina.getTextContent()).items);
+            const conteudo=(await pagina.getTextContent()).items;
+            let texto = linhasPDF(conteudo), filtrado=false;
+            somenteColetivo ||= colegioSomenteColetivo(texto);
+            if(somenteColetivo){
+              const normal=pagina.getViewport({scale:1});
+              const posicoes=conteudo.filter(p=>p.str?.trim()).map(p=>({texto:p.str,x:p.transform[4],y:normal.height-p.transform[5]-p.height,w:p.width,h:p.height}));
+              const regiao=regiaoColetiva({palavras:posicoes},normal.width,normal.height);
+              if(regiao){
+                texto=linhasPDF(conteudo.filter(p=>{
+                  const x=p.transform[4], y=normal.height-p.transform[5]-p.height/2;
+                  return x>=regiao.left && x<regiao.left+regiao.width && y>=regiao.top && y<regiao.top+regiao.height;
+                }));
+                filtrado=true;
+              }else texto='';
+            }
             if (!/\p{L}{2}/u.test(texto) || !extrairLinhas(texto).length) {
               progresso('Preparando página digitalizada',nome);
               const normal = pagina.getViewport({scale:1});
@@ -214,9 +264,9 @@ export async function lerArquivos(arquivos,{sinal,progresso}) {
                 try { await render.promise; } finally { sinal.removeEventListener('abort',pararRender); }
                 progresso('Extraindo texto da página digitalizada',nome);
                 const {data} = await ocr(canvas);
-                lerTexto(data.text,nome,data.confidence,true);
+                lerTexto(data.text,nome,data.confidence,true,data.secaoColetivaEncontrada);
               } finally { canvas.width = 0; }
-            } else lerTexto(texto,nome);
+            } else lerTexto(texto,nome,100,false,filtrado);
           } catch (e) {
             sinal.throwIfAborted();
             avisos.push(nome + ' — não foi possível ler esta página. Tente outra cópia.');

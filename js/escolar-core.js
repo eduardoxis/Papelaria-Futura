@@ -71,7 +71,7 @@ const unidadesTexto = {
   dz:'DZ', duzia:'DZ', duzias:'DZ', par:'PAR', pares:'PAR', kg:'KG', m:'M', metro:'M', metros:'M',
   folha:'FOLHA', folhas:'FOLHA', fls:'FOLHA', fl:'FOLHA',
 };
-const material = /\b(lapis|canet\w*|cola|caderno\w*|borracha\w*|papel|cartolina|tesour\w*|regua|fita|pasta\w*|massa|pinc[eé]is|pincel|tinta|estojo|apontador|etiqueta|giz|livro|dicionario|mochila|plastico|agenda|compasso|envelop\w*|grafite|grampeador|palito|crepom|eva|algodao|clips|grampo|alfabeto|brinquedo|durex|tnt|elastex|bastao|soprador\w*)\b/;
+const material = /\b(lapis|canet\w*|cola|caderno\w*|borracha\w*|papel|cartolina|tesour\w*|regua|fita|pasta\w*|massa|pinc[eé]is|pincel|tinta|estojo|apontador|etiqueta|giz|livro|dicionario|mochila|plastico|agenda|compasso|envelop\w*|grafite|grampeador|palito|crepom|eva|algodao|clips|grampo|alfabeto|brinquedo|durex|tnt|elastex|bastao|feltro|soprador\w*)\b/;
 
 // A unidade da coluna do documento não faz parte do nome do produto.
 // Preserva medidas como "90 g" e embalagens descritas como "12 un".
