@@ -504,7 +504,7 @@ function linhaCotacaoHtml(c) {
       <td class="col-right td-valor-col"><strong class="valor-protegido">${formatarMoeda(c.valorTotal)}</strong></td>
       <td class="td-status-actions-row">
         ${badgeStatus(c.status)}
-        ${podeGerenciar ? `
+        <div class="cotacao-acoes-extras">${podeGerenciar ? `
           <button class="btn-lembrete" data-action="enviar-cliente" data-id="${escHtml(c.id)}" title="Enviar orçamento e PDF ao cliente">
             <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v.5l-8 5-8-5V5zm0 2.85V15a2 2 0 002 2h12a2 2 0 002-2V7.85l-7.47 4.67a1 1 0 01-1.06 0L2 7.85z"/></svg>
             Enviar ao cliente
@@ -518,6 +518,7 @@ function linhaCotacaoHtml(c) {
           <span class="lembrete-enviado-tag" title="${escHtml(c.ultimoLembreteTipo || "Mensagem enviada")}">
             ${escHtml(c.ultimoLembreteTipo || "Lembrete enviado")} ${ultimoEnvioDias === 0 ? "hoje" : `há ${ultimoEnvioDias} dia${ultimoEnvioDias > 1 ? "s" : ""}`}
           </span>` : ""}
+        </div>
       </td>
       <td class="td-actions-col col-center">
         <div class="td-actions-wrap td-actions-wrap--cotacoes">

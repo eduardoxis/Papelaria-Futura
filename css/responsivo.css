@@ -319,3 +319,18 @@
   .pf-detalhes-rodape {padding:14px 16px;}
   .pf-detalhes-fechar {width:44px;height:44px;}
 }
+
+/* Orçamentos: status separado das ações, conforme o padrão compacto. */
+#tabelaCotacoes .cotacao-acoes-extras {display:none;}
+.pf-detalhes-rodape {gap:10px;flex-wrap:wrap;}
+@media screen and (min-width:901px) {
+  #tabelaCotacoes[data-pf-registros] {table-layout:fixed;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(2) {width:120px!important;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(3) {width:150px!important;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(4) {width:100px!important;}
+  #tabelaCotacoes[data-pf-registros] th:last-child {width:390px!important;}
+  #tabelaCotacoes[data-pf-registros] :is(th,td) {vertical-align:middle;}
+  #tabelaCotacoes[data-pf-registros] .td-status-actions-row {padding:12px;white-space:nowrap!important;}
+  #tabelaCotacoes[data-pf-registros] .td-actions-col {padding:12px;}
+  #tabelaCotacoes[data-pf-registros] .td-actions-wrap--cotacoes {display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap!important;gap:8px;}
+}

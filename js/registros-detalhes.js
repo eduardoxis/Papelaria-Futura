@@ -24,7 +24,7 @@ function textoCompleto(celula,rotulo){
   if(badges.length)return badges.map(el=>el.textContent.trim()).join(' · ');
   if(/^(nome|cliente|vendedor|operador)$/i.test(rotulo)&&celula.querySelector('strong'))return celula.querySelector('strong').textContent.trim();
   const copia=celula.cloneNode(true);
-  copia.querySelectorAll('[hidden],svg,[data-pf-abrir],script,style').forEach(el=>el.remove());
+  copia.querySelectorAll('[hidden],svg,[data-pf-abrir],script,style,.cotacao-acoes-extras button').forEach(el=>el.remove());
   copia.querySelectorAll('br').forEach(el=>el.replaceWith('\n'));
   return copia.textContent.split('\n').map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
 }
@@ -58,7 +58,11 @@ function mostrar(linha,tabela){
     valor.textContent=textoCompleto(celula,rotulo)||'—';campo.append(nome,valor);lista.append(campo);
   });conteudo.append(lista);dialogo.append(conteudo);
   const rodape=document.createElement('footer');rodape.className='pf-detalhes-rodape';
-  const fechar=document.createElement('button');fechar.type='button';fechar.className='btn-primary';fechar.textContent='Fechar';fechar.onclick=()=>dialogo.close();rodape.append(fechar);dialogo.append(rodape);
+  const fechar=document.createElement('button');fechar.type='button';fechar.className='btn-primary';fechar.textContent='Fechar';fechar.onclick=()=>dialogo.close();for(const original of linha.querySelectorAll('.cotacao-acoes-extras button')){
+    const acao=document.createElement('button');acao.type='button';acao.className='btn-secondary';acao.textContent=original.textContent.trim();
+    acao.onclick=()=>{dialogo.addEventListener('close',()=>original.click(),{once:true});dialogo.close();};rodape.append(acao);
+  }
+  rodape.append(fechar);dialogo.append(rodape);
   dialogo.addEventListener('close',()=>{dialogo.remove();if(origem?.isConnected)origem.focus({preventScroll:true});},{once:true});
   document.body.append(dialogo);dialogo.showModal();x.focus({preventScroll:true});
 }
