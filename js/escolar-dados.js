@@ -1,4 +1,4 @@
-import {centavos, identificar, MAX_ITENS, normalizar, resumir, subtotalItemEscolar} from './escolar-core.js';
+import {centavos, identificar, MAX_ITENS, normalizar, chaveAprendizado, resumir, subtotalItemEscolar} from './escolar-core.js';
 import {tipoArquivo} from './escolar-leitura.js';
 
 export function validarProduto(valor) {
@@ -24,6 +24,7 @@ export function itemEscolar(valor) {
   return {id,texto,quantidade:quantidade ?? null,produtoId,emFalta:valor.emFalta === true,precoManualCentavos,
     original:typeof valor.original === 'string' ? valor.original.slice(0,300) : '',
     unidade:typeof valor.unidade === 'string' ? valor.unidade.trim().slice(0,24) || null : null,
+    unidadeInferida:valor.unidadeInferida===true || !String(valor.unidade??'').trim(),
     motivo:typeof valor.motivo === 'string' ? valor.motivo.slice(0,180) : '',
     status:valor.status === 'confirmar' ? 'confirmar' : 'nao_identificado'};
 }
@@ -286,8 +287,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       const p = new Map(produtos.map(i=>[i.id,i]));
       const resultados = await Promise.all(itens.slice(0,MAX_ITENS).map(async entrada => {
         const item = itemEscolar(entrada);
-        const chave = await hash(normalizar(item.texto));
-        const associacao = (await memorizar('associacao:'+chave,()=>obter(doc(refs.associacoes,chave)))).data();
+        const chave = await hash('reconhecimento:'+chaveAprendizado(item.texto));
+        let associacao = (await memorizar('associacao:'+chave,()=>obter(doc(refs.associacoes,chave)))).data();
+        if(!associacao){const antiga=await hash(normalizar(item.texto));associacao=(await memorizar('associacao:'+antiga,()=>obter(doc(refs.associacoes,antiga)))).data();}
         const resultado = identificar(item,produtos,associacao?.produtoId);
         return {...aplicarPrecos([resultado],p)[0],sugestoes:resultado.sugestoes};
       }));
@@ -333,8 +335,8 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       if(!idValido(produtoId))throw new Error('Selecione um produto válido para memorizar.');
       const variantes=new Map();
       for(const valor of [texto,...(Array.isArray(textos)?textos.slice(0,2):[])]) {
-        const nome=String(valor??'').trim().slice(0,220),chave=normalizar(nome);
-        if(chave)variantes.set(chave,nome);
+        const nome=String(valor??'').trim().slice(0,220),chave='reconhecimento:'+chaveAprendizado(nome);
+        if(chave!=='reconhecimento:')variantes.set(chave,nome);
       }
       if(!variantes.size)throw new Error('Informe o texto do material para memorizar.');
       const lote=writeBatch(db);

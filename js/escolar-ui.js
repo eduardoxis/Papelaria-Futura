@@ -303,7 +303,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(limparNomeMaterial(item?.texto))}" ${semEdicao?'readonly':''}></label>
       <div class="es-campos">
         <label class="field"><span class="field-label">Quantidade</span><input name="quantidade" class="field-input field-input--plain es-quantidade-material" inputmode="decimal" value="${(item?.quantidade ?? 1000)/1000}" ${semEdicao?'readonly':''}></label>
-        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" maxlength="24" value="${esc(item?.unidade || 'UN')}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" data-unidade-inferida="${item?.unidadeInferida||!item?.unidade?'true':'false'}" maxlength="24" value="${esc(item?.unidade || 'UN')}" ${semEdicao?'readonly':''}></label>
       </div>
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
@@ -354,13 +354,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (!q || !unidade || !precoManual) throw new Error('Informe quantidade, unidade e preço para cadastrar o produto.');
       p = await endpoint('produto_memorizar',{produto:{nome:texto,unidade,valorUnitario:precoManual}});
     }
-    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || 'UN' };
+    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || 'UN',unidadeInferida:form.elements.unidade.dataset.unidadeInferida==='true'&&(!unidade||unidade==='UN') };
     if (p) {
-      const converterQ = unidade && unidade !== p.unidade ? converter(novo,p) : q;
+      const converterQ = unidade && unidade !== p.unidade && !novo.unidadeInferida ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
       if (memorizar) await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id});
       if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
-      Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,produtoId:p.id,status:'identificado',
+      Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,unidadeInferida:false,produtoId:p.id,status:'identificado',
         valorCentavos:p.valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},p.valorCentavos)});
     } else {
       Object.assign(novo,{status:'nao_identificado',motivo:'Material sem associação no catálogo.'});
@@ -630,6 +630,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   });
   let temporizadorProdutos;
   cliente.addEventListener('input',e => {
+    if(e.target.matches('[name=unidade]'))e.target.dataset.unidadeInferida='false';
     if (e.target.matches('[data-es-cadastro]')) estado.cadastro[e.target.dataset.esCadastro] = e.target.value;
     if (e.target.matches('.es-pesquisar-material')) {
       const campo = e.target, dialog = campo.closest('dialog');

@@ -16,6 +16,7 @@ export function dividirMaterial(item, texto) {
     id: crypto.randomUUID(),
     original: item.original || texto,
     unidade: p.unidade || (!i && item.unidade) || "UN",
+    unidadeInferida: !p.unidade && (!i ? Boolean(item.unidadeInferida) : true),
     produtoId: null,
     status: "nao_identificado",
     precoManualCentavos: null,
@@ -94,7 +95,10 @@ export function conferirLeitura(itens, avisos = [], sinal, arquivos = []) {
       }
       dialog.querySelector(".es-conferencia-corpo").prepend(originais);
     }
-    let rascunho = itens.map((i) => ({ ...i })),
+    let rascunho = itens.map((i) => ({
+        ...i,
+        unidadeInferida: i.unidadeInferida ?? !i.unidade,
+      })),
       concluido = false;
     const area = dialog.querySelector(".es-conferencia-itens"),
       erro = dialog.querySelector(".es-conferencia-erro");
@@ -120,6 +124,9 @@ export function conferirLeitura(itens, avisos = [], sinal, arquivos = []) {
           ...rascunho[i],
           texto,
           quantidade,
+          unidadeInferida:
+            linha.dataset.unidadeEditada !== "true" &&
+            (rascunho[i].unidadeInferida ?? !rascunho[i].unidade),
           unidade:
             linha.querySelector("[data-unidade]").value.trim().toUpperCase() ||
             "UN",
@@ -144,6 +151,9 @@ export function conferirLeitura(itens, avisos = [], sinal, arquivos = []) {
         linha.querySelector("[data-quantidade]").value =
           (item.quantidade ?? 1000) / 1000;
         linha.querySelector("[data-unidade]").value = item.unidade || "UN";
+        linha.querySelector("[data-unidade]").oninput = () => {
+          linha.dataset.unidadeEditada = "true";
+        };
         linha.querySelector("[data-dividir]").onclick = () => {
           try {
             lerCampos();

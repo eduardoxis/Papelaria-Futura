@@ -18,8 +18,8 @@ test('consultas simultâneas, busca, filtros e identificação reaproveitam cat�
   const r=await a.acessar('produtos_pagina',{busca:'Material 00',unidade:'UN'});assert.equal(r.itens.length,5);assert.ok(r.itens.every(p=>p.unidade==='UN'));
   await a.acessar('pesquisar_produtos',{texto:'Material'});assert.equal(a.consultas.length,1);
   const itens=Array.from({length:20},()=>({texto:'Material 000',quantidade:1000}));
-  await a.acessar('identificar',{itens});assert.equal(a.leituras.length,1);
-  await a.acessar('identificar',{itens});assert.equal(a.leituras.length,1);assert.equal(a.consultas.length,1);
+  await a.acessar('identificar',{itens});assert.equal(a.leituras.length,2);
+  await a.acessar('identificar',{itens});assert.equal(a.leituras.length,2);assert.equal(a.consultas.length,1);
 });
 test('atualizar, alteração de produto, troca de conta e erro não deixam cache incorreto',async()=>{
   const a=ambiente(8);await a.acessar('produtos_pagina');

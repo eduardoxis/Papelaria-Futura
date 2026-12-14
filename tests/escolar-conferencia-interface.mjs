@@ -21,6 +21,12 @@ export async function verificarConferencia({ avaliar }) {
     if(window.__leituras.length!==leituras)throw Error('Conferência não deve consultar o catálogo');
     let cancelou=false;const cancelada=conferirLeitura(itens,[]).catch(e=>{cancelou=e.name==='AbortError';});
     document.querySelector('.es-conferencia[open] [data-cancelar]').click();await cancelada;
+    const unidades=conferirLeitura([{texto:'Lápis de cor',quantidade:1000},{texto:'Papel A4',quantidade:1000}],[]);
+    const nova=document.querySelector('.es-conferencia[open]'),campos=nova.querySelectorAll('[data-unidade]');
+    if([...campos].some(c=>c.value!=='UN'))throw Error('Unidade padrão ausente');
+    campos[1].value='UN';campos[1].dispatchEvent(new Event('input',{bubbles:true}));
+    nova.querySelector('[data-importar]').click();const confirmados=await unidades;
+    if(confirmados[0].unidadeInferida!==true||confirmados[1].unidadeInferida!==false)throw Error('Unidade padrão foi confundida com unidade informada');
     return {itens:itens.length,quantidades:itens.map(i=>i.quantidade),cancelou,leituras:window.__leituras.length-leituras};
   })()`);
   assert.equal(r.cancelou, true);

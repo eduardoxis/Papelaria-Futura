@@ -23,6 +23,23 @@ export function normalizar(texto) {
     .replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 
+// Chave de leitura separada dos nomes e das chaves antigas do catálogo.
+function textoReconhecimento(valor){
+  return normalizar(limparNomeMaterial(separarUnidade(valor).texto))
+    .replace(/\b(?:pinceis|pincels)\b/g,'pincel')
+    .replace(/\b(?:plasticas|plasticos)\b/g,'plastico').replace(/\bplastica\b/g,'plastico')
+    .replace(/\bpotes\b/g,'pote').replace(/\bplacas\b/g,'placa')
+    .replace(/\b(?:grandes|pequenos|pequenas|transparentes|finos|finas|grossos|grossas)\b/g,v=>({grandes:'grande',pequenos:'pequeno',pequenas:'pequeno',transparentes:'transparente',finos:'fino',finas:'fina',grossos:'grosso',grossas:'grossa'})[v])
+    .replace(/\b(?:preta|branca|amarela|vermelha|roxa|dourada|alaranjada)\b/g,c=>({preta:'preto',branca:'branco',amarela:'amarelo',vermelha:'vermelho',roxa:'roxo',dourada:'dourado',alaranjada:'alaranjado'})[c])
+    .replace(/\b(?:na|nas|nos|ao|a|o)\b/g,' ').replace(/\bcor (?=azul|preto|branco|amarelo|vermelho|verde|rosa|cinza|laranja|alaranjado)/g,'')
+    .trim().replace(/\s+/g,' ');
+}
+export function chaveAprendizado(texto){
+  const nome=textoReconhecimento(texto);
+  if(!nome)return '';
+  return nome.split(' ').filter(Boolean).sort().join(' ')+'|'+[...caracteristicas(nome)].sort().join('|');
+}
+
 export function centavos(valor) {
   const texto = String(valor ?? '').trim().replace(/^R\$\s*/, '');
   const decimal = texto.includes(',') ? texto.replace(/\.(?=\d{3}(?:\.|,))/g,'').replace(',','.') : texto;
@@ -173,6 +190,10 @@ function termosComparaveis(texto, outro) {
   ));
 }
 function variantesCompativeis(texto, nome) {
+  for(const [a,b] of [['capa dura','capa mole'],['ponta fina','ponta grossa']])if((texto.includes(a)&&nome.includes(b))||(texto.includes(b)&&nome.includes(a)))return false;
+  for(const termo of ['ponta','deposito','glitter','espiral','elastico','tampa','pauta']){
+    if((texto.includes('sem '+termo)&&nome.includes(termo)&&!nome.includes('sem '+termo))||(nome.includes('sem '+termo)&&texto.includes(termo)&&!texto.includes('sem '+termo)))return false;
+  }
   const cores = /\b(?:alaranjado|alaranjada|azul|amarelo|amarela|verde|vermelho|vermelha|preto|preta|branco|branca|rosa|roxo|roxa|laranja|marrom|cinza|prata|dourado|dourada)\b/g;
   const origem = texto.match(cores) || [], destino = nome.match(cores) || [];
   return !origem.length || !destino.length || origem.every(c=>destino.includes(c));
@@ -192,18 +213,19 @@ function edicao(a,b) {
 }
 
 export function ranquear(item, produtos) {
-  let chave = normalizar(separarUnidade(item.texto).texto);
+  let chave = textoReconhecimento(item.texto);
   if (chave.includes('lapis cor')) chave = chave.replace(/\b(\d+) (?:un|unidade|unidades)\b/g,'$1 cor');
   const requeridos = caracteristicas(chave);
   if (!chave) return [];
   return produtos.flatMap((produto) => {
-    const nome = normalizar(separarUnidade(produto.nome).texto);
+    const nome = textoReconhecimento(produto.nome);
     const a = termosComparaveis(chave,nome), b = termosComparaveis(nome,chave);
     if (!caracteristicasCompativeis(requeridos,nome) || !variantesCompativeis(chave,nome)) return [];
     const comuns = a.filter(t => b.includes(t)).length;
     const proximo = a.filter(t => !/^\d/.test(t) && !b.includes(t) && b.some(v => edicao(t,v))).length;
     const pontos = comuns / Math.max(a.length,b.length) + proximo * .65 / Math.max(a.length,b.length);
-    return pontos >= .32 ? [{ id:produto.id, nome:produto.nome, unidade:produto.unidade, pontos }] : [];
+    const cobertura=(comuns+proximo)/a.length;
+    return pontos >= .32 ? [{ id:produto.id, nome:produto.nome, unidade:produto.unidade, pontos, cobertura,erros:proximo }] : [];
   }).sort((a,b) => b.pontos-a.pontos || a.nome.localeCompare(b.nome,'pt-BR')).slice(0,5);
 }
 
@@ -225,12 +247,12 @@ export function converter(item, produto) {
 
 export function identificar(item, produtos, aprendido) {
   const separado = separarUnidade(item.texto);
-  item = {...item,quantidade:item.quantidade ?? 1000,texto:limparNomeMaterial(separado.texto),unidade:item.unidade || separado.unidade};
+  item = {...item,quantidade:item.quantidade ?? 1000,texto:limparNomeMaterial(separado.texto),unidade:item.unidade || separado.unidade,unidadeInferida:separado.unidade?false:item.unidadeInferida};
   const sugestoes = ranquear(item, produtos);
   const produtoAprendido = produtos.find(p => p.id === aprendido);
   const lider = sugestoes[0];
-  const texto = normalizar(item.texto);
-  const nomeLider = lider && normalizar(separarUnidade(lider.nome).texto);
+  const texto = textoReconhecimento(item.texto);
+  const nomeLider = lider && textoReconhecimento(lider.nome);
   const palavras = termosComparaveis(texto,nomeLider || ''), palavrasLider = termosComparaveis(nomeLider || '',texto);
   const restantes = [...palavrasLider];
   // Mesmos termos, inclusive fora de ordem, com no máximo uma letra diferente.
@@ -248,14 +270,16 @@ export function identificar(item, produtos, aprendido) {
   }) && aproximacoes <= 1;
   const embalagemExplicita = nomeLider && (item.unidade === 'FOLHA' || (item.unidade === 'RESMA' && lider.unidade === 'RESMA')) &&
     nomeLider.replace(/\b\d+ folha\b/g,'').trim() === texto;
-  const pontuacaoAlta = lider && (lider.pontos === 1 || equivalente || embalagemExplicita || (lider.pontos >= .5 &&
+  const unicoCompativel=lider&&palavras.length>=2&&lider.cobertura===1&&lider.erros<=1&&lider.pontos>=.45&&caracteristicasCompativeis(caracteristicas(nomeLider),texto)&&sugestoes.filter(s=>s.cobertura===1&&s.erros<=1).length===1;
+  const pontuacaoAlta = lider && (lider.pontos === 1 || equivalente || embalagemExplicita || unicoCompativel || (lider.pontos >= .5 &&
     texto === 'lapis preto' && nomeLider.startsWith('lapis preto hb '))) &&
-    (!sugestoes[1] || lider.pontos - sugestoes[1].pontos >= .15);
+    (unicoCompativel || !sugestoes[1] || lider.pontos - sugestoes[1].pontos >= .15);
   const requisitos = caracteristicas(texto);
-  const aprendizadoCompativel = produtoAprendido && caracteristicasCompativeis(requisitos,normalizar(produtoAprendido.nome)) && variantesCompativeis(texto,normalizar(produtoAprendido.nome));
+  const aprendizadoCompativel = produtoAprendido && caracteristicasCompativeis(requisitos,textoReconhecimento(produtoAprendido.nome)) && variantesCompativeis(texto,textoReconhecimento(produtoAprendido.nome));
   const produto = (aprendizadoCompativel && produtoAprendido) || (pontuacaoAlta ? produtos.find(p => p.id === lider.id) : null);
-  const qtde = produto && converter(item,produto);
-  if (produto && qtde) return { ...item, quantidade:qtde, unidade:produto.unidade, produtoId:produto.id, status:'identificado', sugestoes, motivo:'' };
+  const inferida=item.unidadeInferida===true||!item.unidade;
+  const qtde = produto && (inferida && ['UN','CX','PCT','RESMA','KIT'].includes(produto.unidade)?item.quantidade:converter(item,produto));
+  if (produto && qtde) return { ...item, quantidade:qtde, unidade:produto.unidade, unidadeInferida:false, produtoId:produto.id, status:'identificado', sugestoes, motivo:'' };
   return { ...item, unidade:item.unidade || 'UN', produtoId:null, status:(lider || produto) ? 'confirmar' : 'nao_identificado', sugestoes,
     motivo: !item.quantidade ? 'Quantidade precisa ser confirmada.' : produto ? 'Confirme a quantidade na unidade de venda.' :
       lider ? 'Confirme qual produto corresponde ao texto.' : 'Nenhum produto compatível no cadastro.' };
