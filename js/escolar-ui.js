@@ -1,3 +1,4 @@
+import { mensagemOrcamento } from './mensagem-orcamento.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
 import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
@@ -205,7 +206,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
           <div class="es-acoes">
           ${pendentes.length || estado.avisos.length ? btn('Revisar pendências','pendencias') : ''}
-          ${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
+          ${btn('Enviar ao cliente','enviar-cliente')}${btn('Compartilhar','compartilhar')}${btn('Imprimir','imprimir')}${btn('Nova lista','nova')}
           ${isAdmin && estado.orcamento && !semEdicao ? btn('Atualizar preços do orçamento','reprecificar') + btn('Finalizar','finalizar') + btn('Cancelar orçamento','cancelar-orcamento') : ''}
           ${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}
           ${estado.orcamento ? btn('Excluir orçamento','excluir-orcamento','es-discreto') : ''}</div>
@@ -434,10 +435,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
     renderCliente();
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
-  async function compartilhar() {
+  async function compartilhar(mensagem='') {
     const arquivo = new File([(await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento)).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
     if (navigator.canShare?.({files:[arquivo]})) {
-      try { await navigator.share({files:[arquivo],title:'Orçamento escolar'}); }
+      try { await navigator.share({files:[arquivo],title:'Orçamento escolar',...(mensagem?{text:mensagem}:{})}); }
       catch(e) { if (e.name!=='AbortError') throw e; }
     } else {
       baixar(arquivo,arquivo.name);
@@ -517,6 +518,30 @@ export function iniciarEscolar(isAdmin,endpoint) {
       baixar(pdf.output('blob'),'orcamento-escolar.pdf');
       const pendentes = estado.itens.filter(i => i.status !== 'identificado');
       if (pendentes.length) document.getElementById('es-pendencias')?.focus();
+    },
+    'enviar-cliente':()=>{
+      const dialog=cliente.querySelector('dialog');
+      const mensagem=mensagemOrcamento(estado.cadastro.cliente||estado.orcamento?.cliente);
+      dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Enviar orçamento escolar</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form"><label class="field"><span class="field-label">Mensagem para o cliente</span><textarea class="field-input field-input--plain es-mensagem-cliente" rows="7" maxlength="2000"></textarea></label><p class="es-nota" role="status">Copie a mensagem ou compartilhe junto com o PDF. Confira o destinatário antes de enviar.</p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Fechar</button>'+btn('Copiar mensagem','copiar-mensagem-cliente','btn-secondary')+btn('Compartilhar PDF','compartilhar-mensagem-cliente','btn-primary')+'</footer>';
+      dialog.querySelector('textarea').value=mensagem;dialog.showModal();
+    },
+    'copiar-mensagem-cliente':async()=>{
+      const dialog=cliente.querySelector('dialog'),campo=dialog.querySelector('.es-mensagem-cliente');
+      try{
+        if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponível');
+        await navigator.clipboard.writeText(campo.value);
+        dialog.querySelector('[role="status"]').textContent='Mensagem copiada. Cole na conversa com o cliente.';
+      }catch{
+        campo.focus();campo.select();
+        let copiou=false;try{copiou=document.execCommand('copy');}catch{}
+        if(copiou)dialog.querySelector('[role="status"]').textContent='Mensagem copiada. Cole na conversa com o cliente.';
+        else dialog.querySelector('[role="status"]').textContent='Selecione o texto e copie a mensagem manualmente.';
+      }
+    },
+    'compartilhar-mensagem-cliente':async()=>{
+      const dialog=cliente.querySelector('dialog'),mensagem=dialog.querySelector('.es-mensagem-cliente').value;
+      await compartilhar(mensagem);
+      if(dialog.isConnected&&dialog.open)dialog.querySelector('[role="status"]').textContent='Se o PDF foi baixado, anexe o arquivo e use Copiar mensagem para enviar o texto ao cliente.';
     },
     compartilhar,
     imprimir:async () => {

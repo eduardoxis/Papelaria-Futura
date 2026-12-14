@@ -1,3 +1,4 @@
+import { mensagemOrcamento } from './mensagem-orcamento.js';
 // ============================================================
 // cotacao.js — Mini Excel + CRUD de Cotações
 // ============================================================
@@ -1308,9 +1309,7 @@ async function abrirEnvioCotacaoById(id) {
   }
 }
 async function oferecerEnvioCotacao(cotacao) {
-  const hora = new Date().getHours();
-  const saudacao = hora < 12 ? "bom dia" : hora < 18 ? "boa tarde" : "boa noite";
-  const mensagem = `Oi, ${saudacao}, ${cotacao.cliente}! Tudo bem?\n\nSegue o orçamento em PDF para você conferir. Qualquer dúvida ou ajuste, estamos à disposição!`;
+  const mensagem = mensagemOrcamento(cotacao.cliente);
   const iconeEnvio = nome => {
     const paths = {
       documento: '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h5"/>',

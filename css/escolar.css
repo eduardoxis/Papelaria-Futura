@@ -259,3 +259,5 @@
 .es-conferencia-originais summary {cursor:pointer;font-weight:600;}
 .es-conferencia-originais img {display:block;max-width:100%;height:auto;}
 .es-conferencia-originais iframe {width:100%;height:420px;border:1px solid var(--gray-200);}
+
+.es-mensagem-cliente {width:100%;min-height:160px;resize:vertical;font:inherit;line-height:1.5;}
