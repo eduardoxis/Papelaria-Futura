@@ -1,3 +1,4 @@
+import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
 import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
@@ -54,12 +55,17 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const validade = '28 dias';
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
 
+  const dadosCliente=[orcamento?.cliente || 'Consumidor final'];
+  if(orcamento?.cnpj)dadosCliente.push('CNPJ: '+orcamento.cnpj);
+  if(orcamento?.colegio)dadosCliente.push('COLÉGIO: '+orcamento.colegio);
+  if(orcamento?.turma)dadosCliente.push('TURMA: '+orcamento.turma);
   tabelaPdf({
-    margin:margens, startY:alturaArte(artes[0]) + 5, theme:'grid',
-    body:[['CLIENTE\n' + (orcamento?.cliente || 'Consumidor final') + [orcamento?.colegio,orcamento?.turma].filter(Boolean).map(v => '\n' + v).join('') + '\nCNPJ: ' + (orcamento?.cnpj || '—'),
-      (orcamento?.numero ? 'LISTA Nº ' + orcamento.numero + '\n' : '') + 'EMISSÃO\n' + data({dateStyle:'short'}) + '\nVALIDADE\n' + validade]],
-    styles:{fontSize:10,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
-    columnStyles:{0:{cellWidth:104}},
+    margin:margens,startY:alturaArte(artes[0])+5,theme:'plain',
+    head:[['CLIENTE',orcamento?.numero?'LISTA Nº '+orcamento.numero:'LISTA ESCOLAR']],
+    body:[[dadosCliente.join('\n'),'EMISSÃO: '+data({dateStyle:'short'})+'\nVALIDADE: '+validade]],
+    styles:{fontSize:10,cellPadding:4,textColor:[38,52,76],fillColor:[250,252,255],valign:'top'},
+    headStyles:{fontSize:9,fontStyle:'bold',textColor:azul,fillColor:[239,245,252],cellPadding:{top:3,right:4,bottom:3,left:4}},
+    columnStyles:{0:{cellWidth:112},1:{cellWidth:76}},
   });
 
   const linhas = itens;
@@ -79,12 +85,10 @@ async function pdfOrcamento(itens, avisos, orcamento) {
       4:{cellWidth:22,halign:'center'},5:{cellWidth:32,halign:'right'},6:{cellWidth:36,halign:'right',fontStyle:'bold'}},
   });
 
-  const valorTotal = [parcial ? 'TOTAL PARCIAL' : 'VALOR TOTAL', dinheiro(resumo.totalCentavos)];
-  if (resumo.descontoCentavos) valorTotal.push('Subtotal: ' + dinheiro(resumo.subtotalCentavos), 'Desconto: ' + dinheiro(resumo.descontoCentavos));
-  tabelaPdf({
-    margin:margens, startY:pdf.lastAutoTable.finalY + 6, theme:'grid', rowPageBreak:'avoid',
-    body:[[valorTotal.join('\n'), 'VÁLIDO POR\n' + validade, 'LUZIÂNIA/GO\n' + data({dateStyle:'long'})]],
-    styles:{fontSize:10,textColor:azul,cellPadding:4,lineColor:[190,205,228],fillColor:[247,249,253]},
+  if(resumo.descontoCentavos)tabelaPdf({
+    margin:margens,startY:pdf.lastAutoTable.finalY+4,theme:'plain',rowPageBreak:'avoid',
+    body:[['SUBTOTAL: '+dinheiro(resumo.subtotalCentavos),'DESCONTO: '+dinheiro(resumo.descontoCentavos)]],
+    styles:{fontSize:9,textColor:azul,cellPadding:2},
   });
 
   const legenda = ['Legenda: Em falta = indisponível e fora do total. Preço sem descrição = valor manual ou R$ 0,00 se ficar vazio.'];
@@ -93,6 +97,11 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     margin:margens, startY:pdf.lastAutoTable.finalY + 4, theme:'plain',
     body:legenda.map(linha => [linha]), styles:{fontSize:8,cellPadding:1.2},
   });
+
+  let inicioResumo=pdf.lastAutoTable.finalY+6;
+  if(inicioResumo+24>altura-margens.bottom){pdf.addPage();inicioResumo=margens.top;}
+  desenharResumoEscolar(pdf,{x:margens.left,y:inicioResumo,largura:largura-margens.left-margens.right,
+    total:dinheiro(resumo.totalCentavos),validade,data:data({dateStyle:'long'}),parcial:Boolean(parcial)});
 
   pdf.setPage(1);
   pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');

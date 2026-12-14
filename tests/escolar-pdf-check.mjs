@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {resumir,moeda,limparNomeMaterial} from '../js/escolar-core.js';
+import {desenharResumoEscolar} from '../js/escolar-resumo-pdf.js';
 import {formatarTextoPdf} from '../js/escolar-texto-pdf.js';
 assert.equal(formatarTextoPdf('  lapis\t de cor ,  apontador com deposito '),'LÁPIS DE COR, APONTADOR COM DEPÓSITO');
 assert.equal(formatarTextoPdf('regua  plastica 30cm ;  catalogo ( 50 plasticos )'),'RÉGUA PLÁSTICA 30 CM; CATÁLOGO (50 PLÁSTICOS)');
@@ -21,7 +22,7 @@ for(const arquivo of [process.env.PF_TEST_JSPDF||'../firebase-tests/pdf.js',proc
   vm.runInContext(fs.readFileSync(path.resolve(repo,arquivo),'utf8'),contexto);
 }
 const construtor=contexto.jspdf.jsPDF;
-let imagens=[],tabelas=[];
+let imagens=[],tabelas=[],paineis=[];
 contexto.jspdf.jsPDF=function(){
   const doc=new construtor();
   const adicionar=doc.addImage, tabela=doc.autoTable;
@@ -34,6 +35,7 @@ contexto.Image=class {
   get src(){return this.imagem;}
   async decode(){}
 };
+contexto.desenharResumoEscolar=(doc,opcoes)=>{paineis.push({...opcoes,pagina:doc.internal.getCurrentPageInfo().pageNumber});return desenharResumoEscolar(doc,opcoes);};
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
 contexto.formatarTextoPdf=formatarTextoPdf;
@@ -48,6 +50,8 @@ for(const quantidade of [1,60,150]) {
   const itens=Array.from({length:quantidade},(_,i)=>({nome:'Material de teste '+String(i+1).padStart(3,'0')+(i%3===0?' com descrição completa para conferir a quebra de linhas':''),unidade:'UN',quantidade:2000,valorCentavos:299,subtotalCentavos:598,status:'identificado'}));
   const pdf=await contexto.gerar(itens,[],{numero:100,cliente:'Cliente de teste',criadoEm:'2026-12-08T12:00:00Z'});
   const paginas=pdf.getNumberOfPages();
+  assert.equal(paineis.at(-1).pagina,paginas,'Painel somente na última página');
+  assert.ok(paineis.at(-1).y+24<=pdf.internal.pageSize.getHeight()-6,'Painel deve caber na página');
   assert.equal(imagens.length,2);
   assert.deepEqual(imagens,[{pagina:1,alias:'cabecalho-escolar'},{pagina:paginas,alias:'rodape-escolar'}]);
   if(quantidade===1)assert.equal(paginas,1);else assert.ok(paginas>2);
@@ -60,8 +64,8 @@ await contexto.gerar([
   {texto:'Manual em falta',status:'nao_identificado',quantidade:3000,precoManualCentavos:900,subtotalCentavos:2700,emFalta:true},
   {texto:'Catálogo em falta',status:'identificado',quantidade:1000,valorCentavos:800,subtotalCentavos:800,emFalta:true},
 ],[],{cliente:'Teste de disponibilidade'});
-const total=tabelas.find(t=>t.some(l=>String(l[0]).startsWith('TOTAL PARCIAL')));
-assert.ok(total[0][0].includes(formatarTextoPdf(moeda.format(10))));
+assert.equal(paineis.at(-1).total,moeda.format(10));
+assert.equal(paineis.at(-1).parcial,true);
 console.log('OK PDF ESCOLAR: valores manuais e de catálogo em falta permanecem fora do total.');
 tabelas=[];
 const material={nome:'  lapis  e regua plastica 30cm ',marca:'  Faber-Castell  ',unidade:' un ',quantidade:1000,valorCentavos:125,subtotalCentavos:125,status:'identificado'};
@@ -81,3 +85,12 @@ await contexto.gerar([{...material,nome:'() 1- Caderno 96 folhas (capa dura)',qu
 assert.ok(tabelas.flat(2).includes('CADERNO 96 FOLHAS CAPA DURA'));
 assert.ok(tabelas.some(t=>t.some(l=>l[1]==='CADERNO 96 FOLHAS CAPA DURA'&&l[4]==='1')));
 console.log('OK PDF: nome limpo, características preservadas e quantidade padrão 1.');
+
+const comDesconto=await contexto.gerar([{...material,quantidade:1000,valorCentavos:10000,subtotalCentavos:10000}],[],{...cadastro,numero:15,desconto:{tipo:'real',valor:1500}});
+assert.equal(paineis.at(-1).total,moeda.format(85));
+assert.equal(paineis.at(-1).validade,'28 dias');
+assert.equal(paineis.at(-1).data,'9 de dezembro de 2026');
+assert.equal(paineis.at(-1).pagina,comDesconto.getNumberOfPages());
+assert.ok(tabelas.flat(2).some(t=>t.includes('DESCONTO: R$ 15,00')));
+assert.ok(!tabelas.flat(2).some(t=>t.includes('CNPJ: —')));
+console.log('OK PAINEL: total líquido após desconto, validade, data e dados do cliente organizados.');
