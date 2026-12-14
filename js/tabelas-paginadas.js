@@ -58,7 +58,13 @@ export function iniciarPaginacaoTabelas() {
     candidatos.forEach((corpo) => {
       if (corpo.closest(".pdv-previa,.papel,[data-paginacao-ignorar]")) return;
       const tabela = corpo.closest("table");
-      if (tabela) {
+      const visualAdministrativo = tabela && (tabela.closest('#page-admin') ||
+        (tabela.closest('#modalBody') && document.querySelector('#page-admin.page--active')));
+      if (tabela && !visualAdministrativo) {
+        tabela.removeAttribute('data-pf-registros');
+        tabela.removeAttribute('data-pf-cartoes');
+      }
+      if (visualAdministrativo) {
         tabela.dataset.pfRegistros = "";
         if (tabela.parentElement && !observadas.has(tabela.parentElement)) {
           observadas.add(tabela.parentElement);

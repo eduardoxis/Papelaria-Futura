@@ -10,7 +10,11 @@ export async function verificarPaginacaoTotal({
   const resultado = await avaliar(`(async()=>{
     const checar=(v,m)=>{if(!v)throw Error(m);};
     const esperar=async f=>{for(let n=0;n<250;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+f);};
-    window.fecharModal();window.navegar('admin');document.querySelector('[data-admin-panel="vendas"]').click();
+    window.fecharModal();window.navegar('cotacoes');
+    await esperar(()=>!!document.querySelector('#tabelaCotacoes tbody tr'));
+    await new Promise(r=>setTimeout(r,50));
+    checar(!document.querySelector('#tabelaCotacoes').hasAttribute('data-pf-registros'),'Orçamentos devem preservar o layout original');
+    window.navegar('admin');document.querySelector('[data-admin-panel="vendas"]').click();
     const corpo=()=>document.getElementById('tbodyVendas');
     const linhas=()=>[...corpo().querySelectorAll('tr')];
     const botao=n=>document.querySelector('#tbodyVendasPaginador [data-pag="'+n+'"]');
