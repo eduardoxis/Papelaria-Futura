@@ -15,7 +15,8 @@ const chrome =
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 const paginacaoTotal=process.env.PF_TEST_PAGINACAO_TOTAL==='1';
-const responsivo=process.env.PF_TEST_RESPONSIVO==='1';
+const comissaoLargura=process.env.PF_TEST_COMISSAO_LARGURA==='1';
+const responsivo=process.env.PF_TEST_RESPONSIVO==='1'||comissaoLargura;
 const desconto=process.env.PF_TEST_DESCONTO==='1';
 const comissaoStatus=process.env.PF_TEST_COMISSAO_STATUS==='1';
 const sdk = `
@@ -272,7 +273,8 @@ try {
   if(paginacaoTotal) await (await import("./paginacao-total-interface.mjs")).verificarPaginacaoTotal({avaliar,comando,pausa,pasta});
   if(desconto) await (await import("./orcamento-desconto-interface.mjs")).verificarDesconto({avaliar,comando,pausa,pasta});
   if(comissaoStatus) await (await import("./comissao-status-interface.mjs")).verificarStatusComissao({avaliar,comando,pausa,pasta});
-  if(responsivo) await (await import("./responsividade-interface.mjs")).verificarResponsividade({avaliar,comando,pausa,pasta});
+  if(comissaoLargura) await (await import("./comissao-largura-interface.mjs")).verificarLarguraComissao({avaliar,comando,pausa,pasta});
+  if(responsivo&&!comissaoLargura) await (await import("./responsividade-interface.mjs")).verificarResponsividade({avaliar,comando,pausa,pasta});
   fs.writeFileSync(
     path.join(pasta, "resultado.json"),
     JSON.stringify(resultado, null, 2),

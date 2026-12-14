@@ -662,3 +662,27 @@
     padding-left:20px!important;
   }
 }
+
+/* Larguras reais de cada campo, com espaço restante para cliente e descrição. */
+@media screen {
+  #tableWrapComissao .excel-table {width:100%!important;min-width:960px;table-layout:fixed;}
+  #tableWrapComissao .excel-table :is(th,td) {width:auto!important;min-width:0;box-sizing:border-box;}
+  #tableWrapComissao .excel-table th {padding:12px 8px;white-space:normal;overflow-wrap:normal;word-break:normal;}
+  #tableWrapComissao .excel-table .col-com-data {padding-right:12px!important;}
+  #tableWrapComissao .excel-table .col-com-cat {padding-left:12px!important;}
+  #tableWrapComissao .excel-input {min-width:0;max-width:100%;box-sizing:border-box;}
+  #tableWrapComissao td.col-acao {display:table-cell!important;padding:4px;}
+  #tableWrapComissao td.col-acao > button {display:inline-flex;vertical-align:middle;margin-inline:2px;width:40px;height:36px;}
+}
+@media screen and (max-width:900px) {
+  #tableWrapComissao td.col-acao > button {width:44px;height:44px;}
+  #tableWrapComissao .excel-table,#tableWrapComissao .excel-table tbody {display:block;width:100%!important;min-width:0!important;}
+  #tableWrapComissao .excel-table colgroup {display:none;}
+  #tableWrapComissao .excel-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  #tableWrapComissao .excel-table tbody tr {display:block;border:1px solid var(--gray-200);border-radius:12px;margin-bottom:12px;padding:8px;}
+  #tableWrapComissao .excel-table tbody td {display:block!important;width:100%!important;padding:6px 8px!important;}
+  #tableWrapComissao .excel-table tbody td[data-pf-coluna] {display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;}
+  #tableWrapComissao .excel-table tbody td[data-pf-coluna]::before {content:attr(data-pf-coluna);font-weight:600;color:var(--gray-600);}
+  #tableWrapComissao .excel-table tbody td[data-pf-coluna] > * {grid-column:2;min-width:0;}
+  #tableWrapComissao .excel-table tfoot {display:table;width:100%;}
+}

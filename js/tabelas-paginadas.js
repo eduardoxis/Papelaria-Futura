@@ -56,7 +56,15 @@ export function iniciarPaginacaoTabelas() {
     candidatos.forEach((corpo) => {
       if (corpo.closest(".pdv-previa,.papel,[data-paginacao-ignorar]")) return;
       const tabela = corpo.closest("table");
-      if (tabela && !tabela.querySelector('input:not([type="checkbox"]),textarea,select')) {
+      const editavel = tabela?.querySelector('input:not([type="checkbox"]),textarea,select');
+      if (editavel) {
+        tabela.removeAttribute('data-pf-registros');
+        tabela.removeAttribute('data-pf-cartoes');
+        tabela.querySelectorAll('[data-pf-abrir]').forEach(botao=>botao.remove());
+        const titulos=[...tabela.querySelectorAll('thead tr:last-child th')].map(th=>th.textContent.trim());
+        for(const linha of corpo.children)[...linha.children].forEach((td,i)=>{if(titulos[i]&&td.colSpan===1)td.dataset.pfColuna=titulos[i];});
+      }
+      if (tabela && !editavel) {
         tabela.dataset.pfRegistros = "";
         if (tabela.parentElement && !observadas.has(tabela.parentElement)) {
           observadas.add(tabela.parentElement);
