@@ -101,7 +101,7 @@ function linhasPagamento(c) {
   const linhas = FORMAS_PDV.filter(f => c.pagamentos[f] > 0).map(f => {
     const forma = f === "fiado" && ["Fiado", "Convênio"].includes(c.formaPagamento)
       ? c.formaPagamento
-      : FORMAS_NOMES[f];
+      : f === "outros" && c.formaPagamento === "Top Conta" ? "Top Conta" : FORMAS_NOMES[f];
     return [forma, reais(c.pagamentos[f])];
   });
   if (c.formaPagamento && (c.formaPagamento === "Misto" || !linhas.length)) {

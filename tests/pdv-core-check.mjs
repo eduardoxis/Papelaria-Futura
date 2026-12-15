@@ -10,6 +10,15 @@ const legado=m.dadosComprovante({...v,recebidoCentavos:undefined,trocoCentavos:u
 const moduloPdv = new URL('../js/pdv-core.js', import.meta.url).href;
 const documentos = await import(url(fs.readFileSync(new URL('../js/pdv-documentos.js', import.meta.url), 'utf8').replaceAll('./pdv-core.js', moduloPdv).replaceAll('./loading.js',new URL('../js/loading.js',import.meta.url).href)));
 globalThis.location = { href: 'https://papelaria.test/' };
+const topConta={...v,formaPagamento:'Top Conta',recebidoCentavos:3240,trocoCentavos:0};
+const resumoTop=m.aplicarContribuicao(s,topConta,c);
+assert.equal(resumoTop.resumo.outros,3240);
+assert.equal(resumoTop.resumo.dinheiro,0);
+assert.equal(resumoTop.resumo.fiado,0);
+assert.equal(resumoTop.resumo.comissaoValida,162);
+assert.equal(m.dinheiroEsperado({...s,resumo:resumoTop.resumo}),10000);
+const cupomTop=m.dadosComprovante(topConta,{nome:'Papelaria Futura'},'2026-12-15');
+for(const formato of ['a4','58','80'])assert.match(documentos.htmlComprovante(cupomTop,formato),/Top Conta/);
 const vendaAntiga = { ...v, clienteNome: 'Cliente de teste', cpfCnpj: '00123456789', comprovante: { ...recibo, cliente: 'Cliente de teste', observacao: 'Retirar <na loja>' } };
 delete vendaAntiga.comprovante.cpfCnpj;
 const comprovanteAntigo = documentos.comprovanteDaVenda(vendaAntiga);

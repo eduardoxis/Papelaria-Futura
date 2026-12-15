@@ -69,6 +69,7 @@ export function pagamentosVenda(v) {
     "Cartão de Crédito": "credito",
     Fiado: "fiado",
     Convênio: "fiado",
+    "Top Conta": "outros",
   };
   const p = Object.fromEntries(FORMAS_PDV.map((f) => [f, 0]));
   p[mapa[v.formaPagamento] || "outros"] = totalCentavos(v);

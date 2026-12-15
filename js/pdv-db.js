@@ -257,6 +257,7 @@ export async function salvarVendaPdv(venda, id) {
             "Cartão de Crédito": "Crédito",
             Fiado: "Convênio",
             Convênio: "Convênio",
+            "Top Conta": "Top Conta",
             Misto: "Misto",
           }[v.formaPagamento] || v.formaPagamento,
         vendedor: v.vendedorNome,

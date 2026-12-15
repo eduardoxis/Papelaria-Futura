@@ -29,7 +29,8 @@ const MAPA_CATEGORIA_COMISSAO = {
   "Cartão de Crédito":   "Crédito",
   "Pix":                 "Pix celular",
   "Convênio":            "Convênio",
-  "Fiado":               "Convênio"
+  "Fiado":               "Convênio",
+  "Top Conta":           "Top Conta"
 };
 
 let _usuario = null;

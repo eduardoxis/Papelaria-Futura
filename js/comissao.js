@@ -11,7 +11,7 @@ import {
 } from "./database.js";
 import { temCargo } from "./auth.js";
 
-const CATEGORIAS = ["Dinheiro", "Débito", "Crédito", "Pix celular", "Pix maquininha", "Convênio", "Misto"];
+const CATEGORIAS = ["Dinheiro", "Débito", "Crédito", "Pix celular", "Pix maquininha", "Convênio", "Top Conta", "Misto"];
 import { collection, query, orderBy } from './operacoes-banco.js';
 import { db } from './firebase-config.js';
 import { criarPaginador, montarPaginacao } from './paginacao.js';
