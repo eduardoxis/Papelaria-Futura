@@ -532,7 +532,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     },
     'enviar-cliente':()=>{
       const dialog=cliente.querySelector('dialog');
-      const mensagem=mensagemOrcamento(estado.cadastro.cliente||estado.orcamento?.cliente);
+      const mensagem=mensagemOrcamento(estado.cadastro.cliente||estado.orcamento?.cliente,new Date(),{responsavel:'Carlos',listaEscolar:true});
       dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Enviar orçamento escolar</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form"><label class="field"><span class="field-label">Mensagem para o cliente</span><textarea class="field-input field-input--plain es-mensagem-cliente" rows="7" maxlength="2000"></textarea></label><p class="es-nota" role="status">Copie a mensagem ou compartilhe junto com o PDF. Confira o destinatário antes de enviar.</p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Fechar</button>'+btn('Copiar mensagem','copiar-mensagem-cliente','btn-secondary')+btn('Compartilhar PDF','compartilhar-mensagem-cliente','btn-primary')+'</footer>';
       dialog.querySelector('textarea').value=mensagem;dialog.showModal();
     },

@@ -120,7 +120,7 @@ const campoCliente=root.querySelector('[data-es-cadastro="cliente"]');campoClien
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async texto=>{window.__mensagemCopiada=texto;}}});
 root.querySelector('[data-es="enviar-cliente"]').click();await esperar(()=>dialog().open&&dialog().querySelector('.es-mensagem-cliente'));
 checar(dialog().querySelector('textarea').value.includes('Cliente de teste'),'Mensagem deve usar o cliente');
-checar(dialog().querySelector('textarea').value.includes('Qualquer dúvida ou ajuste, estamos à disposição!'),'Mensagem padrão ausente');
+checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos, da Papelaria Futura.')&&dialog().querySelector('textarea').value.includes('Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'),'Mensagem padrão ausente');
 dialog().querySelector('textarea').value='Mensagem editada para o cliente';dialog().querySelector('[data-es="copiar-mensagem-cliente"]').click();
 await esperar(()=>window.__mensagemCopiada==='Mensagem editada para o cliente');
 checar(!!dialog().querySelector('[data-es="compartilhar-mensagem-cliente"]'),'Compartilhar PDF deve continuar disponível');
