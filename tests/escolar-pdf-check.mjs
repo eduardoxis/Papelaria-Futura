@@ -1,3 +1,4 @@
+import {telefoneNaArte} from '../js/contato-papelaria.js';
 // PDFs reais, com as mesmas artes e bibliotecas usadas no navegador.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,6 +37,7 @@ contexto.Image=class {
   async decode(){}
 };
 contexto.desenharResumoEscolar=(doc,opcoes)=>{paineis.push({...opcoes,pagina:doc.internal.getCurrentPageInfo().pageNumber});return desenharResumoEscolar(doc,opcoes);};
+contexto.telefoneNaArte=telefoneNaArte;
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
 contexto.formatarTextoPdf=formatarTextoPdf;

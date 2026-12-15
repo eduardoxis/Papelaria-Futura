@@ -3,7 +3,7 @@
 // ============================================================
 // Sobe a versão do cache sempre que alterar arquivos estáticos
 // para forçar os usuários a receberem a versão nova.
-const CACHE_VERSION = "pf-cache-listas-acoes-linha-v60";
+const CACHE_VERSION = "pf-cache-telefone-oficial-v61";
 const CACHE_NAME = `papelaria-futura-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -11,6 +11,7 @@ const APP_SHELL = [
   "./js/escolar-texto-pdf.js",
   "./js/escolar-colegios.js",
   "./js/escolar-envio.js",
+  "./js/contato-papelaria.js",
   "./css/responsivo.css",
   "./css/loading.css", "./js/loading.js",
   "./css/animations.css", "./js/utils/intro.js", "./assets/images/logo-intro.webp",

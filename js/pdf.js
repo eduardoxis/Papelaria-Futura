@@ -1,3 +1,4 @@
+import {TELEFONE_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -289,6 +290,8 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       // Fallback: gradiente azul simples caso a imagem não carregue
       gradRect(0, 0, PW, CAB_H, [8, 28, 95], [20, 70, 160]);
     }
+
+    telefoneNaArte(doc,'cotacao',PW);
 
     let Y = CAB_H + 8;
 
@@ -631,7 +634,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     doc.text("@futurapapelaria", PW/2, ROD_Y + 11, { align:"center" });
 
     // WhatsApp
-    doc.text("(61) 99918-4452", PW/6*5, ROD_Y + 11, { align:"center" });
+    doc.text(TELEFONE_PAPELARIA, PW/6*5, ROD_Y + 11, { align:"center" });
 
     // Paginação
     const totalPags = doc.internal.getNumberOfPages();

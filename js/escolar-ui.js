@@ -1,3 +1,4 @@
+import {telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
@@ -106,8 +107,10 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   pdf.setPage(1);
   pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
+  telefoneNaArte(pdf,'escolarCabecalho',largura);
   pdf.setPage(pdf.getNumberOfPages());
   pdf.addImage(artes[1], 'PNG', 0, altura - alturaArte(artes[1]), largura, alturaArte(artes[1]), 'rodape-escolar');
+  telefoneNaArte(pdf,'escolarRodape',largura,altura-alturaArte(artes[1]));
   return pdf;
 }
 
