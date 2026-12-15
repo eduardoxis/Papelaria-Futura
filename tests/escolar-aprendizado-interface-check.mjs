@@ -15,10 +15,12 @@ const servidor = http.createServer((req, res) => {
     "Content-Type",
     p.endsWith(".css") ? "text/css" : "text/javascript",
   );
+  if(p==='/qa-pdf.js'||p==='/qa-table.js')return res.end(fs.readFileSync(path.resolve(repo,p==='/qa-pdf.js'?'../firebase-tests/pdf.js':'../firebase-tests/table.js'),'utf8'));
+  if(p.startsWith('/img/')&&p.endsWith('.png')){const arq=path.resolve(repo,'.'+p);if(!arq.startsWith(repo)){res.statusCode=404;return res.end();}res.setHeader('Content-Type','image/png');return res.end(fs.readFileSync(arq));}
   if (p === "/fixture") {
     res.setHeader("Content-Type", "text/html");
     return res.end(
-      '<!doctype html><link rel="stylesheet" href="/css/loading.css"><div id="page-listas-escolares"></div><div id="page-produtos-escolares"></div><div id="page-orcamentos-escolares"></div>',
+      '<!doctype html><script src="/qa-pdf.js"></script><script src="/qa-table.js"></script><link rel="stylesheet" href="/css/loading.css"><div id="page-listas-escolares"></div><div id="page-produtos-escolares"></div><div id="page-orcamentos-escolares"></div>',
     );
   }
   if(p==='/js/escolar-leitura.js'&&process.env.PF_TEST_FLUXO_CONFERENCIA)return res.end("export const LIMITE_ARQUIVOS=12,LIMITE_BYTES=20000000;export async function tipoArquivo(){return 'image/png';}export async function serializarArquivos(){return [];}export async function lerArquivos(){return {itens:[{texto:'Régua para atividade',quantidade:1000,unidade:'UN'},{texto:'Cadernos 96 folhas',quantidade:4000,unidade:'UN'}],avisos:[]};}");
@@ -98,11 +100,11 @@ try {
   });
   await pausa(300);
   const resultado=await comando('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
-const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+document.getElementById('page-listas-escolares').textContent);};
+const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+document.getElementById('page-listas-escolares').textContent+(document.querySelector('.es-envio-cliente')?.textContent||''));};
 const {criarAcessoEscolar}=await import('/js/escolar-dados.js');const {criarBancoEscolarTeste}=await import('/tests/escolar-sdk-memoria.mjs');
 const b=criarBancoEscolarTeste(0),endpoint=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
 window.__acoesEscolar=[];const {iniciarEscolar}=await import('/js/escolar-ui.js');iniciarEscolar(true,(acao,...args)=>{window.__acoesEscolar.push(acao);if(acao==='associar'&&window.__memoriaSemConfirmacao)return Promise.resolve({});if(acao==='salvar'&&window.__falharOrcamento)return Promise.reject(new Error('Falha de orçamento simulada'));return endpoint(acao,...args);});
-const root=document.getElementById('page-listas-escolares'),dialog=()=>root.querySelector('dialog');
+const root=document.getElementById('page-listas-escolares'),dialog=()=>document.querySelector('.es-envio-cliente[open]')||root.querySelector('dialog');
 root.querySelector('[data-es="adicionar"]').click();await esperar(()=>dialog().open);
 let form=dialog().querySelector('form');checar(form.elements.aprender.checked,'Memorização deve vir marcada');
 form.elements.texto.value='Régua para atividade';form.elements.quantidade.value='2';form.elements.unidade.value='UN';form.elements.precoManual.value='4,50';form.requestSubmit();
@@ -140,7 +142,26 @@ const novaLeitura=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'cliente'}));
 const memorizado=await novaLeitura('identificar',{itens:[{texto:'Novo material que deve ser memorizado',quantidade:1000,unidade:'UN'}]});
 checar(memorizado.itens[0].status==='identificado','A falha do orçamento não deve apagar uma associação já gravada');
 window.__falharOrcamento=false;
-return {memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true,mensagemCliente:true,copiaEditada:true,confirmacaoBancoObrigatoria:true,falhasSemFalsoSucesso:true};
+const outraLista=await endpoint('salvar',{itens:[{texto:'Material exclusivo desta lista',quantidade:1000,unidade:'UN',precoManualCentavos:12345}],cadastro:{cliente:'Cliente selecionado'}});
+document.dispatchEvent(new CustomEvent('navegacao',{detail:{page:'orcamentos-escolares'}}));
+const lista=document.getElementById('page-orcamentos-escolares');
+await esperar(()=>lista.querySelector('[data-es="enviar-salvo"][data-id="'+outraLista.id+'"]')?.getBoundingClientRect().width>0);
+const botaoEnviar=lista.querySelector('[data-es="enviar-salvo"][data-id="'+outraLista.id+'"]');
+checar(botaoEnviar.getBoundingClientRect().width>0,'Enviar precisa estar visível na tabela');
+const editorAntes=root.innerHTML,gravacoesAntes=b.gravacoes.length;
+botaoEnviar.click();await esperar(()=>document.querySelector('.es-envio-cliente[open]'));
+checar(dialog().querySelector('textarea').value.includes('Cliente selecionado'),'Envio deve usar o cliente da linha selecionada');
+checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos'),'Apresentação do Carlos ausente');
+dialog().querySelector('[data-es="copiar-mensagem-cliente"]').click();await esperar(()=>window.__mensagemCopiada.includes('Cliente selecionado'));
+Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+Object.defineProperty(navigator,'share',{configurable:true,value:async dados=>{window.__pdfEnviado={texto:dados.text,pdf:await dados.files[0].text()};}});
+dialog().querySelector('[data-es="compartilhar-mensagem-cliente"]').click();await esperar(()=>window.__pdfEnviado);
+checar(window.__pdfEnviado.texto.includes('Cliente selecionado'),'Texto compartilhado incorreto');
+checar(window.__pdfEnviado.pdf.includes('CLIENTE SELECIONADO')&&window.__pdfEnviado.pdf.includes('123,45'),'PDF deve pertencer à lista selecionada');
+checar(root.innerHTML===editorAntes,'Enviar uma lista salva não deve substituir o editor');
+checar(b.gravacoes.length===gravacoesAntes,'Enviar não deve criar ou alterar orçamentos');
+dialog().querySelector('[data-es="fechar"]').click();await esperar(()=>!document.querySelector('.es-envio-cliente'));
+return {envioNaTabela:true,pdfDaListaSelecionada:true,editorPreservado:true,memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true,mensagemCliente:true,copiaEditada:true,confirmacaoBancoObrigatoria:true,falhasSemFalsoSucesso:true};
 })()`});
 if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
 if(process.env.PF_TEST_FLUXO_CONFERENCIA)await (await import('./escolar-fluxo-conferencia.mjs')).verificarFluxoConferencia(comando);

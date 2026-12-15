@@ -345,7 +345,7 @@
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-child(4) {width:100px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-child(5) {width:110px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-last-child(2) {width:155px!important;}
-  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros]:has([data-es="editar-salvo"]) th:last-child {width:360px!important;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros]:has([data-es="editar-salvo"]) th:last-child {width:390px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] :is(th,td) {vertical-align:middle;padding:12px;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th {white-space:nowrap!important;overflow-wrap:normal;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] td:nth-last-child(2) {padding:12px;}
@@ -366,3 +366,7 @@
   .es-orcamentos-tabela[data-pf-registros] td:first-child :is(.pf-registro-resumo,.pf-registro-resumo strong) {white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;}
   .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {justify-content:flex-start;flex-wrap:wrap!important;}
 }
+
+.es-orcamentos-tabela .btn-action--send {background:#fff7ed;border-color:#fed7aa;color:#c2410c;}
+.es-envio-cliente {padding:0;width:min(620px,calc(100vw - 24px));}
+.es-envio-cliente .modal-footer {flex-wrap:wrap;gap:8px;}

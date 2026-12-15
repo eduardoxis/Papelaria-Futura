@@ -8,7 +8,7 @@ export function prepararDetalhesRegistro(tabela,corpo){
       const resumo=document.createElement('div');resumo.className='pf-registro-resumo';
       resumo.append(...celula.childNodes);celula.append(resumo);
     }
-    if(linha.querySelector('[data-pf-abrir]'))continue;
+    if(tabela.hasAttribute('data-pf-abrir-existente') || linha.querySelector('[data-pf-abrir]'))continue;
     const abrir=document.createElement('button');abrir.type='button';abrir.className='btn-action btn-action--view';
     abrir.dataset.pfAbrir='';abrir.textContent='Abrir';abrir.setAttribute('aria-label','Abrir informações completas do registro');
     abrir.onclick=e=>{e.stopPropagation();mostrar(linha,tabela);};

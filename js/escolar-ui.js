@@ -1,4 +1,4 @@
-import { mensagemOrcamento } from './mensagem-orcamento.js';
+import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
 import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
@@ -446,8 +446,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     renderCliente();
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
-  async function compartilhar(mensagem='') {
-    const arquivo = new File([(await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento)).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+  async function compartilhar(mensagem='',orcamento=null) {
+    const arquivo = new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||estado.orcamento)).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
     if (navigator.canShare?.({files:[arquivo]})) {
       try { await navigator.share({files:[arquivo],title:'Orçamento escolar',...(mensagem?{text:mensagem}:{})}); }
       catch(e) { if (e.name!=='AbortError') throw e; }
@@ -455,6 +455,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
       baixar(arquivo,arquivo.name);
       avisar(cliente,'PDF baixado para compartilhar como anexo.');
     }
+  }
+  async function enviarSalvo(id) {
+    const orcamento=await endpoint('orcamento',{id});
+    abrirEnvioEscolar(orcamento.cliente,mensagem=>compartilhar(mensagem,orcamento));
   }
   function reset() {
     Object.assign(estado,{cadastro:{},arquivos:[],itens:[],avisos:[],orcamento:null,arquivar:false});
@@ -530,30 +534,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const pendentes = estado.itens.filter(i => i.status !== 'identificado');
       if (pendentes.length) document.getElementById('es-pendencias')?.focus();
     },
-    'enviar-cliente':()=>{
-      const dialog=cliente.querySelector('dialog');
-      const mensagem=mensagemOrcamento(estado.cadastro.cliente||estado.orcamento?.cliente,new Date(),{responsavel:'Carlos',listaEscolar:true});
-      dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Enviar orçamento escolar</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form"><label class="field"><span class="field-label">Mensagem para o cliente</span><textarea class="field-input field-input--plain es-mensagem-cliente" rows="7" maxlength="2000"></textarea></label><p class="es-nota" role="status">Copie a mensagem ou compartilhe junto com o PDF. Confira o destinatário antes de enviar.</p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Fechar</button>'+btn('Copiar mensagem','copiar-mensagem-cliente','btn-secondary')+btn('Compartilhar PDF','compartilhar-mensagem-cliente','btn-primary')+'</footer>';
-      dialog.querySelector('textarea').value=mensagem;dialog.showModal();
-    },
-    'copiar-mensagem-cliente':async()=>{
-      const dialog=cliente.querySelector('dialog'),campo=dialog.querySelector('.es-mensagem-cliente');
-      try{
-        if(!navigator.clipboard?.writeText)throw Error('Clipboard indisponível');
-        await navigator.clipboard.writeText(campo.value);
-        dialog.querySelector('[role="status"]').textContent='Mensagem copiada. Cole na conversa com o cliente.';
-      }catch{
-        campo.focus();campo.select();
-        let copiou=false;try{copiou=document.execCommand('copy');}catch{}
-        if(copiou)dialog.querySelector('[role="status"]').textContent='Mensagem copiada. Cole na conversa com o cliente.';
-        else dialog.querySelector('[role="status"]').textContent='Selecione o texto e copie a mensagem manualmente.';
-      }
-    },
-    'compartilhar-mensagem-cliente':async()=>{
-      const dialog=cliente.querySelector('dialog'),mensagem=dialog.querySelector('.es-mensagem-cliente').value;
-      await compartilhar(mensagem);
-      if(dialog.isConnected&&dialog.open)dialog.querySelector('[role="status"]').textContent='Se o PDF foi baixado, anexe o arquivo e use Copiar mensagem para enviar o texto ao cliente.';
-    },
+    'enviar-cliente':()=>abrirEnvioEscolar(estado.cadastro.cliente||estado.orcamento?.cliente,compartilhar),
+    'enviar-salvo':enviarSalvo,
     compartilhar,
     imprimir:async () => {
       const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
@@ -704,13 +686,14 @@ export function iniciarEscolar(isAdmin,endpoint) {
 
   function htmlOrcamentos(registros, historico = false) {
     if (!registros.length) return nota('Nenhum orçamento encontrado.');
-    return `<div class="table-wrap"><table class="data-table es-orcamentos-tabela" ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
+    return `<div class="table-wrap"><table class="data-table es-orcamentos-tabela" data-pf-abrir-existente ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
       <th>Cliente</th><th>Colégio</th><th>Turma</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
         <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
         <td class="col-right td-valor-col"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
         <td><span class="badge ${["Finalizado","Orçamento completo"].includes(o.status) ? "badge--aprovada" : o.status === "Cancelado" ? "badge--recusada" : "badge--expirada"}">${esc(o.status)}</span></td>
         <td class="td-actions-col col-center"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button type="button" class="btn-action btn-action--view" data-es="abrir-orcamento" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>Abrir</button>
+          <button type="button" class="btn-action btn-action--send" data-es="enviar-salvo" ${dados(o.id)} title="Enviar ao cliente" aria-label="Enviar orçamento ao cliente"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M2 4h16v12H2V4zm1 1 7 5 7-5H3zm14 2-7 5-7-5v8h14V7z"/></svg>Enviar</button>
           ${isAdmin ? `<button type="button" class="btn-action btn-action--pdf" data-es="pdf-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg>PDF</button><button type="button" class="btn-action btn-action--edit" data-es="editar-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>Editar</button><button type="button" class="btn-action btn-action--delete" data-es="excluir-salvo" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>Excluir</button>` : ""}</div></td>
       </tr>`).join("")}</tbody></table></div>`;
   }
@@ -957,6 +940,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     renderRegistros();
   });
   acionar(registrosPage,{
+    "enviar-salvo":enviarSalvo,
     "limpar-filtros":() => { registrosPage.querySelector(".es-filtros-registros").reset(); renderRegistros(); },
     "nova-lista":() => {
       if (estado.itens.length && !confirm("Iniciar nova lista e descartar alterações sem salvar?")) return;
