@@ -345,12 +345,12 @@
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-child(4) {width:100px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-child(5) {width:110px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th:nth-last-child(2) {width:155px!important;}
-  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros]:has([data-es="editar-salvo"]) th:last-child {width:390px!important;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros]:has([data-es="editar-salvo"]) th:last-child {width:405px!important;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] :is(th,td) {vertical-align:middle;padding:12px;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] th {white-space:nowrap!important;overflow-wrap:normal;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] td:nth-last-child(2) {padding:12px;}
   :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] .td-actions-col {padding:12px;}
-  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {gap:6px;align-items:center;}
+  :is(#page-orcamentos-escolares,#page-listas-escolares) .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {gap:6px;align-items:center;flex-wrap:nowrap!important;}
 }
 /* Quando as sete colunas não cabem, o cliente ocupa uma linha inteira. */
 @container (max-width:1000px) {
@@ -364,7 +364,8 @@
   .es-orcamentos-tabela[data-pf-registros] tbody :is(td:first-child,td:last-child)::before {display:none!important;}
   .es-orcamentos-tabela[data-pf-registros] tbody :is(td:first-child,td:last-child) > * {grid-column:1;}
   .es-orcamentos-tabela[data-pf-registros] td:first-child :is(.pf-registro-resumo,.pf-registro-resumo strong) {white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;}
-  .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {justify-content:flex-start;flex-wrap:wrap!important;}
+  .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap {justify-content:flex-start;flex-wrap:nowrap!important;gap:4px;max-width:100%;overflow-x:auto;}
+  .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap .btn-action {flex:0 0 auto;padding:5px 6px;}
 }
 
 .es-orcamentos-tabela .btn-action--send {background:#fff7ed;border-color:#fed7aa;color:#c2410c;}
