@@ -1,13 +1,13 @@
 import {mensagemOrcamento} from './mensagem-orcamento.js';
 
-export function abrirEnvioEscolar(cliente,compartilhar) {
+export function abrirEnvioEscolar(cliente,compartilhar,totalCentavos) {
   document.querySelector('.es-envio-cliente[open]')?.close();
   const dialog=document.createElement('dialog');
   dialog.className='es-dialog es-envio-cliente';
   dialog.setAttribute('aria-labelledby','es-envio-titulo');
   dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-envio-titulo">Enviar orçamento escolar ao cliente</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body es-form"><label class="field"><span class="field-label">Mensagem para o cliente</span><textarea class="field-input field-input--plain es-mensagem-cliente" rows="8" maxlength="2000"></textarea></label><p class="es-nota" role="status">Copie a mensagem ou compartilhe junto com o PDF. Confira o destinatário antes de enviar.</p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Fechar</button><button type="button" class="btn-secondary" data-es="copiar-mensagem-cliente">Copiar mensagem</button><button type="button" class="btn-primary" data-es="compartilhar-mensagem-cliente">Compartilhar PDF</button></footer>';
   const campo=dialog.querySelector('textarea'),status=dialog.querySelector('[role=status]');
-  campo.value=mensagemOrcamento(cliente,new Date(),{responsavel:'Carlos',listaEscolar:true});
+  campo.value=mensagemOrcamento(cliente,new Date(),{responsavel:'Carlos',listaEscolar:true,totalCentavos});
   dialog.addEventListener('click',async e=>{
     const botao=e.target.closest('button[data-es]');
     if(!botao || botao.disabled)return;

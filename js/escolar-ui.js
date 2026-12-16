@@ -535,7 +535,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   async function enviarSalvo(id) {
     const orcamento=await endpoint('orcamento',{id});
-    abrirEnvioEscolar(orcamento.cliente,mensagem=>compartilhar(mensagem,orcamento));
+    abrirEnvioEscolar(orcamento.cliente,mensagem=>compartilhar(mensagem,orcamento),orcamento.resumo.totalCentavos);
   }
   function reset() {
     Object.assign(estado,{cadastro:{},arquivos:[],itens:[],avisos:[],orcamento:null,arquivar:false});
@@ -613,7 +613,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const pendentes = estado.itens.filter(i => i.status !== 'identificado');
       if (pendentes.length) document.getElementById('es-pendencias')?.focus();
     },
-    'enviar-cliente':()=>abrirEnvioEscolar(estado.cadastro.cliente||estado.orcamento?.cliente,compartilhar),
+    'enviar-cliente':()=>abrirEnvioEscolar(estado.cadastro.cliente||estado.orcamento?.cliente,compartilhar,resumir(estado.itens,estado.orcamento?.desconto).totalCentavos),
     'enviar-salvo':enviarSalvo,
     compartilhar,
     imprimir:async () => {
