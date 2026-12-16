@@ -265,3 +265,6 @@
 .es-prompt-lista-json {width:min(820px,calc(100vw - 24px));padding:0;}
 .es-prompt-lista-json textarea {width:100%;min-height:300px;resize:vertical;font:12px/1.5 monospace;}
 .es-prompt-lista-json .modal-footer {flex-wrap:wrap;gap:8px;}
+
+.es-observacao-pdf {display:flex;flex-direction:column;gap:6px;margin-top:18px;}
+.es-observacao-pdf textarea {width:100%;min-height:100px;resize:vertical;line-height:1.5;}

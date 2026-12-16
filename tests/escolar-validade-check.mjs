@@ -12,8 +12,9 @@ test('validade padrão de 30 dias, virada do ano e calendário de São Paulo',()
 });
 test('a data escolhida fica no orçamento e sobrevive à reabertura e à atualização de preços',async()=>{
   const b=criarBancoEscolarTeste(0),a=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
-  let o=await a('salvar',{itens:[{texto:'Lápis',quantidade:1000,precoManualCentavos:200}],cadastro:{cliente:'Cliente',validade:'2027-01-23'}});
+  let o=await a('salvar',{itens:[{texto:'Lápis',quantidade:1000,precoManualCentavos:200}],cadastro:{cliente:'Cliente',validade:'2027-01-23',observacao:'Aviso para o cliente\nSegunda linha.'}});
   assert.equal(o.validade,'2027-01-23');
+  assert.equal(o.observacao,'Aviso para o cliente\nSegunda linha.');
   const outra=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
   assert.equal((await outra('orcamento',{id:o.id})).validade,'2027-01-23');
   o=await a('reprecificar',{id:o.id,versao:o.versao});

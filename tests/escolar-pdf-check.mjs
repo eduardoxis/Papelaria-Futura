@@ -107,3 +107,18 @@ const personalizado=await contexto.gerar([material],[],{...cadastro,validade:'20
 assert.equal(paineis.at(-1).validade,'45 dias');
 assert.ok(tabelas.flat(2).some(t=>t.includes('23/01/2027')));
 fs.writeFileSync(path.join(saida,'lista-validade-personalizada.pdf'),Buffer.from(personalizado.output('arraybuffer')));
+
+// Observação digitada e nomes de todos os materiais em falta, inclusive sem catálogo.
+tabelas=[];imagens=[];
+const indisponiveis=Array.from({length:150},(_,i)=>({texto:'MATERIAL EM FALTA '+String(i+1).padStart(3,'0')+' COM CARACTERÍSTICAS E DESCRIÇÃO COMPLETA',status:i%2?'identificado':'nao_identificado',quantidade:1000,unidade:'UN',valorCentavos:999,precoManualCentavos:999,emFalta:true}));
+const notas=await contexto.gerar(indisponiveis,[],{...cadastro,observacao:'Retirada na loja após confirmação.\nEntrar em contato para combinar a entrega.'});
+const caixa=tabelas.at(-1);
+assert.equal(caixa.length,152);
+assert.ok(caixa[0][0].includes('RETIRADA NA LOJA'));
+for(let i=1;i<=150;i++)assert.ok(caixa.some(l=>l[0].includes('MATERIAL EM FALTA '+String(i).padStart(3,'0'))));
+assert.equal(paineis.at(-1).total,moeda.format(0));
+assert.equal(imagens[0].pagina,1);assert.equal(imagens.at(-1).pagina,notas.getNumberOfPages());
+fs.writeFileSync(path.join(saida,'lista-observacoes-longa.pdf'),Buffer.from(notas.output('arraybuffer')));
+const exemplo=await contexto.gerar([{...material,emFalta:false},{texto:'Caneta azul',status:'nao_identificado',quantidade:2_000,unidade:'UN',precoManualCentavos:250,emFalta:true},{...material,nome:'Papel A4 75 g',emFalta:true}],[],{...cadastro,observacao:'Orçamento sujeito à confirmação. Entrar em contato para combinar a retirada.'});
+fs.writeFileSync(path.join(saida,'lista-observacoes.pdf'),Buffer.from(exemplo.output('arraybuffer')));
+console.log('OK OBSERVAÇÕES PDF: texto manual, 150 nomes de materiais em falta, quebra de páginas e total sem itens indisponíveis.');

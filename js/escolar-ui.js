@@ -79,9 +79,9 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     head:[['ITEM','DESCRIÇÃO / PRODUTO','STATUS','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
       const disponibilidade=i.emFalta?'Em falta':'Disponível';
-      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', disponibilidade, '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
+      if (i.status !== 'identificado' && !i.emFalta) return ['', '', disponibilidade, '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
       return [indice + 1, limparNomeMaterial(i.nome || i.texto), disponibilidade, i.unidade || 'UN',
-        qtd(i.quantidade ?? 1000), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
+        qtd(i.quantidade ?? 1000), dinheiro(i.valorCentavos??i.precoManualCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
     styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
     bodyStyles:{fillColor:[235,243,254]},
@@ -105,9 +105,25 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   });
 
   let inicioResumo=pdf.lastAutoTable.finalY+6;
-  if(inicioResumo+24>altura-margens.bottom){pdf.addPage();inicioResumo=margens.top;}
+  if(inicioResumo+24+34>altura-margens.bottom){pdf.addPage();inicioResumo=margens.top;}
   desenharResumoEscolar(pdf,{x:margens.left,y:inicioResumo,largura:largura-margens.left-margens.right,
     total:dinheiro(resumo.totalCentavos),validade,data:data({dateStyle:'long'}),parcial:Boolean(parcial)});
+
+  const observacoes=[];
+  if(orcamento?.observacao?.trim())observacoes.push([orcamento.observacao.trim()]);
+  const faltantes=itens.filter(i=>i.emFalta);
+  if(faltantes.length){
+    observacoes.push(['ITENS EM FALTA:']);
+    for(const item of faltantes)observacoes.push([qtd(item.quantidade??1000)+' '+(item.unidade||'UN')+' - '+limparNomeMaterial(item.nome||item.texto)]);
+  }
+  tabelaPdf({
+    margin:margens,startY:inicioResumo+30,theme:'plain',
+    head:[['OBSERVAÇÕES']],body:observacoes.length?observacoes:[['']],
+    styles:{fontSize:8.5,cellPadding:{top:2,right:5,bottom:2,left:10},textColor:[30,30,30],fillColor:[247,249,252],overflow:'linebreak',minCellHeight:7},
+    headStyles:{fontSize:9,fontStyle:'bold',textColor:azul,fillColor:[247,249,252]},
+    tableLineColor:[220,228,240],tableLineWidth:.35,
+    didDrawCell:d=>{pdf.setFillColor(...azul);pdf.rect(d.cell.x,d.cell.y,1.2,d.cell.height,'F');},
+  });
 
   pdf.setPage(1);
   pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
@@ -209,7 +225,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
               <button class="es-btn es-primario" type="submit">Salvar desconto</button>
             </form>` : ''}
             <div class="cotacao-desconto-resumo"><p><span>Subtotal dos itens</span><strong>${dinheiro(r.subtotalCentavos)}</strong></p><p><span>Desconto aplicado</span><strong>${dinheiro(r.descontoCentavos)}</strong></p><p><span>Total com desconto</span><strong>${dinheiro(r.totalCentavos)}</strong></p></div>
-          </div></section>
+          </div><label class="field es-observacao-pdf"><span class="field-label">Observações para o PDF</span><textarea class="field-input field-input--plain" data-es-cadastro="observacao" maxlength="4000" rows="4" placeholder="Digite a observação para o cliente" ${semEdicao?'readonly':''}>${esc(estado.cadastro.observacao||'')}</textarea></label><p class="es-nota">Os nomes dos materiais em falta também aparecem automaticamente na caixa de observações do PDF.</p></section>
         ${pendentes.length ? `<section class="card" id="es-pendencias" tabindex="-1"><h3 class="card-section-title">Produtos não identificados</h3>
           ${nota('Selecione Revisar para associar um produto do catálogo ou informar um preço manual.')}
           <ul data-paginar-registros class="es-pendencias-lista" aria-label="Materiais pendentes">${pendentes.map(i => `<li><strong>${esc(i.texto)}</strong>${botaoRevisar(i.id,semEdicao)}</li>`).join('')}</ul></section>` : ''}
@@ -247,7 +263,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,problemas.length ? problemas.join(' ') : '',!!problemas.length);
   }
   function alterarInputs(ativo) {
-    cliente.querySelectorAll('button,input').forEach(el => {
+    cliente.querySelectorAll('button,input,select,textarea').forEach(el => {
       if (el.dataset.es!=='cancelar-leitura') {
         if (!ativo && !el.disabled) { el.dataset.esBloqueado=''; el.disabled=true; }
         if (ativo && 'esBloqueado' in el.dataset) { el.disabled=false; delete el.dataset.esBloqueado; }
@@ -277,7 +293,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       inicio=null;
       const sugestoes=new Map(todos.map(i=>[i.id,i.sugestoes]));
       estado.orcamento=salvo;
-      estado.cadastro={cliente:salvo.cliente,colegio:salvo.colegio,turma:salvo.turma,validade:validadeEscolar(salvo)};
+      estado.cadastro={cliente:salvo.cliente,colegio:salvo.colegio,turma:salvo.turma,validade:validadeEscolar(salvo),observacao:salvo.observacao||''};
       estado.itens=salvo.itens.map(i=>({...i,sugestoes:sugestoes.get(i.id)}));
       estado.avisos=salvo.avisos;
       if(resultado.catalogoVazio)avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
@@ -313,7 +329,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     progresso('Conferindo o arquivo JSON');alterarInputs(false);avisar(pagina,'');
     try {
       const itens=await conferirLeitura(leitura.itens,leitura.avisos,sinal);
-      const cadastro=Object.fromEntries(['cliente','colegio','turma','validade'].map(c=>[c,(!nova&&estado.cadastro[c])||leitura.cadastro[c]||(c==='validade'?validadeEscolar():'')]));
+      const cadastro=Object.fromEntries(['cliente','colegio','turma','validade','observacao'].map(c=>[c,(!nova&&estado.cadastro[c])||leitura.cadastro[c]||(c==='validade'?validadeEscolar():'')]));
       await registrarLeitura(itens,leitura.avisos,{cadastro,anexar:!nova},sinal,progresso);
       if(nova){estado.arquivos=[];estado.arquivar=false;window.navegar('listas-escolares');}
       avisar(cliente,'JSON importado e orçamento salvo. Os materiais foram consultados no catálogo.');
@@ -466,7 +482,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   function carregarOrcamento(o) {
     estado.orcamento=o;
-    estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma,validade:validadeEscolar(o)};
+    estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma,validade:validadeEscolar(o),observacao:o.observacao||''};
     estado.itens=o.itens;
     estado.avisos=o.avisos;
     estado.arquivar=false;
@@ -508,7 +524,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
   async function compartilhar(mensagem='',orcamento=null) {
-    const arquivo = new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||{...estado.orcamento,validade:estado.cadastro.validade})).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+    const arquivo = new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||{...estado.orcamento,validade:estado.cadastro.validade,observacao:estado.cadastro.observacao})).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
     if (navigator.canShare?.({files:[arquivo]})) {
       try { await navigator.share({files:[arquivo],title:'Orçamento escolar',...(mensagem?{text:mensagem}:{})}); }
       catch(e) { if (e.name!=='AbortError') throw e; }

@@ -211,7 +211,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       const cadastro = !forcar && corpo.cadastro ? Object.fromEntries(['cliente','colegio','turma']
         .map(campo => [campo,String(corpo.cadastro[campo] ?? '').trim().slice(0,100)])) : {};
       const validade=!forcar&&corpo.cadastro?.validade?validarValidadeEscolar(corpo.cadastro.validade):validadeEscolar(base);
-      tx.update(ref,{...cadastro,validade,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
+      const observacao=!forcar&&corpo.cadastro?.observacao!=null?corpo.cadastro.observacao:(base.observacao||'');
+      if(typeof observacao!=='string'||observacao.length>4000)throw Error('A observação deve ter até 4.000 caracteres.');
+      tx.update(ref,{...cadastro,validade,observacao,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
         (corpo.avisos ?? []).slice(0,40).map(v=>String(v).slice(0,220)),fase:'Em revisão',versao:base.versao+1});
     });
     return lerOrcamento(await obter(ref));
