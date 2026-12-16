@@ -54,6 +54,7 @@ for(const quantidade of [1,60,150]) {
   const itens=Array.from({length:quantidade},(_,i)=>({nome:'Material de teste '+String(i+1).padStart(3,'0')+(i%3===0?' com descrição completa para conferir a quebra de linhas':''),unidade:'UN',quantidade:2000,valorCentavos:299,subtotalCentavos:598,status:'identificado'}));
   const pdf=await contexto.gerar(itens,[],{numero:100,cliente:'Cliente de teste',criadoEm:'2026-12-08T12:00:00Z'});
   const paginas=pdf.getNumberOfPages();
+  assert.ok(tabelas.flat(2).some(t=>t.includes('VENDEDOR: CARLOS EDUARDO - 1006')),'PDF deve identificar o vendedor e seu código');
   assert.equal(paineis.at(-1).pagina,paginas,'Painel somente na última página');
   assert.ok(paineis.at(-1).y+24<=pdf.internal.pageSize.getHeight()-6,'Painel deve caber na página');
   assert.equal(imagens.length,2);

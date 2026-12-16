@@ -62,6 +62,8 @@ export async function verificarJsonEscolar(comando) {
     await esperar(()=>!root.hidden&&root.querySelector('[data-es-cadastro=cliente]').value==='Cliente CVO'&&root.querySelector('.es-progresso')?.hidden);
     checar(root.querySelectorAll('.excel-table tbody tr').length===1,'Importação pelo histórico precisa gerar uma nova lista');
     const validade=root.querySelector('[data-es-cadastro=validade]');
+    const telefone=root.querySelector('[data-es-cadastro=telefone]');
+    telefone.value='(61) 99918-4452';telefone.dispatchEvent(new Event('input',{bubbles:true}));
     const observacao=root.querySelector('[data-es-cadastro=observacao]');
     observacao.value='Minha observação para o cliente';observacao.dispatchEvent(new Event('input',{bubbles:true}));
     validade.value='2027-02-10';validade.dispatchEvent(new Event('input',{bubbles:true}));
@@ -72,6 +74,7 @@ export async function verificarJsonEscolar(comando) {
     [...historico.querySelectorAll('tbody tr')].find(tr=>tr.textContent.includes('Cliente CVO')).querySelector('[data-es="abrir-orcamento"]').click();
     await esperar(()=>!root.hidden&&root.querySelector('[data-es-cadastro=validade]').value==='2027-02-10');
     checar(root.querySelector('[data-es-cadastro=observacao]').value==='Minha observação para o cliente','Observação deve permanecer salva ao reabrir');
+    checar(root.querySelector('[data-es-cadastro=telefone]').value==='(61) 99918-4452','Telefone deve permanecer salvo ao reabrir');
     return true;
   })()`,
   });

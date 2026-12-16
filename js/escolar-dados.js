@@ -1,3 +1,4 @@
+import {validarTelefoneCliente} from './telefone-cliente.js';
 import {validadeEscolar,validarValidadeEscolar} from './escolar-validade.js';
 import {centavos, identificar, MAX_ITENS, normalizar, chaveAprendizado, resumir, subtotalItemEscolar} from './escolar-core.js';
 import {tipoArquivo} from './escolar-leitura.js';
@@ -213,7 +214,8 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       const validade=!forcar&&corpo.cadastro?.validade?validarValidadeEscolar(corpo.cadastro.validade):validadeEscolar(base);
       const observacao=!forcar&&corpo.cadastro?.observacao!=null?corpo.cadastro.observacao:(base.observacao||'');
       if(typeof observacao!=='string'||observacao.length>4000)throw Error('A observação deve ter até 4.000 caracteres.');
-      tx.update(ref,{...cadastro,validade,observacao,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
+      const telefone=validarTelefoneCliente(!forcar&&corpo.cadastro?.telefone!=null?corpo.cadastro.telefone:(base.telefone||''));
+      tx.update(ref,{...cadastro,validade,observacao,telefone,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
         (corpo.avisos ?? []).slice(0,40).map(v=>String(v).slice(0,220)),fase:'Em revisão',versao:base.versao+1});
     });
     return lerOrcamento(await obter(ref));

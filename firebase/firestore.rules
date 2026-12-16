@@ -55,7 +55,7 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/escolar_produtos/$(request.resource.data.produtoId));
     }
     function orcamentoEscolarValido(d) {
-      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao','desconto','numero','colegio','turma','validade','observacao']) &&
+      return d.keys().hasOnly(['dono','cliente','criadoEm','arquivos','itens','tabela','avisos','fase','versao','desconto','numero','colegio','turma','validade','observacao','telefone']) &&
         (!('desconto' in d) || (d.desconto is map && d.desconto.keys().hasOnly(['tipo','valor']) &&
           d.desconto.tipo in ['real','percentual'] && d.desconto.valor is int && d.desconto.valor >= 0 &&
           (d.desconto.tipo == 'real' && d.desconto.valor <= 1000000 || d.desconto.tipo == 'percentual' && d.desconto.valor <= 10000))) &&
@@ -63,6 +63,7 @@ service cloud.firestore {
         d.get('colegio','') is string && d.get('colegio','').size() <= 100 &&
         d.get('turma','') is string && d.get('turma','').size() <= 100 &&
         (!('validade' in d) || (d.validade is string && d.validade.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))) &&
+        d.get('telefone','') is string && d.get('telefone','').size() <= 30 &&
         d.get('observacao','') is string && d.get('observacao','').size() <= 4000 &&
         d.arquivos is list && d.arquivos.size() <= 12 && d.itens is list && d.itens.size() <= 150 &&
         d.avisos is list && d.avisos.size() <= 40 && d.tabela is int && d.tabela >= 1 &&

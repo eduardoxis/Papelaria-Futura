@@ -53,9 +53,12 @@ test('sessões diretas protegem preços, acesso e histórico no Firestore', {ski
     let o=await cliente('salvar',{...inicio,itens:resultado.itens.map(i=>({...i,valorCentavos:1})),
       arquivos:[{nome:'lista.pdf',tipo:'application/pdf',base64:pdf}]});
     assert.equal(o.resumo.totalCentavos,2990);
-    o=await cliente('salvar',{id:o.id,versao:o.versao,itens:o.itens,cadastro:{cliente:'Cliente',validade:'2027-02-10',observacao:'Retirar na loja.'}});
+    o=await cliente('salvar',{id:o.id,versao:o.versao,itens:o.itens,cadastro:{cliente:'Cliente',validade:'2027-02-10',observacao:'Retirar na loja.',telefone:'(61) 99918-4452'}});
     assert.equal((await cliente('orcamento',{id:o.id})).validade,'2027-02-10');
     assert.equal((await cliente('orcamento',{id:o.id})).observacao,'Retirar na loja.');
+    assert.equal((await cliente('orcamento',{id:o.id})).telefone,'(61) 99918-4452');
+    await assertFails(firestore.updateDoc(qRef,{telefone:61999184452,versao:o.versao+1}));
+    await assertFails(firestore.updateDoc(qRef,{telefone:'1'.repeat(31),versao:o.versao+1}));
     await assertFails(firestore.updateDoc(qRef,{observacao:'x'.repeat(4001),versao:o.versao+1}));
     await assertFails(firestore.updateDoc(qRef,{validade:'data inválida',versao:o.versao+1}));
     assert.equal(o.arquivos[0].partes,3);
@@ -70,6 +73,7 @@ test('sessões diretas protegem preços, acesso e histórico no Firestore', {ski
     await equipe('produto_importar',{produtos:[{...produto,valorUnitario:31}],duplicados:'atualizar'});
     assert.equal((await cliente('orcamento',{id})).resumo.totalCentavos,2990);
     o=await equipe('reprecificar',{id,versao:o.versao});
+    assert.equal(o.telefone,'(61) 99918-4452');
     assert.equal(o.resumo.totalCentavos,3100);
     o=await equipe('status',{id,versao:o.versao,status:'Finalizado'});
     assert.equal(o.status,'Finalizado');

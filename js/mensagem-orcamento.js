@@ -9,5 +9,6 @@ export function mensagemOrcamento(cliente,data=new Date(),{responsavel='',listaE
   const valor=Number.isSafeInteger(totalCentavos)&&totalCentavos>=0
     ? '\n\nValor total do orçamento: '+new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(totalCentavos/100)
     : '';
-  return `Oi, ${saudacao}${nome?', '+nome:''}! Tudo bem?\n\n${apresentacao}Segue ${documento} em PDF para você conferir.${valor}${separador}${disponibilidade}`;
+  const vendedor=listaEscolar?'\n\nSe pedirem o código do vendedor no caixa, é só informar 1006, combinado?':'';
+  return `Oi, ${saudacao}${nome?', '+nome:''}! Tudo bem?\n\n${apresentacao}Segue ${documento} em PDF para você conferir.${valor}${vendedor}${separador}${disponibilidade}`;
 }

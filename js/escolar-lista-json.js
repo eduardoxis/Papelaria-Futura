@@ -1,3 +1,4 @@
+import {validarTelefoneCliente} from './telefone-cliente.js';
 import {
   UNIDADES,
   MAX_ITENS,
@@ -13,6 +14,7 @@ export const PROMPT_LISTA_ESCOLAR = `Transforme a lista escolar que vou anexar (
 Formato:
 {
   "cliente": "NOME DO CLIENTE, SE INFORMADO",
+  "telefone": "TELEFONE COM DDD, SE INFORMADO",
   "colegio": "NOME DO COLÉGIO, SE IDENTIFICADO",
   "turma": "TURMA, SE INFORMADA",
   "itens": [
@@ -22,6 +24,7 @@ Formato:
 }
 
 Regras obrigatórias:
+- Preencha "telefone" somente com o número do cliente com DDD, se informado; caso contrário use "". Nunca use o telefone do colégio ou da loja como contato do cliente.
 - Leia cada linha e coluna separadamente. A quantidade pertence somente ao material da mesma linha.
 - Separe produtos diferentes, inclusive exemplos como 1 pincel nº 4 e 1 pincel nº 6.
 - Preserve cor, tamanho, marca, volume, gramatura e número de folhas. Não transforme características em quantidades.
@@ -101,6 +104,7 @@ export function lerListaEscolarJson(texto, { colegio = "" } = {}) {
       throw Error(`O campo ${campo} deve ter até 100 caracteres.`);
     cadastro[campo] = valor.trim();
   }
+  cadastro.telefone=validarTelefoneCliente(objeto.telefone??'');
   const avisos = Array.isArray(objeto.avisos)
     ? objeto.avisos
         .filter((v) => typeof v === "string")
