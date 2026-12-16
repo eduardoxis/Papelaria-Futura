@@ -1,3 +1,4 @@
+import {dadosValidadeEscolar} from '../js/escolar-validade.js';
 import {telefoneNaArte} from '../js/contato-papelaria.js';
 // PDFs reais, com as mesmas artes e bibliotecas usadas no navegador.
 import fs from 'node:fs';
@@ -37,6 +38,7 @@ contexto.Image=class {
   async decode(){}
 };
 contexto.desenharResumoEscolar=(doc,opcoes)=>{paineis.push({...opcoes,pagina:doc.internal.getCurrentPageInfo().pageNumber});return desenharResumoEscolar(doc,opcoes);};
+contexto.dadosValidadeEscolar=dadosValidadeEscolar;
 contexto.telefoneNaArte=telefoneNaArte;
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
@@ -93,9 +95,15 @@ console.log('OK PDF: nome limpo, características preservadas e quantidade padr�
 
 const comDesconto=await contexto.gerar([{...material,quantidade:1000,valorCentavos:10000,subtotalCentavos:10000}],[],{...cadastro,numero:15,desconto:{tipo:'real',valor:1500}});
 assert.equal(paineis.at(-1).total,moeda.format(85));
-assert.equal(paineis.at(-1).validade,'28 dias');
+assert.equal(paineis.at(-1).validade,'30 dias');
 assert.equal(paineis.at(-1).data,'9 de dezembro de 2026');
 assert.equal(paineis.at(-1).pagina,comDesconto.getNumberOfPages());
 assert.ok(tabelas.flat(2).some(t=>t.includes('DESCONTO: R$ 15,00')));
 assert.ok(!tabelas.flat(2).some(t=>t.includes('CNPJ: —')));
 console.log('OK PAINEL: total líquido após desconto, validade, data e dados do cliente organizados.');
+
+tabelas=[];
+const personalizado=await contexto.gerar([material],[],{...cadastro,validade:'2027-01-23'});
+assert.equal(paineis.at(-1).validade,'45 dias');
+assert.ok(tabelas.flat(2).some(t=>t.includes('23/01/2027')));
+fs.writeFileSync(path.join(saida,'lista-validade-personalizada.pdf'),Buffer.from(personalizado.output('arraybuffer')));

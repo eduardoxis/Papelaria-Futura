@@ -1,3 +1,4 @@
+import {validadeEscolar, dadosValidadeEscolar} from './escolar-validade.js';
 import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
 import {telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
@@ -55,7 +56,8 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const resumo = resumir(itens, orcamento?.desconto);
   const emissao = new Date(orcamento?.criadoEm || Date.now());
   const data = (opcoes) => new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', ...opcoes }).format(emissao);
-  const validade = '28 dias';
+  const prazo=dadosValidadeEscolar(orcamento);
+  const validade=prazo.texto;
   const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
 
   const dadosCliente=[orcamento?.cliente || 'Consumidor final'];
@@ -65,7 +67,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   tabelaPdf({
     margin:margens,startY:alturaArte(artes[0])+5,theme:'plain',
     head:[['CLIENTE',orcamento?.numero?'LISTA Nº '+orcamento.numero:'LISTA ESCOLAR']],
-    body:[[dadosCliente.join('\n'),'EMISSÃO: '+data({dateStyle:'short'})+'\nVALIDADE: '+validade]],
+    body:[[dadosCliente.join('\n'),'EMISSÃO: '+data({dateStyle:'short'})+'\nVALIDADE: '+prazo.formatada+' ('+validade+')']],
     styles:{fontSize:10,cellPadding:4,textColor:[38,52,76],fillColor:[250,252,255],valign:'top'},
     headStyles:{fontSize:9,fontStyle:'bold',textColor:azul,fillColor:[239,245,252],cellPadding:{top:3,right:4,bottom:3,left:4}},
     columnStyles:{0:{cellWidth:112},1:{cellWidth:76}},
@@ -162,6 +164,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   const svgVoltar = "<svg aria-hidden=\"true\" viewBox=\"0 0 20 20\" fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z\" clip-rule=\"evenodd\"/></svg>";
   function renderCliente() {
+    if(!estado.cadastro.validade)estado.cadastro.validade=validadeEscolar(estado.orcamento);
     const r = resumir(estado.itens,estado.orcamento?.desconto);
     const semEdicao = !podeEditar();
     const topo = cliente.querySelector('.page-header');
@@ -176,7 +179,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const pendentes = estado.itens.filter(i => i.status !== 'identificado');
     corpo(cliente).innerHTML = `
       ${estado.orcamento ? `<p class="es-referencia">Orçamento ${esc(estado.orcamento.numero ?? estado.orcamento.id)} · ${esc(estado.orcamento.status)}</p>` : ''}
-      <section class="card" aria-label="Dados da lista"><h3 class="card-section-title">Cliente, colégio e turma</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}</div></section>
+      <section class="card" aria-label="Dados da lista"><h3 class="card-section-title">Cliente, colégio e turma</h3><div class="form-grid">${[['cliente','Nome do cliente'],['colegio','Colégio'],['turma','Turma']].map(([campo,rotulo]) => `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao?'readonly':''}></label>`).join('')}<label class="field"><span class="field-label">Validade do orçamento</span><input type="date" class="field-input field-input--plain" data-es-cadastro="validade" value="${esc(estado.cadastro.validade)}" required ${semEdicao?'readonly':''}></label></div></section>
       ${!estado.orcamento ? `<section class="es-painel">
         <div class="es-upload" data-soltar>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
@@ -274,7 +277,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       inicio=null;
       const sugestoes=new Map(todos.map(i=>[i.id,i.sugestoes]));
       estado.orcamento=salvo;
-      estado.cadastro={cliente:salvo.cliente,colegio:salvo.colegio,turma:salvo.turma};
+      estado.cadastro={cliente:salvo.cliente,colegio:salvo.colegio,turma:salvo.turma,validade:validadeEscolar(salvo)};
       estado.itens=salvo.itens.map(i=>({...i,sugestoes:sugestoes.get(i.id)}));
       estado.avisos=salvo.avisos;
       if(resultado.catalogoVazio)avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
@@ -310,7 +313,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     progresso('Conferindo o arquivo JSON');alterarInputs(false);avisar(pagina,'');
     try {
       const itens=await conferirLeitura(leitura.itens,leitura.avisos,sinal);
-      const cadastro=Object.fromEntries(['cliente','colegio','turma'].map(c=>[c,(!nova&&estado.cadastro[c])||leitura.cadastro[c]||'']));
+      const cadastro=Object.fromEntries(['cliente','colegio','turma','validade'].map(c=>[c,(!nova&&estado.cadastro[c])||leitura.cadastro[c]||(c==='validade'?validadeEscolar():'')]));
       await registrarLeitura(itens,leitura.avisos,{cadastro,anexar:!nova},sinal,progresso);
       if(nova){estado.arquivos=[];estado.arquivar=false;window.navegar('listas-escolares');}
       avisar(cliente,'JSON importado e orçamento salvo. Os materiais foram consultados no catálogo.');
@@ -463,7 +466,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   function carregarOrcamento(o) {
     estado.orcamento=o;
-    estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma};
+    estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma,validade:validadeEscolar(o)};
     estado.itens=o.itens;
     estado.avisos=o.avisos;
     estado.arquivar=false;
@@ -505,7 +508,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
   async function compartilhar(mensagem='',orcamento=null) {
-    const arquivo = new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||estado.orcamento)).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+    const arquivo = new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||{...estado.orcamento,validade:estado.cadastro.validade})).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
     if (navigator.canShare?.({files:[arquivo]})) {
       try { await navigator.share({files:[arquivo],title:'Orçamento escolar',...(mensagem?{text:mensagem}:{})}); }
       catch(e) { if (e.name!=='AbortError') throw e; }
@@ -589,7 +592,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
     salvar:() => salvar(),
     pdf:async () => {
-      const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
+      const pdf = await pdfOrcamento(estado.itens,estado.avisos,{...estado.orcamento,validade:estado.cadastro.validade});
       baixar(pdf.output('blob'),'orcamento-escolar.pdf');
       const pendentes = estado.itens.filter(i => i.status !== 'identificado');
       if (pendentes.length) document.getElementById('es-pendencias')?.focus();
@@ -598,7 +601,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     'enviar-salvo':enviarSalvo,
     compartilhar,
     imprimir:async () => {
-      const pdf = await pdfOrcamento(estado.itens,estado.avisos,estado.orcamento);
+      const pdf = await pdfOrcamento(estado.itens,estado.avisos,{...estado.orcamento,validade:estado.cadastro.validade});
       pdf.autoPrint();
       const blob = pdf.output('blob'), url = URL.createObjectURL(blob);
       if (!window.open(url,'_blank')) abrirBlob(blob,'orcamento-escolar.pdf');

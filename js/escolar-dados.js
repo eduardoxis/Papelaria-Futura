@@ -1,3 +1,4 @@
+import {validadeEscolar,validarValidadeEscolar} from './escolar-validade.js';
 import {centavos, identificar, MAX_ITENS, normalizar, chaveAprendizado, resumir, subtotalItemEscolar} from './escolar-core.js';
 import {tipoArquivo} from './escolar-leitura.js';
 
@@ -209,7 +210,8 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       if (desconto && (!['real','percentual'].includes(desconto.tipo) || !Number.isSafeInteger(desconto.valor) || desconto.valor < 0 || desconto.valor > (desconto.tipo === 'percentual' ? 10000 : 1000000))) throw new Error('Desconto inválido.');
       const cadastro = !forcar && corpo.cadastro ? Object.fromEntries(['cliente','colegio','turma']
         .map(campo => [campo,String(corpo.cadastro[campo] ?? '').trim().slice(0,100)])) : {};
-      tx.update(ref,{...cadastro,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
+      const validade=!forcar&&corpo.cadastro?.validade?validarValidadeEscolar(corpo.cadastro.validade):validadeEscolar(base);
+      tx.update(ref,{...cadastro,validade,...(desconto ? {desconto} : {}),itens,tabela,arquivos,avisos:forcar ? base.avisos :
         (corpo.avisos ?? []).slice(0,40).map(v=>String(v).slice(0,220)),fase:'Em revisão',versao:base.versao+1});
     });
     return lerOrcamento(await obter(ref));

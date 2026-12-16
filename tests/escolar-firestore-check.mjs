@@ -53,6 +53,9 @@ test('sessões diretas protegem preços, acesso e histórico no Firestore', {ski
     let o=await cliente('salvar',{...inicio,itens:resultado.itens.map(i=>({...i,valorCentavos:1})),
       arquivos:[{nome:'lista.pdf',tipo:'application/pdf',base64:pdf}]});
     assert.equal(o.resumo.totalCentavos,2990);
+    o=await cliente('salvar',{id:o.id,versao:o.versao,itens:o.itens,cadastro:{cliente:'Cliente',validade:'2027-02-10'}});
+    assert.equal((await cliente('orcamento',{id:o.id})).validade,'2027-02-10');
+    await assertFails(firestore.updateDoc(qRef,{validade:'data inválida',versao:o.versao+1}));
     assert.equal(o.arquivos[0].partes,3);
     await assertFails(firestore.updateDoc(rPreco,{valorCentavos:1}));
     await assertFails(firestore.updateDoc(qRef,{versao:o.versao+1,tabela:2,fase:'Em revisão'}));
