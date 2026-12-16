@@ -772,7 +772,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     return `<div class="table-wrap"><table class="data-table es-orcamentos-tabela" data-pf-abrir-existente ${historico ? 'id="tabelaListasEscolares"' : ""}><thead><tr>
       <th>Cliente</th><th>Colégio</th><th>Turma</th><th class="td-data-col">Data</th><th class="col-right td-valor-col">Valor total</th><th>Status</th><th class="col-center td-actions-col">Ações</th>
       </tr></thead><tbody>${registros.map(o => `<tr>
-        <td><strong>${o.numero ? '#' + o.numero + ' · ' : ''}${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
+        <td><strong>${esc(o.cliente || "—")}</strong></td><td>${esc(o.colegio || "—")}</td><td>${esc(o.turma || "—")}</td><td class="td-data-col">${dataLista.format(new Date(o.criadoEm))}</td>
         <td class="col-right td-valor-col"><strong>${dinheiro(o.resumo.totalCentavos)}</strong></td>
         <td><span class="badge ${["Finalizado","Orçamento completo"].includes(o.status) ? "badge--aprovada" : o.status === "Cancelado" ? "badge--recusada" : "badge--expirada"}">${esc(o.status)}</span></td>
         <td class="td-actions-col col-center"><div class="td-actions-wrap td-actions-wrap--cotacoes"><button type="button" class="btn-action btn-action--view" data-es="abrir-orcamento" ${dados(o.id)}><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>Abrir</button>

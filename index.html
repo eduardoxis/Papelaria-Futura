@@ -1875,7 +1875,6 @@ Minha lista de produtos:
     let tipoOrcamentoAtual = "original";
 
     function navegar(pageId, tipoOrcamento = null) {
-      const paginaSolicitada = pageId;
       pageId = paginasOrcamento[pageId] || pageId;
       if (!document.getElementById(`page-${pageId}`)) return;
       if (tipoOrcamento) tipoOrcamentoAtual = tipoOrcamento;
@@ -1888,16 +1887,23 @@ Minha lista de produtos:
         p.classList.remove("page--active");
       });
 
-      navItems.forEach(n => n.classList.remove("nav-item--active"));
-
       const target = document.getElementById(`page-${pageId}`);
       if (target) {
         target.hidden = false;
         target.classList.add("page--active");
       }
 
-      document.querySelectorAll(`[data-page="${paginaSolicitada}"]`).forEach(el => {
-        if (el.classList.contains("nav-item")) el.classList.add("nav-item--active");
+      const paginaMenu = {
+        "orcamentos-escolares": "listas-escolares",
+        "produtos-escolares": "admin"
+      }[pageId] || (pageId === "cotacoes" ? {
+        original: "cotacoes", fw3: "cotacoes-fw3", avenida: "cotacoes-avenida"
+      }[tipoOrcamentoAtual] || "cotacoes" : pageId);
+      navItems.forEach(el => {
+        const ativo = el.classList.contains("nav-item") && el.dataset.page === paginaMenu;
+        el.classList.toggle("nav-item--active", ativo);
+        if (ativo) el.setAttribute("aria-current", "page");
+        else el.removeAttribute("aria-current");
       });
 
       document.getElementById("topbarTitle").textContent = pageId === "cotacoes"

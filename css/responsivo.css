@@ -1,4 +1,12 @@
 /* Limites de layout compartilhados. Tabelas extensas rolam no próprio quadro. */
+.sidebar-nav .nav-item--active,
+.sidebar-nav .nav-item[aria-current="page"] {
+  background:var(--blue-600);
+  color:var(--white);
+  font-weight:600;
+  box-shadow:inset 3px 0 0 #93c5fd;
+}
+
 .main-wrap,
 .content-area,
 .page,
