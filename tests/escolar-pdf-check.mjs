@@ -61,11 +61,14 @@ for(const quantidade of [1,60,150]) {
   console.log('OK PDF ESCOLAR: '+quantidade+' materiais, '+paginas+' página(s), cabeçalho somente na primeira e rodapé somente na última.');
 }
 tabelas=[];
-await contexto.gerar([
+const disponibilidadePdf=await contexto.gerar([
   {texto:'Disponível',status:'identificado',quantidade:2000,valorCentavos:500,subtotalCentavos:1000},
   {texto:'Manual em falta',status:'nao_identificado',quantidade:3000,precoManualCentavos:900,subtotalCentavos:2700,emFalta:true},
   {texto:'Catálogo em falta',status:'identificado',quantidade:1000,valorCentavos:800,subtotalCentavos:800,emFalta:true},
 ],[],{cliente:'Teste de disponibilidade'});
+const tabelaDisponibilidade=tabelas.find(t=>t.some(l=>l[2]==='DISPONÍVEL'));
+assert.deepEqual(tabelaDisponibilidade.map(l=>l[2]),['DISPONÍVEL','EM FALTA','EM FALTA']);
+fs.writeFileSync(path.join(saida,'lista-status.pdf'),Buffer.from(disponibilidadePdf.output('arraybuffer')));
 assert.equal(paineis.at(-1).total,moeda.format(10));
 assert.equal(paineis.at(-1).parcial,true);
 console.log('OK PDF ESCOLAR: valores manuais e de catálogo em falta permanecem fora do total.');

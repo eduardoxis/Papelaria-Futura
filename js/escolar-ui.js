@@ -74,18 +74,19 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const linhas = itens;
   tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 7, theme:'grid',
-    head:[['ITEM','DESCRIÇÃO / PRODUTO','MARCA','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
+    head:[['ITEM','DESCRIÇÃO / PRODUTO','STATUS','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
     body:linhas.map((i, indice) => {
-      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', '', '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
-      return [indice + 1, limparNomeMaterial(i.nome || i.texto) + (i.emFalta ? '\nEm falta' : ''), i.marca || '—', i.unidade || 'UN',
+      const disponibilidade=i.emFalta?'Em falta':'Disponível';
+      if (i.status !== 'identificado') return ['', i.emFalta ? 'Em falta' : '', disponibilidade, '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
+      return [indice + 1, limparNomeMaterial(i.nome || i.texto), disponibilidade, i.unidade || 'UN',
         qtd(i.quantidade ?? 1000), dinheiro(i.valorCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
     }),
     styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
     bodyStyles:{fillColor:[235,243,254]},
     alternateRowStyles:{fillColor:[244,248,254]},
     headStyles:{fillColor:azul,halign:'center',valign:'middle'},
-    columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:44},2:{cellWidth:19},3:{cellWidth:22,halign:'center'},
-      4:{cellWidth:22,halign:'center'},5:{cellWidth:32,halign:'right'},6:{cellWidth:36,halign:'right',fontStyle:'bold'}},
+    columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:44},2:{cellWidth:25,halign:'center',fontSize:8,cellPadding:2},3:{cellWidth:22,halign:'center'},
+      4:{cellWidth:22,halign:'center'},5:{cellWidth:29,halign:'right'},6:{cellWidth:33,halign:'right',fontStyle:'bold'}},
   });
 
   if(resumo.descontoCentavos)tabelaPdf({
