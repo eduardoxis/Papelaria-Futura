@@ -165,6 +165,7 @@ return {envioNaTabela:true,pdfDaListaSelecionada:true,editorPreservado:true,memo
 })()`});
 if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
 if(process.env.PF_TEST_FLUXO_CONFERENCIA)await (await import('./escolar-fluxo-conferencia.mjs')).verificarFluxoConferencia(comando);
+if(process.env.PF_TEST_LISTA_JSON)await (await import('./escolar-json-interface.mjs')).verificarJsonEscolar(comando);
 console.log('OK MEMORIZAÇÃO/INTERFACE: '+JSON.stringify(resultado.result.value));
 } finally {
   if (ws?.readyState === 1) {

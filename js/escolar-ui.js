@@ -1,3 +1,4 @@
+import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
 import {telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
@@ -140,6 +141,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
   if (isAdmin) {
     montar(produtosPage,'Produtos Escolares','Gerencie os produtos e preços usados nas listas escolares.');
     montar(registrosPage,'Orçamentos Escolares','Acompanhe os orçamentos e revise as pendências.');
+    const cabecalho=registrosPage.querySelector('.page-header'),acoes=document.createElement('div');
+    acoes.className='page-header-actions';
+    acoes.innerHTML=btn('Importar JSON','importar-lista-json','btn-secondary')+btn('Prompt para o GPT','prompt-lista-json','btn-secondary')+'<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar nova lista escolar em JSON" hidden>';
+    acoes.append(cabecalho.lastElementChild);cabecalho.append(acoes);
   }
   const corpo = p => p.querySelector('.es-corpo');
   const acoesLista = () => btn('Escolher arquivos','escolher') + btn('Tirar foto','camera');
@@ -159,7 +164,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const r = resumir(estado.itens,estado.orcamento?.desconto);
     const semEdicao = !podeEditar();
     const topo = cliente.querySelector('.page-header');
-    topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
+    topo.innerHTML = `<div class="page-title-com-voltar">${isAdmin ? '<button type="button" class="btn-icon" aria-label="Voltar para listas salvas" data-es="listas-salvas">'+svgVoltar+'</button>' : ''}<div><h2 class="page-title">${estado.orcamento ? 'Editar lista escolar' : 'Nova lista escolar'}</h2><p class="page-subtitle">Preencha os dados e adicione os materiais</p></div></div><div class="page-header-actions">${semEdicao?'':btn('Importar JSON','importar-lista-json','btn-secondary')}${btn('Prompt para o GPT','prompt-lista-json','btn-secondary')}${isAdmin ? '<button type="button" class="btn-ghost" data-es="listas-salvas">Listas salvas</button>' : ''}${estado.itens.length && !semEdicao ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Salvar','salvar','btn-secondary') : ''}${estado.itens.length ? btn('<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg> Gerar PDF','pdf','btn-primary') : ''}</div>`;
     const linhas = itens => itens.map((i,indice) => [indice+1,
       esc(limparNomeMaterial(i.nome || i.texto)),esc(i.unidade || 'UN'),'<span class="es-quantidade">'+qtd(i.quantidade)+'</span>',!semEdicao && i.status !== 'identificado' ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? '' : dinheiro(i.precoManualCentavos)}">` : dinheiro(i.valorCentavos),i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
       `<span class="es-status ${i.status}">${i.emFalta ? 'Em falta' : statusItem[i.status]}</span>`,
@@ -215,6 +220,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
           ${estado.orcamento ? btn('Excluir orçamento','excluir-orcamento','es-discreto') : ''}</div>
         </section>` : estado.orcamento ? `<section class="es-painel"><div class="es-acoes">${semEdicao?'':btn('Adicionar material','adicionar','es-primario')}${isAdmin && semEdicao ? btn('Reabrir para revisão','reabrir') : ''}${btn('Nova lista','nova')}${btn('Excluir orçamento','excluir-orcamento')}</div></section>` : ''}
       ${!estado.orcamento && !isAdmin ? `<section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn('Carregar histórico','meus')}</div><div class="es-historico"></div></section>` : ''}
+      ${semEdicao?'':'<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar itens da lista escolar em JSON" hidden>'}
       <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
     desenharProgresso();
   }
@@ -244,13 +250,80 @@ export function iniciarEscolar(isAdmin,endpoint) {
       }
     });
   }
+  async function registrarLeitura(itens,avisos,{cadastro,anexar=false},sinal,progresso) {
+    const anteriores=anexar?estado.itens:[],atual=anexar?estado.orcamento:null;
+    if(anteriores.length+itens.length>MAX_ITENS)throw Error('A lista aceita até '+MAX_ITENS+' materiais. Importe menos itens ou crie uma nova lista.');
+    let inicio;
+    try {
+      sinal.throwIfAborted();progresso('Consultando produtos cadastrados');
+      const resultado=await endpoint('identificar',{itens},sinal);
+      sinal.throwIfAborted();
+      const todos=[...anteriores,...resultado.itens];
+      const destino=atual?{id:atual.id,versao:atual.versao}:(inicio=await endpoint('inicio'));
+      sinal.throwIfAborted();progresso('Calculando valores e registrando orçamento');
+      const cancelar=cliente.querySelector('[data-es="cancelar-leitura"]');if(cancelar)cancelar.disabled=true;
+      const alertas=[...new Set([...(anexar?estado.avisos:[]),...avisos])].slice(0,40);
+      let salvo;
+      try {salvo=await endpoint('salvar',{...destino,itens:todos,avisos:alertas,cadastro});}
+      catch(erro){
+        const recuperado=await endpoint('orcamento',{id:destino.id}).catch(()=>null);
+        if(!recuperado || recuperado.versao<=destino.versao || !todos.every(i=>recuperado.itens.some(r=>r.id===i.id)))throw erro;
+        salvo=recuperado;
+      }
+      inicio=null;
+      const sugestoes=new Map(todos.map(i=>[i.id,i.sugestoes]));
+      estado.orcamento=salvo;
+      estado.cadastro={cliente:salvo.cliente,colegio:salvo.colegio,turma:salvo.turma};
+      estado.itens=salvo.itens.map(i=>({...i,sugestoes:sugestoes.get(i.id)}));
+      estado.avisos=salvo.avisos;
+      if(resultado.catalogoVazio)avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
+    }catch(erro){
+      if(inicio)await endpoint('excluir',{id:inicio.id,versao:inicio.versao}).catch(()=>{});
+      throw erro;
+    }
+  }
+  function mostrarPromptListaJson() {
+    document.querySelector('.es-prompt-lista-json[open]')?.close();
+    const dialog=document.createElement('dialog');dialog.className='es-dialog es-prompt-lista-json';
+    dialog.setAttribute('aria-labelledby','es-json-prompt-titulo');
+    dialog.innerHTML='<header class="modal-header"><h2 class="modal-title" id="es-json-prompt-titulo">Prompt para o GPT — Lista escolar</h2><button type="button" class="modal-close" aria-label="Fechar">×</button></header><div class="modal-body"><p>Copie este prompt e envie ao GPT junto com a lista. Depois, baixe o arquivo .json e use Importar JSON aqui.</p><textarea class="field-input field-input--plain" rows="16" readonly aria-label="Prompt da lista escolar"></textarea><p role="status" class="es-nota"></p></div><footer class="modal-footer"><button type="button" class="btn-secondary" data-copiar-prompt>Copiar prompt</button><button type="button" class="btn-ghost" data-fechar-prompt>Fechar</button></footer>';
+    const campo=dialog.querySelector('textarea');campo.value=PROMPT_LISTA_ESCOLAR;
+    dialog.querySelector('.modal-close').onclick=()=>dialog.close();dialog.querySelector('[data-fechar-prompt]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-copiar-prompt]').onclick=async()=>{
+      let copiou=false;
+      try{await navigator.clipboard.writeText(campo.value);copiou=true;}catch{campo.focus();campo.select();try{copiou=document.execCommand('copy');}catch{}}
+      dialog.querySelector('[role=status]').textContent=copiou?'Prompt copiado. Cole no GPT junto com a lista.':'Selecione o texto e copie manualmente.';
+    };
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+  }
+  async function importarListaJson(arquivo,nova=false) {
+    if(estaOcupado())throw Error('Aguarde a operação em andamento.');
+    if(!nova && !podeEditar())throw Error('Reabra o orçamento antes de importar materiais.');
+    if(!/\.json$/i.test(arquivo.name)||arquivo.size>2000000)throw Error('Selecione um arquivo .json de até 2 MB.');
+    const leitura=lerListaEscolarJson(await arquivo.text(),{colegio:nova?'':estado.cadastro.colegio});
+    if(estaOcupado())throw Error('Aguarde a operação em andamento.');
+    if(nova && estado.itens.length && !confirm('Criar uma nova lista a partir do JSON? A edição atual será substituída depois da importação.'))return;
+    const controle=new AbortController(),sinal=controle.signal,pagina=nova?registrosPage:cliente;
+    estado.cancelar=controle;
+    const progresso=(etapa,detalhe='')=>{estado.progresso={etapa,detalhe};desenharProgresso();};
+    progresso('Conferindo o arquivo JSON');alterarInputs(false);avisar(pagina,'');
+    try {
+      const itens=await conferirLeitura(leitura.itens,leitura.avisos,sinal);
+      const cadastro=Object.fromEntries(['cliente','colegio','turma'].map(c=>[c,(!nova&&estado.cadastro[c])||leitura.cadastro[c]||'']));
+      await registrarLeitura(itens,leitura.avisos,{cadastro,anexar:!nova},sinal,progresso);
+      if(nova){estado.arquivos=[];estado.arquivar=false;window.navegar('listas-escolares');}
+      avisar(cliente,'JSON importado e orçamento salvo. Os materiais foram consultados no catálogo.');
+    }catch(erro){
+      if(erro.name!=='AbortError')throw erro;
+      avisar(pagina,'Importação cancelada. A lista anterior foi preservada.');
+    }finally{estado.cancelar=null;estado.progresso=null;renderCliente();}
+  }
   async function gerar() {
     if (!estado.arquivos.length || estaOcupado()) return;
     const controle = new AbortController();
     estado.cancelar = controle;
     const progresso = (etapa,detalhe='') => { estado.progresso = {etapa,detalhe}; desenharProgresso(); };
     const sinal = controle.signal;
-    let inicio;
     avisar(cliente,'');
     progresso('Preparando leitura');
     alterarInputs(false);
@@ -266,28 +339,9 @@ export function iniciarEscolar(isAdmin,endpoint) {
       progresso('Conferindo materiais antes da consulta ao catálogo');
       itens=await conferirLeitura(itens,avisos,sinal,estado.arquivos);
       sinal.throwIfAborted();
-      progresso('Consultando produtos cadastrados');
-      const resultado = await endpoint('identificar',{itens},sinal);
-      sinal.throwIfAborted();
-      inicio=await endpoint('inicio');
-      sinal.throwIfAborted();
-      progresso('Calculando valores e registrando orçamento');
-      cliente.querySelector('[data-es="cancelar-leitura"]').disabled = true;
-      try {
-        estado.orcamento = await endpoint('salvar',{id:inicio.id,versao:inicio.versao,itens:resultado.itens,avisos,cadastro:estado.cadastro});
-      } catch (erro) {
-        const salvo = await endpoint('orcamento',{id:inicio.id}).catch(() => null);
-        if (!salvo || salvo.status === 'Processando') throw erro;
-        estado.orcamento = salvo;
-      }
-      inicio = null;
-      const sugestoes = new Map(resultado.itens.map(i=>[i.id,i.sugestoes]));
-      estado.itens = estado.orcamento.itens.map(i=>({...i,sugestoes:sugestoes.get(i.id)}));
-      estado.avisos = estado.orcamento.avisos;
-      if (resultado.catalogoVazio) avisar(cliente,'O catálogo escolar está vazio. Revise os materiais após o cadastro dos produtos.',true);
+      await registrarLeitura(itens,avisos,{cadastro:estado.cadastro},sinal,progresso);
     } catch (e) {
       if(e.name==='AbortError'&&!sinal.aborted)controle.abort();
-      if (inicio) await endpoint('excluir',{id:inicio.id,versao:inicio.versao}).catch(() => {});
       if (sinal.aborted) avisar(cliente,'Leitura cancelada. Os arquivos estão disponíveis para tentar novamente.');
       else throw e;
     } finally {
@@ -306,7 +360,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       <label class="field"><span class="field-label">Texto do material</span><input class="field-input field-input--plain" name="texto" maxlength="220" required value="${esc(limparNomeMaterial(item?.texto))}" ${semEdicao?'readonly':''}></label>
       <div class="es-campos">
         <label class="field"><span class="field-label">Quantidade</span><input name="quantidade" class="field-input field-input--plain es-quantidade-material" inputmode="decimal" value="${(item?.quantidade ?? 1000)/1000}" ${semEdicao?'readonly':''}></label>
-        <label class="field"><span class="field-label">Unidade da lista</span><input class="field-input field-input--plain" name="unidade" data-unidade-inferida="${item?.unidadeInferida||!item?.unidade?'true':'false'}" maxlength="24" value="${esc(item?.unidade || 'UN')}" ${semEdicao?'readonly':''}></label>
+        <label class="field"><span class="field-label">Unidade da lista</span><select class="field-input field-input--plain" name="unidade" data-unidade-inferida="${item?.unidadeInferida||!item?.unidade?'true':'false'}" ${semEdicao?'disabled':''}>${item?.unidade&&!UNIDADES.includes(item.unidade)?'<option hidden selected value="'+esc(item.unidade)+'">'+esc(item.unidade)+'</option>':''}${UNIDADES.map(u=>'<option value="'+u+'" '+((item?.unidade||'UN')===u?'selected':'')+'>'+u+'</option>').join('')}</select></label>
       </div>
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
@@ -469,6 +523,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'');
   }
   const clienteAcoes = {
+    'importar-lista-json':()=>cliente.querySelector('.es-importar-lista-json')?.click(),
+    'prompt-lista-json':mostrarPromptListaJson,
     'selecionar-produto':(id) => {
       const dialog = cliente.querySelector('dialog');
       if (!id) estado.produtosRevisao = [];
@@ -604,6 +660,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   cliente.addEventListener('change',e => {
     const el=e.target;
+    if(el.matches('.es-importar-lista-json')){const arquivo=el.files[0];el.value='';if(arquivo)executar(cliente,()=>importarListaJson(arquivo));return;}
     if (el.matches('.es-preco-na-linha')) {
       executar(cliente,() => {
         const item = estado.itens.find(i=>i.id===el.dataset.id);
@@ -942,7 +999,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
     evento.preventDefault();
     renderRegistros();
   });
+  registrosPage.addEventListener('change',e=>{
+    if(!e.target.matches('.es-importar-lista-json'))return;
+    const arquivo=e.target.files[0];e.target.value='';if(arquivo)executar(registrosPage,()=>importarListaJson(arquivo,true));
+  });
   acionar(registrosPage,{
+    'importar-lista-json':()=>registrosPage.querySelector('.es-importar-lista-json')?.click(),
+    'prompt-lista-json':mostrarPromptListaJson,
     "enviar-salvo":enviarSalvo,
     "limpar-filtros":() => { registrosPage.querySelector(".es-filtros-registros").reset(); renderRegistros(); },
     "nova-lista":() => {
