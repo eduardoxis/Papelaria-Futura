@@ -53,12 +53,24 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const alturaArte = (arte) => largura * arte.naturalHeight / arte.naturalWidth;
   const margens = { top: 11, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
   const azul = [0,58,151];
+  const linhas = [];
+  for (const item of itens) {
+    const descricao = limparNomeMaterial(item.nome) || limparNomeMaterial(item.texto);
+    const temValorNoTotal = !item.emFalta && item.subtotalCentavos > 0;
+    if (!descricao && !temValorNoTotal) continue;
+    linhas.push({
+      item,
+      descricao: descricao || 'Material sem descrição',
+      preco: item.valorCentavos ?? item.precoManualCentavos,
+    });
+  }
   const resumo = resumir(itens, orcamento?.desconto);
   const emissao = new Date(orcamento?.criadoEm || Date.now());
   const data = (opcoes) => new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', ...opcoes }).format(emissao);
   const prazo=dadosValidadeEscolar(orcamento);
   const validade=prazo.texto;
-  const parcial = avisos.length || resumo.confirmados !== resumo.totalItens;
+  const parcial = avisos.length > 0 ||
+    linhas.some(({item,preco}) => !item.emFalta && !Number.isInteger(preco));
 
   const dadosCliente=[orcamento?.cliente || 'Consumidor final'];
   if(orcamento?.cnpj)dadosCliente.push('CNPJ: '+orcamento.cnpj);
@@ -73,15 +85,13 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     columnStyles:{0:{cellWidth:112},1:{cellWidth:76}},
   });
 
-  const linhas = itens;
-  tabelaPdf({
+  if (linhas.length) tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 7, theme:'grid',
     head:[['ITEM','DESCRIÇÃO / PRODUTO','STATUS','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
-    body:linhas.map((i, indice) => {
-      const disponibilidade=i.emFalta?'Em falta':'Disponível';
-      if (i.status !== 'identificado' && !i.emFalta) return ['', '', disponibilidade, '', '', dinheiro(i.precoManualCentavos ?? 0), ''];
-      return [indice + 1, limparNomeMaterial(i.nome || i.texto), disponibilidade, i.unidade || 'UN',
-        qtd(i.quantidade ?? 1000), dinheiro(i.valorCentavos??i.precoManualCentavos), i.emFalta ? '—' : dinheiro(i.subtotalCentavos)];
+    body:linhas.map(({item,descricao,preco}, indice) => {
+      const disponibilidade = item.emFalta ? 'Em falta' : Number.isInteger(preco) ? 'Disponível' : 'A confirmar';
+      return [indice + 1, descricao, disponibilidade, item.unidade || 'UN',
+        qtd(item.quantidade ?? 1000), dinheiro(preco), item.emFalta ? '—' : dinheiro(item.subtotalCentavos)];
     }),
     styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
     bodyStyles:{fillColor:[235,243,254]},
@@ -97,7 +107,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     styles:{fontSize:9,textColor:azul,cellPadding:2},
   });
 
-  const legenda = ['Legenda: Em falta = indisponível e fora do total. Preço sem descrição = valor manual ou R$ 0,00 se ficar vazio.'];
+  const legenda = ['Legenda: Em falta = indisponível e fora do total. A confirmar = preço pendente.'];
   if (orcamento?.elaboradoPor) legenda.unshift('Elaborado por: ' + orcamento.elaboradoPor);
   if (legenda.length) tabelaPdf({
     margin:margens, startY:pdf.lastAutoTable.finalY + 4, theme:'plain',
@@ -107,14 +117,14 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   let inicioResumo=pdf.lastAutoTable.finalY+6;
   if(inicioResumo+24+34>altura-margens.bottom){pdf.addPage();inicioResumo=margens.top;}
   desenharResumoEscolar(pdf,{x:margens.left,y:inicioResumo,largura:largura-margens.left-margens.right,
-    total:dinheiro(resumo.totalCentavos),validade,data:data({dateStyle:'long'}),parcial:Boolean(parcial)});
+    total:dinheiro(resumo.totalCentavos),validade,data:data({dateStyle:'long'}),parcial});
 
   const observacoes=[];
   if(orcamento?.observacao?.trim())observacoes.push([orcamento.observacao.trim()]);
-  const faltantes=itens.filter(i=>i.emFalta);
+  const faltantes=linhas.filter(({item})=>item.emFalta);
   if(faltantes.length){
     observacoes.push(['ITENS EM FALTA:']);
-    for(const item of faltantes)observacoes.push([qtd(item.quantidade??1000)+' '+(item.unidade||'UN')+' - '+limparNomeMaterial(item.nome||item.texto)]);
+    for(const {item,descricao} of faltantes)observacoes.push([qtd(item.quantidade??1000)+' '+(item.unidade||'UN')+' - '+descricao]);
   }
   tabelaPdf({
     margin:margens,startY:inicioResumo+30,theme:'plain',

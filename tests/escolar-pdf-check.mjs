@@ -29,7 +29,7 @@ contexto.jspdf.jsPDF=function(){
   const doc=new construtor();
   const adicionar=doc.addImage, tabela=doc.autoTable;
   doc.addImage=function(imagem,...args){imagens.push({pagina:doc.internal.getCurrentPageInfo().pageNumber,alias:args[5]});return adicionar.call(this,imagem.src,...args);};
-  doc.autoTable=function(opcoes){tabelas.push(opcoes.body);const r=tabela.call(this,opcoes);assert.ok(doc.lastAutoTable.finalY<=doc.internal.pageSize.getHeight()-opcoes.margin.bottom+.1,'Tabela deve respeitar o espaço reservado ao rodapé');return r;};
+  doc.autoTable=function(opcoes){tabelas.push(Array.from(opcoes.body,linha=>Array.from(linha)));const r=tabela.call(this,opcoes);assert.ok(doc.lastAutoTable.finalY<=doc.internal.pageSize.getHeight()-opcoes.margin.bottom+.1,'Tabela deve respeitar o espaço reservado ao rodapé');return r;};
   return doc;
 };
 contexto.Image=class {
@@ -43,7 +43,7 @@ contexto.telefoneNaArte=telefoneNaArte;
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
 contexto.formatarTextoPdf=formatarTextoPdf;
-contexto.dinheiro=c=>moeda.format(c/100);
+contexto.dinheiro=c=>Number.isInteger(c)?moeda.format(c/100):'—';
 contexto.qtd=q=>(q/1000).toLocaleString('pt-BR');
 const fonte=fs.readFileSync(path.join(repo,'js/escolar-ui.js'),'utf8');
 const inicio=fonte.indexOf('async function pdfOrcamento('),fim=fonte.indexOf('\nexport function iniciarEscolar',inicio);
@@ -73,8 +73,39 @@ const tabelaDisponibilidade=tabelas.find(t=>t.some(l=>l[2]==='DISPONÍVEL'));
 assert.deepEqual(tabelaDisponibilidade.map(l=>l[2]),['DISPONÍVEL','EM FALTA','EM FALTA']);
 fs.writeFileSync(path.join(saida,'lista-status.pdf'),Buffer.from(disponibilidadePdf.output('arraybuffer')));
 assert.equal(paineis.at(-1).total,moeda.format(10));
-assert.equal(paineis.at(-1).parcial,true);
+assert.equal(paineis.at(-1).parcial,false,'Itens em falta já têm sua disponibilidade definida');
 console.log('OK PDF ESCOLAR: valores manuais e de catálogo em falta permanecem fora do total.');
+tabelas=[];
+const itensParaConferir=[
+  {nome:'Papel Contact',status:'identificado',quantidade:1000,valorCentavos:399,subtotalCentavos:399},
+  {texto:'  ',status:'nao_identificado',quantidade:1000,precoManualCentavos:0,subtotalCentavos:0},
+  {nome:'  ',texto:'Lápis de cor',status:'confirmar',quantidade:2000,unidade:'CX'},
+  {texto:'Borracha branca',status:'nao_identificado',quantidade:2000,precoManualCentavos:250,subtotalCentavos:500},
+  {texto:'() —',status:'nao_identificado',emFalta:true},
+  {texto:'Cola Cascorez',status:'nao_identificado',quantidade:1000,precoManualCentavos:3699,emFalta:true}
+];
+const semLinhasVazias=await contexto.gerar(itensParaConferir,[],{cliente:'Teste de linhas vazias'});
+assert.deepEqual(tabelas[1].map(linha=>linha.slice(0,3)),[
+  ['1','PAPEL CONTACT','DISPONÍVEL'],
+  ['2','LÁPIS DE COR','A CONFIRMAR'],
+  ['3','BORRACHA BRANCA','DISPONÍVEL'],
+  ['4','COLA CASCOREZ','EM FALTA']
+]);
+assert.deepEqual(tabelas[1][1].slice(3),['CX','2','—','—']);
+assert.deepEqual(tabelas[1][2].slice(5),['R$ 2,50','R$ 5,00']);
+assert.equal(paineis.at(-1).total,moeda.format(8.99));
+assert.equal(paineis.at(-1).parcial,true);
+assert.equal(tabelas.at(-1).length,2);
+fs.writeFileSync(path.join(saida,'lista-sem-linhas-vazias.pdf'),Buffer.from(semLinhasVazias.output('arraybuffer')));
+console.log('OK PDF ESCOLAR: sem linhas vazias, numeração contínua e materiais pendentes com descrição.');
+tabelas=[];
+const completo=await contexto.gerar(itensParaConferir.map(item=>
+  item.texto==='Lápis de cor'?{...item,precoManualCentavos:0,subtotalCentavos:0}:item
+),[],{cliente:'Teste de lista revisada'});
+assert.deepEqual(tabelas[1][1],['2','LÁPIS DE COR','DISPONÍVEL','CX','2','R$ 0,00','R$ 0,00']);
+assert.equal(paineis.at(-1).parcial,false,'Preço manual e falta de estoque não são pendências');
+assert.equal(paineis.at(-1).total,moeda.format(8.99));
+fs.writeFileSync(path.join(saida,'lista-revisada-sem-linhas-vazias.pdf'),Buffer.from(completo.output('arraybuffer')));
 tabelas=[];
 const material={nome:'  lapis  e regua plastica 30cm ',marca:'  Faber-Castell  ',unidade:' un ',quantidade:1000,valorCentavos:125,subtotalCentavos:125,status:'identificado'};
 const cadastro={cliente:'  Joa\u0303o  São José ',colegio:' Colégio   São  José ',turma:' Pré-escola  ',elaboradoPor:' José  ',criadoEm:'2026-12-09T12:00:00Z'};
