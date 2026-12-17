@@ -116,9 +116,13 @@ export function iniciarPaginacaoTabelas() {
       )
         return;
       const assinatura = linhas[0].textContent;
-      if (!estado) estado = { pagina: 0 };
-      estado.barra?.remove();
-      if (estado.pendente) {
+      const paginaLocal = corpo.dataset.paginacaoLocalPagina;
+      estado?.barra?.remove();
+      if (!estado) {
+        // A tela pode informar de qual página partir ao recriar a tabela.
+        const inicial = Number(paginaLocal);
+        estado = { pagina: Number.isSafeInteger(inicial) && inicial > 0 ? inicial - 1 : 0 };
+      } else if (estado.pendente) {
         estado.pagina =
           linhas.length > estado.linhas.length
             ? estado.pagina + 1
@@ -133,6 +137,10 @@ export function iniciarPaginacaoTabelas() {
       if (fonte) fonte.dataset.pfFontePaginacao = "";
       linhas.forEach((l) => l.removeAttribute("data-pf-pagina-oculta"));
       if (linhas.length <= TAMANHO && !mais) {
+        if (paginaLocal !== undefined) {
+          estado.pagina = 0;
+          corpo.dataset.paginacaoLocalPagina = "1";
+        }
         estado.barra = null;
         return;
       }
@@ -147,6 +155,9 @@ export function iniciarPaginacaoTabelas() {
       function render() {
         const total = Math.max(1, Math.ceil(linhas.length / TAMANHO));
         estado.pagina = Math.min(estado.pagina, total - 1);
+        if (paginaLocal !== undefined) {
+          corpo.dataset.paginacaoLocalPagina = String(estado.pagina + 1);
+        }
         linhas.forEach((l, i) =>
           l.toggleAttribute(
             "data-pf-pagina-oculta",

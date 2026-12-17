@@ -204,7 +204,11 @@ export function iniciarEscolar(isAdmin,endpoint) {
     }
   }
   const svgVoltar = "<svg aria-hidden=\"true\" viewBox=\"0 0 20 20\" fill=\"currentColor\"><path fill-rule=\"evenodd\" d=\"M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z\" clip-rule=\"evenodd\"/></svg>";
-  function renderCliente() {
+  function paginaAtualDosItens() {
+    return cliente.querySelector('.excel-table tbody')?.dataset.paginacaoLocalPagina;
+  }
+
+  function renderCliente(paginaItens = 1) {
     if(!estado.cadastro.validade)estado.cadastro.validade=validadeEscolar(estado.orcamento);
     const r = resumir(estado.itens,estado.orcamento?.desconto);
     const semEdicao = !podeEditar();
@@ -267,6 +271,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       ${!estado.orcamento && !isAdmin ? `<section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn('Carregar histórico','meus')}</div><div class="es-historico"></div></section>` : ''}
       ${semEdicao?'':'<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar itens da lista escolar em JSON" hidden>'}
       <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
+    const corpoItens = cliente.querySelector('.excel-table tbody');
+    if (corpoItens) corpoItens.dataset.paginacaoLocalPagina = String(paginaItens);
     desenharProgresso();
   }
   renderCliente();
@@ -479,7 +485,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     if (antigo) estado.itens = estado.itens.map(i => i.id===antigo.id ? novo : i);
     else estado.itens.push(novo);
     form.closest('dialog').close();
-    renderCliente();
+    renderCliente(paginaAtualDosItens());
     if (memorizar) {
       try {
         if(!await salvar())throw new Error('Aguarde a operação em andamento e salve o orçamento.');
@@ -505,13 +511,13 @@ export function iniciarEscolar(isAdmin,endpoint) {
     dialog.addEventListener('close',() => URL.revokeObjectURL(url),{once:true});
     dialog.showModal();
   }
-  function carregarOrcamento(o) {
+  function carregarOrcamento(o, paginaItens) {
     estado.orcamento=o;
     estado.cadastro={cliente:o.cliente,colegio:o.colegio,turma:o.turma,validade:validadeEscolar(o),observacao:o.observacao||'',telefone:o.telefone||''};
     estado.itens=o.itens;
     estado.avisos=o.avisos;
     estado.arquivar=false;
-    renderCliente();
+    renderCliente(paginaItens);
   }
   function dadosVersao() { return {id:estado.orcamento?.id,versao:estado.orcamento?.versao}; }
 
@@ -523,7 +529,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     try {
       const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
       const salvo=await endpoint('salvar',{...dadosVersao(),itens:estado.itens,avisos:estado.avisos,arquivos,desconto,cadastro:estado.cadastro});
-      carregarOrcamento(salvo);
+      carregarOrcamento(salvo, paginaAtualDosItens());
       if (arquivos.length) estado.arquivos=[];
       avisar(cliente,'Orçamento salvo.');
       return salvo;

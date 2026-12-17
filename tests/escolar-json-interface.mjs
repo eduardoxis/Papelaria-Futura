@@ -75,6 +75,34 @@ export async function verificarJsonEscolar(comando) {
     await esperar(()=>!root.hidden&&root.querySelector('[data-es-cadastro=validade]').value==='2027-02-10');
     checar(root.querySelector('[data-es-cadastro=observacao]').value==='Minha observação para o cliente','Observação deve permanecer salva ao reabrir');
     checar(root.querySelector('[data-es-cadastro=telefone]').value==='(61) 99918-4452','Telefone deve permanecer salvo ao reabrir');
+    window.navegar('orcamentos-escolares');
+    escolher({cliente:'Cliente lista paginada',itens:Array.from({length:61},(_,i)=>({
+      descricao:'Caderno de teste '+(i+1), quantidade:1, unidade:'UN', valorUnitario:5
+    }))},historico);
+    await esperar(()=>document.querySelector('.es-conferencia[open]'));
+    document.querySelector('.es-conferencia [data-importar]').click();
+    const barraItens=()=>root.querySelector('.excel-wrap + [data-paginacao-local-controles]');
+    const primeiroItemVisivel=()=>root.querySelector('.excel-table tbody tr:not([data-pf-pagina-oculta]) td')?.textContent;
+    await esperar(()=>!root.hidden&&barraItens()&&primeiroItemVisivel()==='1');
+    for (const pagina of [2,3]) {
+      barraItens().querySelector('[data-proxima]').click();
+      const primeiroItem=String((pagina-1)*30+1);
+      checar(primeiroItemVisivel()===primeiroItem,'A paginação deve exibir os materiais corretos');
+      root.querySelector('.es-feedback').textContent='';
+      root.querySelector('[data-es="salvar"]').click();
+      await esperar(()=>root.querySelector('.es-feedback').textContent==='Orçamento salvo.'&&barraItens());
+      checar(barraItens().textContent.includes('Página '+pagina+' de 3')&&primeiroItemVisivel()===primeiroItem,
+        'Salvar deve manter os materiais visíveis na página '+pagina);
+    }
+    root.querySelector('.excel-table tbody tr:not([data-pf-pagina-oculta]) [data-es="revisar"]').click();
+    await esperar(()=>root.querySelector('dialog[open] form'));
+    const revisao=root.querySelector('dialog[open] form');
+    revisao.elements.aprender.checked=true;
+    revisao.elements.precoManual.value='5,00';
+    revisao.requestSubmit();
+    await esperar(()=>root.querySelector('.es-feedback').textContent.includes('Orçamento salvo e associação memorizada')&&barraItens());
+    checar(primeiroItemVisivel()==='61'&&barraItens().textContent.includes('Página 3 de 3'),
+      'Salvar pela revisão de um material também deve manter a página');
     return true;
   })()`,
   });
@@ -83,6 +111,6 @@ export async function verificarJsonEscolar(comando) {
       r.exceptionDetails.exception?.description || r.exceptionDetails.text,
     );
   console.log(
-    "OK JSON/INTERFACE: prompt copiado, unidades existentes, validação/conferência antes do banco, cancelamento, preços do catálogo, inclusão sem apagar itens e nova lista CVO pelo histórico.",
+    "OK JSON/INTERFACE: importação, preços, dados salvos e paginação preservada ao salvar nas páginas 2 e 3.",
   );
 }
