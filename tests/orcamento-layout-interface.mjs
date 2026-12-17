@@ -30,7 +30,11 @@ export async function verificarLayoutOrcamentos({avaliar,comando,pausa,pasta}) {
     assert.equal(await avaliar(`!!document.querySelector('#modal .lembrete-layout textarea')`),true);
     await avaliar(`window.fecharModal();document.querySelector('#tbodyCotacoes [data-action="enviar-cliente"]').click()`);
     await pausa(350);
-    assert.equal(await avaliar(`document.querySelector('#envioCotacaoTexto')?.value.includes(${JSON.stringify(r.cliente)})`),true);
+    const mensagem=await avaliar(`document.querySelector('#envioCotacaoTexto')?.value`);
+    assert.ok(mensagem.includes(r.cliente));
+    assert.ok(mensagem.includes(`Me chamo Carlos Eduardo, da Papelaria ${loja}.`));
+    assert.ok(mensagem.replaceAll('\u00a0',' ').includes('O valor total do orçamento é de R$ 10,00.'));
+    assert.ok(mensagem.includes('Se tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!'));
     await avaliar(`window.fecharModal()`);
     await avaliar(`(()=>{const linha=document.querySelector('#tabelaCotacoes tbody tr');window.__envioAcionado=0;linha.querySelector('[data-action="enviar-cliente"]').addEventListener('click',e=>{e.stopImmediatePropagation();window.__envioAcionado++;},{once:true});linha.querySelector('[data-pf-abrir]').click();})()`);
     assert.equal(await avaliar(`!![...document.querySelectorAll('.pf-detalhes-rodape button')].find(b=>b.textContent==='Enviar ao cliente')`),true);

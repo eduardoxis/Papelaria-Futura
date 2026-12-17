@@ -122,7 +122,7 @@ const campoCliente=root.querySelector('[data-es-cadastro="cliente"]');campoClien
 Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async texto=>{window.__mensagemCopiada=texto;}}});
 root.querySelector('[data-es="enviar-cliente"]').click();await esperar(()=>dialog().open&&dialog().querySelector('.es-mensagem-cliente'));
 checar(dialog().querySelector('textarea').value.includes('Cliente de teste'),'Mensagem deve usar o cliente');
-checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos, da Papelaria Futura.')&&dialog().querySelector('textarea').value.includes('Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'),'Mensagem padrão ausente');
+checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos Eduardo, da Papelaria Futura.')&&dialog().querySelector('textarea').value.includes('Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'),'Mensagem padrão ausente');
 dialog().querySelector('textarea').value='Mensagem editada para o cliente';dialog().querySelector('[data-es="copiar-mensagem-cliente"]').click();
 await esperar(()=>window.__mensagemCopiada==='Mensagem editada para o cliente');
 checar(!!dialog().querySelector('[data-es="compartilhar-mensagem-cliente"]'),'Compartilhar PDF deve continuar disponível');
@@ -151,7 +151,7 @@ checar(botaoEnviar.getBoundingClientRect().width>0,'Enviar precisa estar visíve
 const editorAntes=root.innerHTML,gravacoesAntes=b.gravacoes.length;
 botaoEnviar.click();await esperar(()=>document.querySelector('.es-envio-cliente[open]'));
 checar(dialog().querySelector('textarea').value.includes('Cliente selecionado'),'Envio deve usar o cliente da linha selecionada');
-checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos'),'Apresentação do Carlos ausente');
+checar(dialog().querySelector('textarea').value.includes('Me chamo Carlos Eduardo, da Papelaria Futura.'),'Apresentação do Carlos Eduardo ausente');
 checar(dialog().querySelector('textarea').value.includes('Se tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!'),'Mensagem deve oferecer cobrir outro orçamento');
 checar(dialog().querySelector('textarea').value.replaceAll(String.fromCharCode(160),' ').includes('O valor total do orçamento é de R$ 100,00.'),'Mensagem deve incluir o total com desconto e sem itens em falta');
 const telefone=dialog().querySelector('.es-telefone-cliente');

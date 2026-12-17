@@ -89,6 +89,7 @@ export async function verificarDesconto({ avaliar, comando, pausa, pasta }) {
       const id=campo('cotacaoEditandoId').value, salvo=window.__cotacoesTeste.find(c=>c.id===id);
       checar(salvo.desconto.tipo==='percentual'&&salvo.desconto.valor===10&&salvo.valorTotal===97.2&&salvo.subtotal===108&&salvo.itens[0].descontoItem.valor===10&&salvo.itens[0].descontoItem.base==='unitario'&&salvo.itens[0].valorUnitarioLiquido===36,'Gravação perdeu desconto unitário ou total');
       await esperar(()=>campo("envioCotacaoStatus")&&campo("envioCotacaoStatus").textContent!=="Preparando PDF...");
+      checar(campo('envioCotacaoTexto').value.replaceAll(String.fromCharCode(160),' ').includes('O valor total do orçamento é de R$ 97,20.'),'A mensagem deve informar o valor com os descontos de item e geral');
       window.fecharModal();
       await window.abrirCotacaoSomenteLeitura(id);
       checar(campo('cotDescontoTipo').disabled&&campo('cotDescontoValor').disabled,'Visualização permite mudar desconto');
@@ -104,6 +105,7 @@ export async function verificarDesconto({ avaliar, comando, pausa, pasta }) {
       checar(window.__cotacoesTeste.find(c=>c.id===id).valorTotal===93,'Atualização não persistiu reais');
       await esperar(()=>campo('envioCotacaoStatus')!==statusAnterior&&!campo('btnSalvarCotacao').disabled);
       await esperar(()=>campo("envioCotacaoStatus")&&campo("envioCotacaoStatus").textContent!=="Preparando PDF...");
+      checar(campo('envioCotacaoTexto').value.replaceAll(String.fromCharCode(160),' ').includes('O valor total do orçamento é de R$ 93,00.'),'A mensagem deve informar o valor atualizado após editar');
       window.fecharModal();
       const largura=document.documentElement.scrollWidth;
       checar(largura<=innerWidth+2,'Formulário estourou largura da tela: '+largura);

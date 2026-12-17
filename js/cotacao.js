@@ -14,7 +14,7 @@ import { temCargo } from "./auth.js";
 import { startListLoading } from "./loading.js";
 import { montarPaginacao } from "./paginacao.js";
 import { versaoLeituras } from "./operacoes-banco.js";
-import { calcularTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
+import { calcularTotaisOrcamento, calcularItemOrcamento, lerTotaisOrcamento } from "./orcamento-totais.js";
 
 let _usuario      = null;
 let _dadosUsuario = null;
@@ -25,12 +25,14 @@ let _tipoPessoaAtual = "pf"; // "pf" (CPF) ou "pj" (CNPJ) — controla a máscar
 let _tipoOrcamentoAtual = "original";
 
 const TIPOS_ORCAMENTO = {
-  original: { titulo: "Orçamento Futura", singular: "Orçamento Futura" },
-  fw3: { titulo: "Orçamentos FM3", singular: "Orçamento FM3" },
-  avenida: { titulo: "Orçamentos HTL", singular: "Orçamento HTL" }
+  original: { titulo: "Orçamento Futura", singular: "Orçamento Futura", loja: "Papelaria Futura" },
+  fw3: { titulo: "Orçamentos FM3", singular: "Orçamento FM3", loja: "Papelaria FM3" },
+  avenida: { titulo: "Orçamentos HTL", singular: "Orçamento HTL", loja: "Papelaria HTL" }
 };
 
 function normalizarTipoOrcamento(tipo) {
+  if (tipo === "fm3") return "fw3";
+  if (tipo === "htl") return "avenida";
   return TIPOS_ORCAMENTO[tipo] ? tipo : "original";
 }
 
@@ -49,9 +51,8 @@ function configurarTipoOrcamento(tipo) {
   tabela?.querySelectorAll("#tbodyItens td[colspan]").forEach(td => { td.colSpan = semEntrega ? 9 : 10; });
   document.querySelectorAll("[data-titulo-orcamento]").forEach(el => { el.textContent = config.titulo; });
   document.querySelectorAll("[data-subtitulo-orcamento]").forEach(el => {
-    el.textContent = _tipoOrcamentoAtual === "original"
-      ? "Gerencie todos os orçamentos da Papelaria Futura"
-      : `Gerencie os orçamentos da ${_tipoOrcamentoAtual === "fw3" ? "Papelaria FM3" : "Papelaria HTL"}`;
+    const prefixo = _tipoOrcamentoAtual === "original" ? "Gerencie todos os orçamentos" : "Gerencie os orçamentos";
+    el.textContent = `${prefixo} da ${config.loja}`;
   });
   document.querySelectorAll("[data-nova-cotacao-texto]").forEach(el => {
     el.textContent = _tipoOrcamentoAtual === "original" ? "Novo Orçamento Futura" : `Novo ${config.singular}`;
@@ -1310,7 +1311,12 @@ async function abrirEnvioCotacaoById(id) {
   }
 }
 async function oferecerEnvioCotacao(cotacao) {
-  const mensagem = mensagemOrcamento(cotacao.cliente);
+  const modelo = normalizarTipoOrcamento(cotacao.tipoOrcamento);
+  const { totalCentavos } = lerTotaisOrcamento(cotacao);
+  const mensagem = mensagemOrcamento(cotacao.cliente, new Date(), {
+    loja: TIPOS_ORCAMENTO[modelo].loja,
+    totalCentavos,
+  });
   const iconeEnvio = nome => {
     const paths = {
       documento: '<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h5"/>',
@@ -1395,7 +1401,7 @@ async function oferecerEnvioCotacao(cotacao) {
   };
   const status = document.getElementById("envioCotacaoStatus");
   try {
-    const arquivo = await gerarPDF(cotacao, normalizarTipoOrcamento(cotacao.tipoOrcamento), true);
+    const arquivo = await gerarPDF(cotacao, modelo, true);
     if (!arquivo) throw new Error("Não foi possível preparar o PDF. Tente salvar novamente.");
     if (!status.isConnected) return;
     const compartilha = !!navigator.canShare?.({ files: [arquivo] });
