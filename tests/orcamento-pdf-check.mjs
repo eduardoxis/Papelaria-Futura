@@ -197,9 +197,17 @@ try {
       if (modelo === "original") {
         assert.ok(gerado.textos.includes("Desenvolvido por @eduardo_xis"));
         assert.deepEqual(links, [
+          ...(ultimaPagina === 1 ? ["https://wa.me/5561999184452"] : []),
           "https://www.instagram.com/futurapapelaria/",
+          "https://wa.me/5561999184452",
           "https://www.instagram.com/eduardo_xis",
         ]);
+        if (ultimaPagina > 1) {
+          assert.deepEqual(
+            Array.from(gerado.doc.internal.getPageInfo(1).pageContext.annotations, a => a.options?.url),
+            ["https://wa.me/5561999184452"],
+          );
+        }
       } else {
         assert.equal(links.length, 0);
       }
