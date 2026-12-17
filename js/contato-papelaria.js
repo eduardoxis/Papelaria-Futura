@@ -1,4 +1,12 @@
 export const TELEFONE_PAPELARIA = '(61) 99918-4452';
+export const INSTAGRAM_PAPELARIA = {
+  perfil: '@futurapapelaria',
+  url: 'https://www.instagram.com/futurapapelaria/',
+};
+export const CREDITO_DESENVOLVIMENTO = {
+  texto: 'Desenvolvido por @eduardo_xis',
+  url: 'https://www.instagram.com/eduardo_xis',
+};
 
 // O contato fica como texto no PDF, cobrindo o telefone antigo das artes.
 // As posições acompanham a escala das imagens já usadas pelo projeto.

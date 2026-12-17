@@ -189,6 +189,20 @@ try {
         );
       if (caso.endsWith("longo"))
         assert.ok(gerado.doc.internal.getNumberOfPages() > 1);
+      const ultimaPagina = gerado.doc.internal.getNumberOfPages();
+      const links = Array.from(
+        gerado.doc.internal.getPageInfo(ultimaPagina).pageContext.annotations,
+        anotacao => anotacao.options?.url,
+      );
+      if (modelo === "original") {
+        assert.ok(gerado.textos.includes("Desenvolvido por @eduardo_xis"));
+        assert.deepEqual(links, [
+          "https://www.instagram.com/futurapapelaria/",
+          "https://www.instagram.com/eduardo_xis",
+        ]);
+      } else {
+        assert.equal(links.length, 0);
+      }
       const nome = modelo + "-" + caso + ".pdf";
       fs.writeFileSync(
         path.join(pasta, nome),

@@ -1,4 +1,4 @@
-import {TELEFONE_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, TELEFONE_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -631,10 +631,18 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(170, 205, 255);
-    doc.text("@futurapapelaria", PW/2, ROD_Y + 11, { align:"center" });
+    const perfil = INSTAGRAM_PAPELARIA.perfil;
+    doc.textWithLink(perfil, (PW - doc.getTextWidth(perfil)) / 2, ROD_Y + 11, {
+      url: INSTAGRAM_PAPELARIA.url,
+    });
 
     // WhatsApp
     doc.text(TELEFONE_PAPELARIA, PW/6*5, ROD_Y + 11, { align:"center" });
+
+    doc.setFontSize(7);
+    doc.textWithLink(CREDITO_DESENVOLVIMENTO.texto, MX, ROD_Y + ROD_H - 2, {
+      url: CREDITO_DESENVOLVIMENTO.url,
+    });
 
     // Paginação
     const totalPags = doc.internal.getNumberOfPages();

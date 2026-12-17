@@ -1,6 +1,6 @@
 import {validadeEscolar, dadosValidadeEscolar} from './escolar-validade.js';
 import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
-import {telefoneNaArte} from './contato-papelaria.js';
+import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
@@ -147,14 +147,14 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   // Área do ícone e do @ da loja na arte do rodapé, em relação à largura original de 1059 px.
   const escalaRodape = largura / 1059;
   pdf.link(445 * escalaRodape, topoRodape + 49 * escalaRodape, 200 * escalaRodape, 40 * escalaRodape, {
-    url: 'https://www.instagram.com/futurapapelaria/',
+    url: INSTAGRAM_PAPELARIA.url,
   });
-  const credito = 'Desenvolvido por @eduardo_xis';
+  const {texto:credito,url} = CREDITO_DESENVOLVIMENTO;
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(7);
   pdf.setTextColor(255, 255, 255);
   pdf.textWithLink(credito, largura - 4 - pdf.getTextWidth(credito), altura - 2, {
-    url: 'https://www.instagram.com/eduardo_xis/',
+    url,
   });
   return pdf;
 }

@@ -1,5 +1,5 @@
 import {dadosValidadeEscolar} from '../js/escolar-validade.js';
-import {telefoneNaArte} from '../js/contato-papelaria.js';
+import {CREDITO_DESENVOLVIMENTO,INSTAGRAM_PAPELARIA,telefoneNaArte} from '../js/contato-papelaria.js';
 // PDFs reais, com as mesmas artes e bibliotecas usadas no navegador.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,6 +40,8 @@ contexto.Image=class {
 contexto.desenharResumoEscolar=(doc,opcoes)=>{paineis.push({...opcoes,pagina:doc.internal.getCurrentPageInfo().pageNumber});return desenharResumoEscolar(doc,opcoes);};
 contexto.dadosValidadeEscolar=dadosValidadeEscolar;
 contexto.telefoneNaArte=telefoneNaArte;
+contexto.CREDITO_DESENVOLVIMENTO=CREDITO_DESENVOLVIMENTO;
+contexto.INSTAGRAM_PAPELARIA=INSTAGRAM_PAPELARIA;
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
 contexto.formatarTextoPdf=formatarTextoPdf;
@@ -62,7 +64,7 @@ for(const quantidade of [1,60,150]) {
   const links = Array.from(pdf.internal.getPageInfo(paginas).pageContext.annotations, a => a.options?.url);
   assert.deepEqual(links, [
     'https://www.instagram.com/futurapapelaria/',
-    'https://www.instagram.com/eduardo_xis/',
+    'https://www.instagram.com/eduardo_xis',
   ], 'Os dois perfis devem ser clicáveis no rodapé da última página');
   if (paginas > 1) assert.equal(pdf.internal.getPageInfo(1).pageContext.annotations.length, 0);
   if(quantidade===1)assert.equal(paginas,1);else assert.ok(paginas>2);
