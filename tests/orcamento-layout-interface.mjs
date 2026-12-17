@@ -35,6 +35,22 @@ export async function verificarLayoutOrcamentos({avaliar,comando,pausa,pasta}) {
     assert.ok(mensagem.includes(`Me chamo Carlos Eduardo, da Papelaria ${loja}.`));
     assert.ok(mensagem.replaceAll('\u00a0',' ').includes('O valor total do orçamento é de R$ 10,00.'));
     assert.ok(mensagem.includes('Se tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!'));
+    if (modelo === 'original') {
+      const mensagemWhatsApp = await avaliar(`(()=>{
+        let texto='';
+        const abrir=window.open;
+        try {
+          window.open=url=>{texto=new URL(url).searchParams.get('text');};
+          document.getElementById('envioCotacaoTelefone').value='61999990000';
+          document.getElementById('envioCotacaoWhatsTexto').click();
+        } finally {
+          window.open=abrir;
+        }
+        return texto;
+      })()`);
+      assert.ok(mensagemWhatsApp.includes('https://www.instagram.com/futurapapelaria/'));
+      assert.ok(mensagemWhatsApp.includes('https://www.instagram.com/eduardo_xis'));
+    }
     await avaliar(`window.fecharModal()`);
     await avaliar(`(()=>{const linha=document.querySelector('#tabelaCotacoes tbody tr');window.__envioAcionado=0;linha.querySelector('[data-action="enviar-cliente"]').addEventListener('click',e=>{e.stopImmediatePropagation();window.__envioAcionado++;},{once:true});linha.querySelector('[data-pf-abrir]').click();})()`);
     assert.equal(await avaliar(`!![...document.querySelectorAll('.pf-detalhes-rodape button')].find(b=>b.textContent==='Enviar ao cliente')`),true);

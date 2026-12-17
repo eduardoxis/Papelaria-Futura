@@ -165,6 +165,7 @@ await esperar(()=>window.__whatsappAberto.length===1);
 const destino=new URL(window.__whatsappAberto[0][0]);
 checar(destino.hostname==='wa.me'&&destino.pathname==='/5561999184452','WhatsApp deve usar o número do cliente com código do Brasil');
 checar(destino.searchParams.get('text').includes('Cliente selecionado')&&destino.searchParams.get('text').includes('100,00'),'WhatsApp deve incluir a mensagem e o total da lista selecionada');
+checar(destino.searchParams.get('text').includes('https://www.instagram.com/futurapapelaria/')&&destino.searchParams.get('text').includes('https://www.instagram.com/eduardo_xis'),'O WhatsApp da lista deve incluir os dois links do Instagram');
 dialog().querySelector('[data-es="copiar-mensagem-cliente"]').click();await esperar(()=>window.__mensagemCopiada.includes('Cliente selecionado'));
 Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
 Object.defineProperty(navigator,'share',{configurable:true,value:async dados=>{window.__pdfEnviado={texto:dados.text,pdf:await dados.files[0].text()};}});
