@@ -59,7 +59,7 @@ function mostrar(linha,tabela){
   });conteudo.append(lista);dialogo.append(conteudo);
   const rodape=document.createElement('footer');rodape.className='pf-detalhes-rodape';
   const fechar=document.createElement('button');fechar.type='button';fechar.className='btn-primary';fechar.textContent='Fechar';fechar.onclick=()=>dialogo.close();for(const original of linha.querySelectorAll('.cotacao-acoes-extras button')){
-    const acao=document.createElement('button');acao.type='button';acao.className='btn-secondary';acao.textContent=original.textContent.trim();
+    const acao=document.createElement('button');acao.type='button';acao.className='btn-secondary';acao.textContent=original.getAttribute('aria-label')||original.textContent.trim();
     acao.onclick=()=>{dialogo.addEventListener('close',()=>original.click(),{once:true});dialogo.close();};rodape.append(acao);
   }
   rodape.append(fechar);dialogo.append(rodape);

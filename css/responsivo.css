@@ -329,18 +329,25 @@
 }
 
 /* Orçamentos: status separado das ações, conforme o padrão compacto. */
-#tabelaCotacoes .cotacao-acoes-extras {display:none;}
+#tabelaCotacoes .cotacao-acoes-extras {display:contents;}
+#tabelaCotacoes .cotacao-acoes-extras .btn-action {
+  width:32px;
+  align-self:stretch;
+  justify-content:center;
+  padding-inline:0;
+}
+#tabelaCotacoes[data-pf-registros] .td-actions-wrap--cotacoes {flex-wrap:wrap!important;}
 .pf-detalhes-rodape {gap:10px;flex-wrap:wrap;}
 @media screen and (min-width:901px) {
   #tabelaCotacoes[data-pf-registros] {table-layout:fixed;}
-  #tabelaCotacoes[data-pf-registros] th:nth-child(2) {width:120px!important;}
-  #tabelaCotacoes[data-pf-registros] th:nth-child(3) {width:150px!important;}
-  #tabelaCotacoes[data-pf-registros] th:nth-child(4) {width:100px!important;}
-  #tabelaCotacoes[data-pf-registros] th:last-child {width:390px!important;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(2) {width:12%!important;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(3) {width:14%!important;}
+  #tabelaCotacoes[data-pf-registros] th:nth-child(4) {width:11%!important;}
+  #tabelaCotacoes[data-pf-registros] th:last-child {width:44%!important;}
   #tabelaCotacoes[data-pf-registros] :is(th,td) {vertical-align:middle;}
   #tabelaCotacoes[data-pf-registros] .td-status-actions-row {padding:12px;white-space:nowrap!important;}
   #tabelaCotacoes[data-pf-registros] .td-actions-col {padding:12px;}
-  #tabelaCotacoes[data-pf-registros] .td-actions-wrap--cotacoes {display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap!important;gap:8px;}
+  #tabelaCotacoes[data-pf-registros] .td-actions-wrap--cotacoes {display:flex;align-items:center;justify-content:flex-end;gap:8px;}
 }
 
 /* Listas escolares: os botões não podem invadir a célula de status. */
@@ -376,7 +383,7 @@
   .es-orcamentos-tabela[data-pf-registros] .td-actions-wrap .btn-action {flex:0 0 auto;padding:5px 6px;}
 }
 
-.es-orcamentos-tabela .btn-action--send {background:#fff7ed;border-color:#fed7aa;color:#c2410c;}
+:is(#tabelaCotacoes,.es-orcamentos-tabela) .btn-action--send {background:#fff7ed;border-color:#fed7aa;color:#c2410c;}
 .es-envio-cliente {padding:0;width:min(620px,calc(100vw - 24px));}
 .es-envio-cliente .modal-footer {
   display:grid;

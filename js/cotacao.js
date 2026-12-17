@@ -505,21 +505,10 @@ function linhaCotacaoHtml(c) {
       <td class="col-right td-valor-col"><strong class="valor-protegido">${formatarMoeda(c.valorTotal)}</strong></td>
       <td class="td-status-actions-row">
         ${badgeStatus(c.status)}
-        <div class="cotacao-acoes-extras">${podeGerenciar ? `
-          <button class="btn-lembrete" data-action="enviar-cliente" data-id="${escHtml(c.id)}" title="Enviar orçamento e PDF ao cliente">
-            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v.5l-8 5-8-5V5zm0 2.85V15a2 2 0 002 2h12a2 2 0 002-2V7.85l-7.47 4.67a1 1 0 01-1.06 0L2 7.85z"/></svg>
-            Enviar ao cliente
-          </button>` : ""}
-        ${podeGerenciar && diasParado ? `
-          <button class="btn-lembrete" data-action="lembrete" data-id="${escHtml(c.id)}" title="Cotação parada há ${diasParado} dias — enviar lembrete">
-            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 2a6 6 0 00-6 6c0 1.887.87 3.4 2.026 4.474.66.614 1.05 1.155 1.208 1.526h5.532c.158-.371.548-.912 1.208-1.526A5.99 5.99 0 0016 8a6 6 0 00-6-6zM8.5 17a.5.5 0 000 1h3a.5.5 0 000-1h-3z"/></svg>
-            Lembrete
-          </button>` : ""}
         ${!diasParado && ultimoEnvioDias !== null ? `
           <span class="lembrete-enviado-tag" title="${escHtml(c.ultimoLembreteTipo || "Mensagem enviada")}">
             ${escHtml(c.ultimoLembreteTipo || "Lembrete enviado")} ${ultimoEnvioDias === 0 ? "hoje" : `há ${ultimoEnvioDias} dia${ultimoEnvioDias > 1 ? "s" : ""}`}
           </span>` : ""}
-        </div>
       </td>
       <td class="td-actions-col col-center">
         <div class="td-actions-wrap td-actions-wrap--cotacoes">
@@ -528,6 +517,18 @@ function linhaCotacaoHtml(c) {
             <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
             Abrir
           </button>
+          ${podeGerenciar ? `
+            <div class="cotacao-acoes-extras">
+              <button type="button" class="btn-action btn-action--send" data-action="enviar-cliente"
+                data-id="${escHtml(c.id)}" aria-label="Enviar ao cliente" title="Enviar orçamento e PDF ao cliente">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v.5l-8 5-8-5V5zm0 2.85V15a2 2 0 002 2h12a2 2 0 002-2V7.85l-7.47 4.67a1 1 0 01-1.06 0L2 7.85z"/></svg>
+              </button>
+              ${diasParado ? `
+                <button type="button" class="btn-action btn-action--lembrete" data-action="lembrete"
+                  data-id="${escHtml(c.id)}" aria-label="Lembrete" title="Enviar lembrete. Orçamento parado há ${diasParado} dias.">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>
+                </button>` : ""}
+            </div>` : ""}
           <button class="btn-action btn-action--pdf"
             data-action="pdf" data-id="${escHtml(c.id)}">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm5 6a1 1 0 10-2 0v3.586l-1.293-1.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V8z" clip-rule="evenodd"/></svg>
