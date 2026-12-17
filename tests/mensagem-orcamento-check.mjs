@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mensagemOrcamento} from '../js/mensagem-orcamento.js';
 
-test('mensagem escolar mantém cliente e valor e orienta sobre o código do vendedor',()=>{
-  const texto=mensagemOrcamento('Maria',new Date(2026,11,16,10),{responsavel:'Carlos',listaEscolar:true,totalCentavos:12345});
-  assert.ok(texto.includes('bom dia, Maria'));
-  assert.ok(texto.includes('Me chamo Carlos, da Papelaria Futura.'));
-  assert.ok(texto.replaceAll('\u00a0',' ').includes('Valor total do orçamento: R$ 123,45'));
-  assert.ok(texto.includes('Se pedirem o código do vendedor no caixa, é só informar 1006, combinado?'));
-  assert.ok(texto.endsWith('Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'));
+test('mensagem escolar informa o valor e oferece cobrir outro orçamento',()=>{
+  const texto=mensagemOrcamento('Vicky Xavier',new Date(2026,11,17,15),{responsavel:'Carlos',listaEscolar:true,totalCentavos:12345});
+  assert.equal(texto.replaceAll('\u00a0',' '),[
+    'Oi, boa tarde, Vicky Xavier! Tudo bem?',
+    'Me chamo Carlos, da Papelaria Futura.',
+    'Segue o orçamento da sua lista escolar em PDF para você conferir.\nO valor total do orçamento é de R$ 123,45.',
+    'Se tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!',
+    'Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'
+  ].join('\n\n'));
 });
 
 test('mensagens dos outros orçamentos preservam o texto anterior',()=>{

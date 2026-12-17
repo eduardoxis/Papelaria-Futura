@@ -7,8 +7,8 @@ export function mensagemOrcamento(cliente,data=new Date(),{responsavel='',listaE
   const disponibilidade=responsavel?'Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!':'Qualquer dúvida ou ajuste, estamos à disposição!';
   const separador=responsavel?'\n\n':' ';
   const valor=Number.isSafeInteger(totalCentavos)&&totalCentavos>=0
-    ? '\n\nValor total do orçamento: '+new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(totalCentavos/100)
+    ? '\nO valor total do orçamento é de '+new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(totalCentavos/100)+'.'
     : '';
-  const vendedor=listaEscolar?'\n\nSe pedirem o código do vendedor no caixa, é só informar 1006, combinado?':'';
-  return `Oi, ${saudacao}${nome?', '+nome:''}! Tudo bem?\n\n${apresentacao}Segue ${documento} em PDF para você conferir.${valor}${vendedor}${separador}${disponibilidade}`;
+  const cobertura=listaEscolar?'\n\nSe tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!':'';
+  return `Oi, ${saudacao}${nome?', '+nome:''}! Tudo bem?\n\n${apresentacao}Segue ${documento} em PDF para você conferir.${valor}${cobertura}${separador}${disponibilidade}`;
 }
