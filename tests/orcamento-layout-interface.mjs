@@ -48,8 +48,8 @@ export async function verificarLayoutOrcamentos({avaliar,comando,pausa,pasta}) {
         }
         return texto;
       })()`);
-      assert.ok(mensagemWhatsApp.includes('https://www.instagram.com/futurapapelaria/'));
-      assert.ok(mensagemWhatsApp.includes('https://www.instagram.com/eduardo_xis'));
+      assert.equal(mensagemWhatsApp, mensagem);
+      assert.doesNotMatch(mensagemWhatsApp, /instagram\.com|@futurapapelaria|@eduardo_xis/i);
     }
     await avaliar(`window.fecharModal()`);
     await avaliar(`(()=>{const linha=document.querySelector('#tabelaCotacoes tbody tr');window.__envioAcionado=0;linha.querySelector('[data-action="enviar-cliente"]').addEventListener('click',e=>{e.stopImmediatePropagation();window.__envioAcionado++;},{once:true});linha.querySelector('[data-pf-abrir]').click();})()`);

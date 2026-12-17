@@ -9,9 +9,7 @@ test('mensagem escolar informa o valor e oferece cobrir outro orçamento',()=>{
     'Me chamo Carlos Eduardo, da Papelaria Futura.',
     'Segue o orçamento da sua lista escolar em PDF para você conferir.\nO valor total do orçamento é de R$ 123,45.',
     'Se tiver outro orçamento, pode me mandar. Podemos cobrir a oferta!',
-    'Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!',
-    'Instagram da loja @futurapapelaria\nhttps://www.instagram.com/futurapapelaria/',
-    'Desenvolvido por @eduardo_xis\nhttps://www.instagram.com/eduardo_xis'
+    'Qualquer dúvida ou ajuste, estou à disposição. Pode me procurar!'
   ].join('\n\n'));
 });
 
