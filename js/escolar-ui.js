@@ -139,8 +139,23 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
   telefoneNaArte(pdf,'escolarCabecalho',largura);
   pdf.setPage(pdf.getNumberOfPages());
-  pdf.addImage(artes[1], 'PNG', 0, altura - alturaArte(artes[1]), largura, alturaArte(artes[1]), 'rodape-escolar');
-  telefoneNaArte(pdf,'escolarRodape',largura,altura-alturaArte(artes[1]));
+  const alturaRodape = alturaArte(artes[1]);
+  const topoRodape = altura - alturaRodape;
+  pdf.addImage(artes[1], 'PNG', 0, topoRodape, largura, alturaRodape, 'rodape-escolar');
+  telefoneNaArte(pdf,'escolarRodape',largura,topoRodape);
+
+  // Área do ícone e do @ da loja na arte do rodapé, em relação à largura original de 1059 px.
+  const escalaRodape = largura / 1059;
+  pdf.link(445 * escalaRodape, topoRodape + 49 * escalaRodape, 200 * escalaRodape, 40 * escalaRodape, {
+    url: 'https://www.instagram.com/futurapapelaria/',
+  });
+  const credito = 'Desenvolvido por @eduardo_xis';
+  pdf.setFont('helvetica', 'normal');
+  pdf.setFontSize(7);
+  pdf.setTextColor(255, 255, 255);
+  pdf.textWithLink(credito, largura - 4 - pdf.getTextWidth(credito), altura - 2, {
+    url: 'https://www.instagram.com/eduardo_xis/',
+  });
   return pdf;
 }
 

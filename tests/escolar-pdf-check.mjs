@@ -59,6 +59,12 @@ for(const quantidade of [1,60,150]) {
   assert.ok(paineis.at(-1).y+24<=pdf.internal.pageSize.getHeight()-6,'Painel deve caber na página');
   assert.equal(imagens.length,2);
   assert.deepEqual(imagens,[{pagina:1,alias:'cabecalho-escolar'},{pagina:paginas,alias:'rodape-escolar'}]);
+  const links = Array.from(pdf.internal.getPageInfo(paginas).pageContext.annotations, a => a.options?.url);
+  assert.deepEqual(links, [
+    'https://www.instagram.com/futurapapelaria/',
+    'https://www.instagram.com/eduardo_xis/',
+  ], 'Os dois perfis devem ser clicáveis no rodapé da última página');
+  if (paginas > 1) assert.equal(pdf.internal.getPageInfo(1).pageContext.annotations.length, 0);
   if(quantidade===1)assert.equal(paginas,1);else assert.ok(paginas>2);
   fs.writeFileSync(path.join(saida,'lista-'+quantidade+'.pdf'),Buffer.from(pdf.output('arraybuffer')));
   console.log('OK PDF ESCOLAR: '+quantidade+' materiais, '+paginas+' página(s), cabeçalho somente na primeira e rodapé somente na última.');
