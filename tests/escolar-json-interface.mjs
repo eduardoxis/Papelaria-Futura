@@ -112,6 +112,21 @@ export async function verificarJsonEscolar(comando) {
     await esperar(()=>document.activeElement===pendente.querySelector('[data-es="revisar"]'));
     checar(!pendente.hasAttribute('data-pf-pagina-oculta')&&primeiroItemVisivel()==='1',
       'Revisar pendências deve abrir a página do primeiro material pendente');
+    barraItens().querySelector('[data-proxima]').click();
+    barraItens().querySelector('[data-proxima]').click();
+    const removerVisivel=()=>{
+      root.querySelector('.excel-table tbody tr:not([data-pf-pagina-oculta]) [data-es="remover-item"]').click();
+    };
+    removerVisivel();
+    await esperar(()=>root.querySelector('dialog[open] [data-es="confirmar-remover-item"]'));
+    root.querySelector('dialog[open] [data-es="confirmar-remover-item"]').click();
+    await esperar(()=>root.querySelectorAll('.excel-table tbody tr').length===60&&barraItens()?.textContent.includes('Página 2 de 2'));
+    checar(primeiroItemVisivel()==='31','Ao excluir a última linha da última página, voltar à página anterior');
+    removerVisivel();
+    await esperar(()=>root.querySelector('dialog[open] [data-es="confirmar-remover-item"]'));
+    root.querySelector('dialog[open] [data-es="confirmar-remover-item"]').click();
+    await esperar(()=>root.querySelectorAll('.excel-table tbody tr').length===59&&barraItens()?.textContent.includes('Página 2 de 2'));
+    checar(primeiroItemVisivel()==='31','Excluir item deve manter a página atual');
     return true;
   })()`,
   });

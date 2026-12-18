@@ -65,6 +65,35 @@ export function subtotalItemEscolar(item, preco = item.valorCentavos) {
   return item.quantidade && preco != null ? subtotal(item.quantidade,preco) : null;
 }
 
+// Agrupa apenas a apresentação do PDF, preservando os itens e valores originais.
+export function agruparItensPdfEscolar(itens) {
+  const linhas = [], grupos = new Map();
+  for (const item of itens) {
+    const descricao = limparNomeMaterial(item.nome) || limparNomeMaterial(item.texto);
+    if (!descricao && !(!item.emFalta && item.subtotalCentavos > 0)) continue;
+    const preco = item.valorCentavos ?? item.precoManualCentavos ?? null;
+    const nomeChave = descricao.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    const chave = descricao ? JSON.stringify([
+      nomeChave, String(item.unidade || 'UN').trim().toUpperCase(), preco, Boolean(item.emFalta),
+    ]) : null;
+    const anterior = chave && grupos.get(chave);
+    if (anterior) {
+      anterior.item.quantidade += item.quantidade ?? 1000;
+      anterior.item.subtotalCentavos = Number.isSafeInteger(anterior.item.subtotalCentavos) && Number.isSafeInteger(item.subtotalCentavos)
+        ? anterior.item.subtotalCentavos + item.subtotalCentavos : null;
+    } else {
+      const linha = {
+        item: {...item, quantidade:item.quantidade ?? 1000},
+        descricao: descricao || 'Material sem descrição',
+        preco,
+      };
+      linhas.push(linha);
+      if (chave) grupos.set(chave, linha);
+    }
+  }
+  return linhas;
+}
+
 const unidadesTexto = {
   un:'UN', und:'UN', unid:'UN', unids:'UN', unidade:'UN', unidades:'UN', cx:'CX', caixa:'CX', caixas:'CX',
   pct:'PCT', pacote:'PCT', pacotes:'PCT', resma:'RESMA', resmas:'RESMA', kit:'KIT', kits:'KIT',

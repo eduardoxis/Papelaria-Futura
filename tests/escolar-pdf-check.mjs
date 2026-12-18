@@ -6,7 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {resumir,moeda,limparNomeMaterial} from '../js/escolar-core.js';
+import {resumir,moeda,limparNomeMaterial,agruparItensPdfEscolar} from '../js/escolar-core.js';
 import {desenharResumoEscolar} from '../js/escolar-resumo-pdf.js';
 import {formatarTextoPdf} from '../js/escolar-texto-pdf.js';
 assert.equal(formatarTextoPdf('  lapis\t de cor ,  apontador com deposito '),'LÁPIS DE COR, APONTADOR COM DEPÓSITO');
@@ -44,6 +44,7 @@ contexto.CREDITO_DESENVOLVIMENTO=CREDITO_DESENVOLVIMENTO;
 contexto.INSTAGRAM_PAPELARIA=INSTAGRAM_PAPELARIA;
 contexto.resumir=resumir;
 contexto.limparNomeMaterial=limparNomeMaterial;
+contexto.agruparItensPdfEscolar=agruparItensPdfEscolar;
 contexto.formatarTextoPdf=formatarTextoPdf;
 contexto.dinheiro=c=>Number.isInteger(c)?moeda.format(c/100):'—';
 contexto.qtd=q=>(q/1000).toLocaleString('pt-BR');
@@ -139,6 +140,30 @@ await contexto.gerar([{...material,nome:'() 1- Caderno 96 folhas (capa dura)',qu
 assert.ok(tabelas.flat(2).includes('CADERNO 96 FOLHAS CAPA DURA'));
 assert.ok(tabelas.some(t=>t.some(l=>l[1]==='CADERNO 96 FOLHAS CAPA DURA'&&l[4]==='1')));
 console.log('OK PDF: nome limpo, características preservadas e quantidade padrão 1.');
+
+tabelas=[];
+const repetidos=[
+  {texto:'Cola branca 90 g',unidade:'UN',quantidade:2000,precoManualCentavos:300,subtotalCentavos:600},
+  {texto:'Caderno 96 folhas',unidade:'UN',quantidade:1000,valorCentavos:900,subtotalCentavos:900},
+  {texto:'  COLA BRANCA 90 G  ',unidade:'un',quantidade:3000,valorCentavos:300,subtotalCentavos:900},
+  {texto:'Cola branca 90 g',unidade:'CX',quantidade:1000,valorCentavos:300,subtotalCentavos:300},
+  {texto:'Cola branca 90 g',unidade:'UN',quantidade:1000,valorCentavos:300,subtotalCentavos:0,emFalta:true},
+  {texto:'Cola branca 90 g',unidade:'UN',quantidade:1000,valorCentavos:350,subtotalCentavos:350},
+  {texto:'Cola branca 40 g',unidade:'UN',quantidade:1000,valorCentavos:300,subtotalCentavos:300},
+];
+const originais=JSON.stringify(repetidos);
+await contexto.gerar(repetidos,[],{cliente:'Teste de repetidos'});
+assert.equal(JSON.stringify(repetidos),originais,'O PDF não deve alterar os materiais originais');
+assert.deepEqual(tabelas[1].map(l=>[l[0],l[1],l[2],l[3],l[4],l[6]]),[
+  ['1','COLA BRANCA 90 G','DISPONÍVEL','UN','5','R$ 15,00'],
+  ['2','CADERNO 96 FOLHAS','DISPONÍVEL','UN','1','R$ 9,00'],
+  ['3','COLA BRANCA 90 G','DISPONÍVEL','CX','1','R$ 3,00'],
+  ['4','COLA BRANCA 90 G','EM FALTA','UN','1','—'],
+  ['5','COLA BRANCA 90 G','DISPONÍVEL','UN','1','R$ 3,50'],
+  ['6','COLA BRANCA 40 G','DISPONÍVEL','UN','1','R$ 3,00'],
+]);
+assert.equal(paineis.at(-1).total,moeda.format(33.5),'O total deve preservar os valores originais');
+console.log('OK PDF ESCOLAR: repetidos agrupados, quantidades somadas e diferenças preservadas.');
 
 const comDesconto=await contexto.gerar([{...material,quantidade:1000,valorCentavos:10000,subtotalCentavos:10000}],[],{...cadastro,numero:15,desconto:{tipo:'real',valor:1500}});
 assert.equal(paineis.at(-1).total,moeda.format(85));

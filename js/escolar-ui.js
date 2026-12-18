@@ -4,7 +4,7 @@ import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, telefoneNaArte} from './co
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
-import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter } from './escolar-core.js';
+import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtotalItemEscolar, resumir, UNIDADES, MAX_ITENS, converter, agruparItensPdfEscolar } from './escolar-core.js';
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
@@ -53,17 +53,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const alturaArte = (arte) => largura * arte.naturalHeight / arte.naturalWidth;
   const margens = { top: 11, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
   const azul = [0,58,151];
-  const linhas = [];
-  for (const item of itens) {
-    const descricao = limparNomeMaterial(item.nome) || limparNomeMaterial(item.texto);
-    const temValorNoTotal = !item.emFalta && item.subtotalCentavos > 0;
-    if (!descricao && !temValorNoTotal) continue;
-    linhas.push({
-      item,
-      descricao: descricao || 'Material sem descrição',
-      preco: item.valorCentavos ?? item.precoManualCentavos,
-    });
-  }
+  const linhas = agruparItensPdfEscolar(itens);
   const resumo = resumir(itens, orcamento?.desconto);
   const emissao = new Date(orcamento?.criadoEm || Date.now());
   const data = (opcoes) => new Intl.DateTimeFormat('pt-BR', { timeZone:'America/Sao_Paulo', ...opcoes }).format(emissao);
@@ -619,9 +609,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
     'confirmar-remover-item':(id) => {
       const dialog=cliente.querySelector('dialog');
       if(!podeEditar() || !dialog.open || dialog.dataset.removerItem!==id)return;
+      const paginaItens=paginaAtualDosItens();
       estado.itens=estado.itens.filter(i=>i.id!==id);
       dialog.close();
-      renderCliente();
+      renderCliente(paginaItens);
     },
     'dividir-material':(id)=>{
       const item=estado.itens.find(i=>i.id===id);if(!item||!podeEditar())return;
