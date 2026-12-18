@@ -103,6 +103,15 @@ export async function verificarJsonEscolar(comando) {
     await esperar(()=>root.querySelector('.es-feedback').textContent.includes('Orçamento salvo e associação memorizada')&&barraItens());
     checar(primeiroItemVisivel()==='61'&&barraItens().textContent.includes('Página 3 de 3'),
       'Salvar pela revisão de um material também deve manter a página');
+    const linhas=[...root.querySelectorAll('.excel-table tbody tr')];
+    const pendente=linhas.find(tr=>tr.textContent.includes('Não identificado'));
+    checar(pendente&&linhas.at(-1).textContent.includes('Identificado'),
+      'Materiais identificados e não identificados devem permanecer na mesma tabela');
+    checar(!root.querySelector('#es-pendencias'),'Não deve duplicar materiais em uma seção separada');
+    root.querySelector('[data-es="pendencias"]').click();
+    await esperar(()=>document.activeElement===pendente.querySelector('[data-es="revisar"]'));
+    checar(!pendente.hasAttribute('data-pf-pagina-oculta')&&primeiroItemVisivel()==='1',
+      'Revisar pendências deve abrir a página do primeiro material pendente');
     return true;
   })()`,
   });

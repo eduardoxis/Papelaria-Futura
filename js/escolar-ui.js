@@ -8,7 +8,7 @@ import { centavos, moeda, limparNomeMaterial, normalizar, quantidadeMil, subtota
 import { lerArquivos, tipoArquivo, serializarArquivos, LIMITE_ARQUIVOS, LIMITE_BYTES } from './escolar-leitura.js';
 import { startListLoading, withLoading } from './loading.js';
 import { montarPaginacao } from './paginacao.js';
-import { iniciarPaginacaoTabelas } from './tabelas-paginadas.js';
+import { iniciarPaginacaoTabelas, revelarRegistroPaginado } from './tabelas-paginadas.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 import { formatarTextoPdf } from './escolar-texto-pdf.js';
 
@@ -207,6 +207,16 @@ export function iniciarEscolar(isAdmin,endpoint) {
   function paginaAtualDosItens() {
     return cliente.querySelector('.excel-table tbody')?.dataset.paginacaoLocalPagina;
   }
+  function localizarMaterialPendente() {
+    const item = estado.itens.find(i => i.status !== 'identificado');
+    if (!item) return;
+    const revisar = [...cliente.querySelectorAll('.excel-table [data-es="revisar"]')]
+      .find(botao => botao.dataset.id === item.id);
+    if (!revisar) return;
+    revelarRegistroPaginado(revisar.closest('tr'));
+    revisar.scrollIntoView({block:'center',behavior:'smooth'});
+    revisar.focus({preventScroll:true});
+  }
 
   function renderCliente(paginaItens = 1) {
     if(!estado.cadastro.validade)estado.cadastro.validade=validadeEscolar(estado.orcamento);
@@ -241,7 +251,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         <p class="es-nota">A leitura acontece no dispositivo. O texto dos materiais entra no histórico ao gerar o orçamento. Salve os arquivos originais apenas se forem necessários.</p>
       </section>` : ''}
       <section class="es-painel es-progresso" hidden><progress aria-label="Processamento da lista"></progress><div role="status"><strong></strong><small></small></div>${btn('Cancelar leitura','cancelar-leitura')}</section>
-      ${estado.avisos.length ? `<section class="es-painel es-aviso" id="es-avisos"><h2>Páginas para revisar</h2>
+      ${estado.avisos.length ? `<section class="es-painel es-aviso" id="es-avisos" tabindex="-1"><h2>Páginas para revisar</h2>
         <ul>${estado.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
         ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
       ${estado.itens.length ? `
@@ -255,9 +265,6 @@ export function iniciarEscolar(isAdmin,endpoint) {
             </form>` : ''}
             <div class="cotacao-desconto-resumo"><p><span>Subtotal dos itens</span><strong>${dinheiro(r.subtotalCentavos)}</strong></p><p><span>Desconto aplicado</span><strong>${dinheiro(r.descontoCentavos)}</strong></p><p><span>Total com desconto</span><strong>${dinheiro(r.totalCentavos)}</strong></p></div>
           </div><label class="field es-observacao-pdf"><span class="field-label">Observações para o PDF</span><textarea class="field-input field-input--plain" data-es-cadastro="observacao" maxlength="4000" rows="4" placeholder="Digite a observação para o cliente" ${semEdicao?'readonly':''}>${esc(estado.cadastro.observacao||'')}</textarea></label><p class="es-nota">Os nomes dos materiais em falta também aparecem automaticamente na caixa de observações do PDF.</p></section>
-        ${pendentes.length ? `<section class="card" id="es-pendencias" tabindex="-1"><h3 class="card-section-title">Produtos não identificados</h3>
-          ${nota('Selecione Revisar para associar um produto do catálogo ou informar um preço manual.')}
-          <ul data-paginar-registros class="es-pendencias-lista" aria-label="Materiais pendentes">${pendentes.map(i => `<li><strong>${esc(i.texto)}</strong>${botaoRevisar(i.id,semEdicao)}</li>`).join('')}</ul></section>` : ''}
         <section class="es-painel es-final">
           ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar?'checked':''}> Guardar os originais com o orçamento (até 2 MB)</label>` : ''}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map(a=>`<li><span>${esc(a.nome)}</span>${btn('Visualizar','arquivo-salvo','',dados(a.id))}</li>`).join('')}</ul>` : ''}
@@ -638,14 +645,17 @@ export function iniciarEscolar(isAdmin,endpoint) {
       estado.itens.splice(i-1,2,unirMateriais(estado.itens[i-1],estado.itens[i]));cliente.querySelector('dialog').close();renderCliente();
     },
     consolidar:() => { if (confirm('Somar as quantidades de materiais iguais?')) consolidar(); },
-    pendencias:() => { const alvo=document.getElementById('es-avisos') || document.getElementById('es-pendencias'); alvo?.scrollIntoView({block:'start'}); alvo?.focus(); },
+    pendencias:() => {
+      const avisos=cliente.querySelector('#es-avisos');
+      if (avisos) { avisos.scrollIntoView({block:'start'}); avisos.focus({preventScroll:true}); }
+      else localizarMaterialPendente();
+    },
     'revisar-paginas':() => { if (confirm('Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?')) { estado.avisos=[]; renderCliente(); } },
     salvar:() => salvar(),
     pdf:async () => {
       const pdf = await pdfOrcamento(estado.itens,estado.avisos,{...estado.orcamento,validade:estado.cadastro.validade});
       baixar(pdf.output('blob'),'orcamento-escolar.pdf');
-      const pendentes = estado.itens.filter(i => i.status !== 'identificado');
-      if (pendentes.length) document.getElementById('es-pendencias')?.focus();
+      if (estado.itens.some(i => i.status !== 'identificado')) localizarMaterialPendente();
     },
     'enviar-cliente':()=>abrirEnvioEscolar(estado.cadastro.cliente||estado.orcamento?.cliente,compartilhar,resumir(estado.itens,estado.orcamento?.desconto).totalCentavos,{telefone:estado.cadastro.telefone||'',prepararPdf:()=>arquivoParaCompartilhar(),baixarPdf:arquivo=>baixar(arquivo,arquivo.name)}),
     'enviar-salvo':enviarSalvo,
