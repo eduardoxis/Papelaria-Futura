@@ -413,7 +413,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       ${semEdicao ? '' : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
       <p class="es-nota es-unidade-venda"></p>
-      <label class="field"><span class="field-label">Preço unitário manual para item sem associação</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${item?.precoManualCentavos != null ? (item.precoManualCentavos/100).toFixed(2).replace('.',',') : ''}"></label>
+      <label class="field"><span class="field-label">Preço unitário neste orçamento</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${(item?.produtoId ? item.valorCentavos : item?.precoManualCentavos) != null ? ((item.produtoId ? item.valorCentavos : item.precoManualCentavos)/100).toFixed(2).replace('.',',') : ''}"></label>
+      <p class="es-nota">Para usar o preço do catálogo em um produto vinculado, deixe o campo em branco. O preço informado vale somente para este orçamento.</p>
       <label class="es-check"><input type="checkbox" name="emFalta" ${item?.emFalta ? 'checked' : ''}> Em falta</label>
       ${item ? `<div class="es-acoes">${btn('Dividir material','dividir-material','btn-secondary',dados(item.id))}${estado.itens.findIndex(i=>i.id===item.id)>0?btn('Unir com anterior','unir-material','btn-secondary',dados(item.id)):''}</div>` : ''}
       ${isAdmin?`<label class="es-check"><input type="checkbox" name="aprender" checked> Memorizar para próximas listas (cadastra o produto se necessário)</label><p class="es-nota">Ao aplicar, a associação é salva no banco de dados para outras listas, mesmo depois de fechar o sistema. Para cadastrar um material novo, informe unidade e preço. Desmarque para alterar somente esta lista.</p>`:''}
@@ -429,7 +430,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const atuais = estado.revisaoEm;
     const candidatos = [...estado.produtosRevisao];
     if (valor && atuais?.produtoId === valor && !candidatos.some(p=>p.id===valor)) {
-      candidatos.unshift({id:valor,nome:atuais.nome,unidade:atuais.unidade,valorCentavos:atuais.valorCentavos});
+      candidatos.unshift({id:valor,nome:atuais.nome,unidade:atuais.unidade,valorCentavos:atuais.precoCatalogoCentavos ?? atuais.valorCentavos});
     }
     select.value = candidatos.some(p=>p.id===valor) ? valor : '';
     dialog.querySelector('.es-resultados-produto').innerHTML = candidatos
@@ -442,7 +443,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     const id = dialog.querySelector('input[name=produto]').value;
     const p = estado.produtosRevisao.find(p => p.id === id) ||
       (id && estado.revisaoEm?.produtoId === id ? estado.revisaoEm : null);
-    dialog.querySelector('.es-unidade-venda').textContent = p ? 'Selecionado: ' + p.nome + ' · unidade de venda: ' + p.unidade + '.' : '';
+    dialog.querySelector('.es-unidade-venda').textContent = p ? 'Selecionado: ' + p.nome + ' · unidade de venda: ' + p.unidade + ' · preço do catálogo: ' + dinheiro(p.precoCatalogoCentavos ?? p.valorCentavos) + '.' : '';
   }
   async function aplicarMaterial(form) {
     const d = new FormData(form), antigo = estado.revisaoEm;
@@ -459,7 +460,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
       if (!q || !unidade || !precoManual) throw new Error('Informe quantidade, unidade e preço para cadastrar o produto.');
       p = await endpoint('produto_memorizar',{produto:{nome:texto,unidade,valorUnitario:precoManual}});
     }
-    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p && precoManual ? centavos(precoManual) : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || 'UN',unidadeInferida:form.elements.unidade.dataset.unidadeInferida==='true'&&(!unidade||unidade==='UN') };
+    const precoInformado = precoManual ? centavos(precoManual) : null;
+    const novo = { emFalta:d.has('emFalta'), precoManualCentavos:!p ? precoInformado : null, id:antigo?.id ?? novaId(), original:antigo?.original ?? '', texto, quantidade:q, unidade:unidade || 'UN',unidadeInferida:form.elements.unidade.dataset.unidadeInferida==='true'&&(!unidade||unidade==='UN') };
     if (p) {
       const converterQ = unidade && unidade !== p.unidade && !novo.unidadeInferida ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
@@ -469,9 +471,12 @@ export function iniciarEscolar(isAdmin,endpoint) {
           throw new Error('Não foi possível confirmar a gravação da associação no banco. Tente novamente.');
         }
       }
-      if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.valorCentavos};
+      if (antigo?.produtoId === p.id) p = {...p,nome:antigo.nome,unidade:antigo.unidade,valorCentavos:antigo.precoCatalogoCentavos ?? antigo.valorCentavos};
+      const precoCatalogo = p.precoCatalogoCentavos ?? p.valorCentavos;
+      const precoPersonalizadoCentavos = precoInformado != null && precoInformado !== precoCatalogo ? precoInformado : null;
+      const valorCentavos = precoPersonalizadoCentavos ?? precoCatalogo;
       Object.assign(novo,{quantidade:converterQ,nome:p.nome,unidade:p.unidade,unidadeInferida:false,produtoId:p.id,status:'identificado',
-        valorCentavos:p.valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},p.valorCentavos)});
+        precoCatalogoCentavos:precoCatalogo,precoPersonalizadoCentavos,valorCentavos,subtotalCentavos:subtotalItemEscolar({...novo,quantidade:converterQ},valorCentavos)});
     } else {
       Object.assign(novo,{status:'nao_identificado',motivo:'Material sem associação no catálogo.'});
     }
@@ -580,6 +585,10 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const dialog = cliente.querySelector('dialog');
       if (!id) estado.produtosRevisao = [];
       renderOpcoes(dialog,id);
+      const produto = estado.produtosRevisao.find(p=>p.id===id) ||
+        (id && estado.revisaoEm?.produtoId===id ? estado.revisaoEm : null);
+      const preco = produto?.precoCatalogoCentavos ?? produto?.valorCentavos;
+      dialog.querySelector('[name=precoManual]').value = preco != null ? (preco/100).toFixed(2).replace('.',',') : '';
     },
     escolher:() => cliente.querySelector('.es-entrada').click(),
     camera:() => cliente.querySelector('.es-camera').click(),

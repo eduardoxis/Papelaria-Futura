@@ -23,7 +23,8 @@ export function itemEscolar(valor) {
   if (!idValido(id)) throw new Error('Identificador de material inválido.');
   const produtoId = quantidade && idValido(valor.produtoId) ? valor.produtoId : null;
   const precoManualCentavos = Number.isSafeInteger(valor.precoManualCentavos) && valor.precoManualCentavos >= 0 && valor.precoManualCentavos <= 1000000 ? valor.precoManualCentavos : null;
-  return {id,texto,quantidade:quantidade ?? null,produtoId,emFalta:valor.emFalta === true,precoManualCentavos,
+  const precoPersonalizadoCentavos = Number.isSafeInteger(valor.precoPersonalizadoCentavos) && valor.precoPersonalizadoCentavos >= 0 && valor.precoPersonalizadoCentavos <= 1000000 ? valor.precoPersonalizadoCentavos : null;
+  return {id,texto,quantidade:quantidade ?? null,produtoId,emFalta:valor.emFalta === true,precoManualCentavos,precoPersonalizadoCentavos,
     original:typeof valor.original === 'string' ? valor.original.slice(0,300) : '',
     unidade:typeof valor.unidade === 'string' ? valor.unidade.trim().slice(0,24) || null : null,
     unidadeInferida:valor.unidadeInferida===true || !String(valor.unidade??'').trim(),
@@ -37,10 +38,15 @@ export function aplicarPrecos(itens,precos) {
   return itens.map(valor => {
     const item = itemEscolar(valor);
     const p = precos.get(item.produtoId);
-    if (!p) return {...item,unidade:item.unidade || 'UN',produtoId:null,valorCentavos:item.precoManualCentavos,
-      subtotalCentavos:subtotalItemEscolar(item,item.precoManualCentavos),motivo:item.motivo || 'Material pendente de revisão.'};
-    return {...item,nome:p.nome,unidade:p.unidade,valorCentavos:p.valorCentavos,status:'identificado',motivo:'',
-      subtotalCentavos:subtotalItemEscolar(item,p.valorCentavos)};
+    if (!p) {
+      const valorCentavos = item.precoPersonalizadoCentavos ?? item.precoManualCentavos;
+      return {...item,unidade:item.unidade || 'UN',produtoId:null,valorCentavos,
+        precoManualCentavos:valorCentavos,precoPersonalizadoCentavos:null,
+        subtotalCentavos:subtotalItemEscolar(item,valorCentavos),motivo:item.motivo || 'Material pendente de revisão.'};
+    }
+    const valorCentavos = item.precoPersonalizadoCentavos ?? p.valorCentavos;
+    return {...item,nome:p.nome,unidade:p.unidade,precoCatalogoCentavos:p.valorCentavos,valorCentavos,status:'identificado',motivo:'',
+      subtotalCentavos:subtotalItemEscolar(item,valorCentavos)};
   });
 }
 

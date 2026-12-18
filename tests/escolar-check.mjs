@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { centavos, limparNomeMaterial, extrairLinhas, identificar, resumir, subtotal, subtotalItemEscolar } from '../js/escolar-core.js';
 import { lerCatalogo, revisarImportacao } from '../js/escolar-importacao.js';
-import { aplicarPrecos } from '../js/escolar-dados.js';
+import { aplicarPrecos, criarAcessoEscolar } from '../js/escolar-dados.js';
+import { criarBancoEscolarTeste } from './escolar-sdk-memoria.mjs';
 
 const catalogo = [
   ['Lápis preto HB nº 2','UN',150],['Borracha branca','UN',200],['Caderno 96 folhas','UN',1200],
@@ -69,6 +70,31 @@ test('preserva disponibilidade e preço manual sem alterar o preço do catálogo
   assert.equal(itens[1].status,'nao_identificado');
   assert.equal(itens[1].valorCentavos,370);
   assert.equal(resumir(itens).totalCentavos,740);
+});
+
+test('salva preço personalizado de produto identificado apenas no orçamento', async () => {
+  const banco=criarBancoEscolarTeste(1);
+  const acesso=criarAcessoEscolar(banco.sdk,banco.db,()=>({uid:'admin'}),{isAdmin:true});
+  const produtoId='produto-00000';
+  let lista=await acesso('salvar',{cadastro:{cliente:'Cliente'},itens:[{
+    texto:'Material 000',produtoId,unidade:'UN',quantidade:2000,precoPersonalizadoCentavos:725,
+  }]});
+  assert.equal(lista.itens[0].status,'identificado');
+  assert.equal(lista.itens[0].precoCatalogoCentavos,299);
+  assert.equal(lista.itens[0].valorCentavos,725);
+  assert.equal(lista.resumo.totalCentavos,1450);
+  lista=await acesso('orcamento',{id:lista.id});
+  assert.equal(lista.itens[0].precoPersonalizadoCentavos,725);
+  const chave='escolar_produtos/'+produtoId;
+  assert.equal(banco.documentos.get(chave).valorCentavos,299,'O catálogo permanece intacto');
+  banco.documentos.set(chave,{...banco.documentos.get(chave),valorCentavos:450});
+  lista=await acesso('reprecificar',{id:lista.id,versao:lista.versao});
+  assert.equal(lista.itens[0].precoCatalogoCentavos,450);
+  assert.equal(lista.resumo.totalCentavos,1450,'Reprecificar preserva o preço personalizado');
+  lista=await acesso('salvar',{id:lista.id,versao:lista.versao,itens:[{...lista.itens[0],precoPersonalizadoCentavos:null}]});
+  assert.equal(lista.resumo.totalCentavos,900,'Limpar o preço usa o catálogo');
+  lista=await acesso('salvar',{id:lista.id,versao:lista.versao,itens:[{...lista.itens[0],precoPersonalizadoCentavos:0}]});
+  assert.equal(lista.resumo.totalCentavos,0,'Preço personalizado zero é válido');
 });
 
 test('exclui valores manuais e de catálogo em falta e aplica descontos apenas aos disponíveis',()=>{
