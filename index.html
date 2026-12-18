@@ -479,7 +479,7 @@
               <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm6.293-2.293a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L11 11.586V3a1 1 0 10-2 0v8.586L6.707 9.293a1 1 0 00-1.414 1.414l4 4z" clip-rule="evenodd"/></svg>
               Importar JSON
             </button>
-            <button class="btn-icon" id="btnAjudaFormatoJson" type="button" title="Ver instruções de formato para pedir o JSON a uma IA" style="width:32px;height:32px;border-radius:999px;border:1px solid #D1D5DB;color:#6B7280;">
+            <button class="btn-icon" id="btnAjudaFormatoJson" type="button" title="Prompt para o GPT" aria-label="Abrir prompt para gerar itens do orçamento" style="width:32px;height:32px;border-radius:999px;border:1px solid #D1D5DB;color:#6B7280;">
               <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M18 10A8 8 0 11 2 10a8 8 0 0116 0zM8.94 6.94a1.5 1.5 0 112.12 2.12c-.5.5-.94.94-.94 1.69v.25a.75.75 0 001.5 0v-.1c.06-.2.29-.44.65-.8a3 3 0 10-4.83-3.51.75.75 0 101.28.77 1.5 1.5 0 01.22-.42zM10 14a1 1 0 100 2 1 1 0 000-2z" clip-rule="evenodd"/></svg>
             </button>
             <input type="file" id="inputImportarJsonItens" accept="application/json,.json" hidden />
@@ -510,37 +510,48 @@
 
         <div id="boxAjudaFormatoJson" hidden style="position:relative;margin:0 0 12px;padding:12px 14px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:8px;font-size:13px;color:#374151;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <strong>Instruções para pedir o JSON a uma IA</strong>
+            <strong>Prompt para o GPT — Itens do orçamento</strong>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-secondary btn-sm" id="btnCopiarAjudaFormatoJson">Copiar texto</button>
+              <button type="button" class="btn-secondary btn-sm" id="btnCopiarAjudaFormatoJson">Copiar prompt</button>
               <button type="button" class="btn-icon" id="btnFecharAjudaFormatoJson" aria-label="Fechar" style="width:28px;height:28px;">✕</button>
             </div>
           </div>
-          <p style="margin:0 0 8px;">Copie o texto abaixo e mande para a IA junto com a sua lista de produtos. Ela vai devolver o JSON pronto para importar aqui.</p>
-          <textarea id="textoAjudaFormatoJson" readonly rows="20" style="width:100%;font-family:monospace;font-size:12px;padding:8px;border:1px solid #E5E7EB;border-radius:6px;background:#fff;resize:vertical;">Preciso que você gere um arquivo JSON (extensão .json) no formato abaixo, a partir da minha lista de produtos, para eu importar em um sistema de cotações.
+          <p style="margin:0 0 8px;">Copie o prompt, envie com o material do cliente e use Importar JSON para preencher a tabela de itens.</p>
+          <textarea id="textoAjudaFormatoJson" aria-label="Prompt para gerar itens do orçamento" readonly rows="20" style="width:100%;font-family:monospace;font-size:12px;padding:8px;border:1px solid #E5E7EB;border-radius:6px;background:#fff;resize:vertical;">Transforme os produtos ou serviços que vou enviar (foto, imagem, PDF ou texto) em um ARQUIVO .json para importar na tabela de itens dos orçamentos Futura, FM3 ou HTL.
 
-Formato esperado (array de objetos):
-[
-  {
-    "descricao": "NOME DO PRODUTO",
-    "marca": "MARCA DO PRODUTO (OPCIONAL)",
-    "unidade": "UNIDADE DE MEDIDA, EX: UN, CX, PCT, KG, RESMA (OPCIONAL)",
-    "quantidade": 1,
-    "valorUnitario": 0.00
-  }
-]
+Formato (exemplo de estrutura; use somente os dados do material enviado):
+{
+  "itens": [
+    {
+      "descricao": "PAPEL A4 75 G/M², 500 FOLHAS",
+      "marca": "CHAMEX",
+      "unidade": "RESMA",
+      "quantidade": 2,
+      "valorUnitario": 29.90
+    },
+    {
+      "descricao": "CANETA ESFEROGRÁFICA AZUL",
+      "unidade": "UN",
+      "quantidade": 10
+    }
+  ],
+  "avisos": []
+}
 
-Regras:
-- As chaves do JSON ("descricao", "marca", "unidade", "quantidade", "valorUnitario") continuam em minúsculo, exatamente como estão acima — isso é o nome do campo, não muda.
-- Já os VALORES de texto ("descricao", "marca", "unidade") devem estar TODOS EM LETRA MAIÚSCULA, sem nenhuma exceção. Ex.: "PAPEL A4", não "Papel A4" nem "papel a4".
-- "descricao" é obrigatório. Os demais campos são opcionais.
-- "quantidade" e "valorUnitario" devem ser números (sem aspas), nunca texto.
-- Se eu não informar marca, unidade, quantidade ou valorUnitario de algum item, apenas omita esse campo nesse item — não invente valor.
-- Não adicione nenhum produto que eu não tenha listado.
-- Entregue o resultado como um ARQUIVO .json para eu baixar (não cole o JSON como texto no meio da resposta).
+Regras obrigatórias:
+- Leia cada linha e coluna separadamente. Associe a descrição, a quantidade e o preço apenas ao item da mesma linha. Separe produtos e variações diferentes. Não una itens nem elimine repetições.
+- Preencha "descricao" com o nome completo do item e preserve cor, tamanho, modelo, gramatura, volume e conteúdo da embalagem. Exemplo: 2 resmas com 500 folhas são quantidade 2, unidade RESMA e descrição com 500 FOLHAS.
+- Informe "marca" somente quando estiver explícita na fonte. Use letras maiúsculas e acentuação correta nos valores de texto. Mantenha as chaves do JSON exatamente como no exemplo.
+- Use somente as unidades do orçamento: UN, PCT, CX, RESMA, KG, L, M, PAR, DZ. Converta UND ou UNID para UN, pacote para PCT, caixa para CX, litro para L e metro para M. Se a unidade não estiver clara, omita o campo e avise.
+- Use números sem aspas para "quantidade" e "valorUnitario", com ponto decimal quando necessário. Exemplo: 2.5 para dois e meio, 29.90 para vinte e nove reais e noventa centavos.
+- Preencha "valorUnitario" em reais apenas se o preço por unidade estiver explícito. Não confunda valor unitário com total da linha, subtotal, desconto ou valor total do orçamento. Se houver só o total, omita o preço unitário e registre a dúvida.
+- Para HTL, pode incluir "entrega" com "IMEDIATA" ou "SOB ENCOMENDA" somente se a condição estiver indicada para aquele item. Quando faltar informação, omita o campo para conferência.
+- O único campo obrigatório de cada item é "descricao". Omita os campos opcionais ausentes ou ilegíveis. Não invente nomes, marcas, quantidades, preços ou condições de entrega. Se nem a descrição estiver legível, registre o trecho em "avisos" e não crie uma linha vazia.
+- Ignore cabeçalhos, dados de contato, títulos, totais e descontos como itens. Se houver um desconto ou outra condição comercial para revisar, anote em "avisos". Essas condições são preenchidas no formulário do orçamento.
+- Entregue um arquivo orcamento-itens.json válido, em UTF-8, para baixar. Não inclua comentários nem formatação Markdown dentro do arquivo. Se houver avisos, mostre-os também fora do JSON para eu conferir antes de importar, pois a tabela lê apenas "itens".
 
-Minha lista de produtos:
-(cole aqui a lista de produtos, um por linha, com as informações que tiver de cada um)</textarea>
+Meu pedido de orçamento:
+(anexarei a foto, a imagem ou o PDF, ou colarei o texto aqui)</textarea>
         </div>
 
         <div class="excel-wrap" id="excelWrapItens">
