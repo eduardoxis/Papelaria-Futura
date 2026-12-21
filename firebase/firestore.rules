@@ -48,9 +48,10 @@ service cloud.firestore {
       allow get: if request.auth != null;
       allow list, delete: if ehAdmin();
       allow create, update: if ehAdmin() && id.matches('^[0-9a-f]{64}$') &&
-        request.resource.data.keys().hasOnly(['texto','produtoId','confirmadoPor']) &&
+        request.resource.data.keys().hasOnly(['texto','produtoId','emFalta','confirmadoPor']) &&
         request.resource.data.texto is string && request.resource.data.texto.size() <= 220 &&
         request.resource.data.produtoId is string && request.resource.data.produtoId.matches('^[a-zA-Z0-9_-]{12,64}$') &&
+        (!('emFalta' in request.resource.data) || request.resource.data.emFalta is bool) &&
         request.resource.data.confirmadoPor == request.auth.uid &&
         exists(/databases/$(database)/documents/escolar_produtos/$(request.resource.data.produtoId));
     }
