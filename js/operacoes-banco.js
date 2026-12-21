@@ -6,9 +6,43 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/fi
 import { auth } from "./firebase-config.js";
 import { criarCacheLeituras, colecoesRelacionadas } from "./leituras-cache.js";
 import { executarFirebaseComLimite, iniciarLoadingBanco } from "./firebase-limites.js";
-export const getDoc = (...a) => executarFirebaseComLimite(() => sdk.getDoc(...a));
-export const getDocFromServer = (...a) => executarFirebaseComLimite(() => sdk.getDocFromServer(...a));
-export const getDocsFromServer = (...a) => executarFirebaseComLimite(() => sdk.getDocsFromServer(...a));
+const documentos = criarCacheLeituras({ igual: (a,b) => a === b });
+const leiturasServidor = criarCacheLeituras({ igual: sdk.queryEqual });
+const leiturasDocumentosServidor = criarCacheLeituras({ igual: (a,b) => a === b });
+const chaveDocumento = ref => {
+  const projeto = ref.firestore?._databaseId?.projectId || ref.firestore?.app?.options?.projectId || "";
+  return projeto + "\0" + ref.path;
+};
+export function getDoc(ref) {
+  const caminho = ref.path || "";
+  if (!caminho) return executarFirebaseComLimite(() => sdk.getDoc(ref));
+  const colecao = caminho.slice(0,caminho.lastIndexOf("/"));
+  return documentos.ler(chaveDocumento(ref),() => executarFirebaseComLimite(() => sdk.getDoc(ref)),{
+    dono:auth.currentUser?.uid || "",
+    colecao,
+    ttl:catalogosEstaveis.has(colecao) ? 300000 : 30000,
+  });
+}
+export function getDocFromServer(ref) {
+  const caminho = ref.path || "";
+  if (!caminho) return executarFirebaseComLimite(() => sdk.getDocFromServer(ref));
+  const colecao = caminho.slice(0,caminho.lastIndexOf("/"));
+  return leiturasDocumentosServidor.ler(chaveDocumento(ref),() => executarFirebaseComLimite(() => sdk.getDocFromServer(ref)),{
+    dono:auth.currentUser?.uid || "",colecao,ttl:0,
+  }).then(resultado => {
+    invalidarDadosEmMemoria([colecao]);
+    return resultado;
+  });
+}
+export function getDocsFromServer(consulta) {
+  const colecao = caminhoConsulta(consulta);
+  return leiturasServidor.ler(consulta,() => executarFirebaseComLimite(() => sdk.getDocsFromServer(consulta)),{
+    dono:auth.currentUser?.uid || "",colecao,ttl:0,
+  }).then(resultado => {
+    if (colecao) invalidarDadosEmMemoria([colecao]);
+    return resultado;
+  });
+}
 export const getAggregateFromServer = (...a) => executarFirebaseComLimite(() => sdk.getAggregateFromServer(...a));
 export function onSnapshot(ref, ...args) {
   const concluir = iniciarLoadingBanco();
@@ -52,7 +86,7 @@ export function versaoLeituras(consulta) {
   const relevantes = [...revisoes].filter(([c]) => colecoesRelacionadas(caminho,c));
   return JSON.stringify([auth.currentUser?.uid || '',revisaoGeral,relevantes]);
 }
-const catalogos = new Set([
+const catalogosEstaveis = new Set([
   "pf_servicos",
   "pf_marcas",
   "usuarios",
@@ -89,7 +123,7 @@ export function getDocs(consulta) {
     {
       dono: auth.currentUser?.uid || "",
       colecao,
-      ttl: catalogos.has(colecao) ? 300000 : 120000,
+      ttl: catalogosEstaveis.has(colecao) ? 300000 : 120000,
     },
   );
 }
@@ -120,12 +154,9 @@ if (typeof window !== "undefined") {
 }
 if (auth.app) onAuthStateChanged(auth, () => invalidarLeituras());
 export function invalidarLeituras(colecoes = null, avisar = false) {
-  cache.invalidar(colecoes);
-  resumos.invalidar(colecoes);
-  if(colecoes){
-    for(const c of colecoes)revisoes.set(c,(revisoes.get(c)||0)+1);
-    if(revisoes.size>500){revisoes.clear();revisaoGeral++;}
-  }else{revisoes.clear();revisaoGeral++;}
+  invalidarDadosEmMemoria(colecoes);
+  leiturasServidor.invalidar(colecoes);
+  leiturasDocumentosServidor.invalidar(colecoes);
   if (avisar) {
     if (canal) canal.postMessage({ colecoes });
     else
@@ -137,7 +168,21 @@ export function invalidarLeituras(colecoes = null, avisar = false) {
       } catch {}
   }
 }
-export const estatisticasLeituras = () => ({ ...cache.metricas });
+function invalidarDadosEmMemoria(colecoes = null) {
+  cache.invalidar(colecoes);
+  documentos.invalidar(colecoes);
+  resumos.invalidar(colecoes);
+  if(colecoes){
+    for(const c of colecoes)revisoes.set(c,(revisoes.get(c)||0)+1);
+    if(revisoes.size>500){revisoes.clear();revisaoGeral++;}
+  }else{revisoes.clear();revisaoGeral++;}
+}
+export const estatisticasLeituras = () => ({
+  ...cache.metricas,
+  documentos:{...documentos.metricas},
+  consultasServidor:{...leiturasServidor.metricas},
+  documentosServidor:{...leiturasDocumentosServidor.metricas},
+});
 export function memorizarResumo(chave, colecao, executar, ttl = 120000) {
   return resumos.ler(chave, () => executarFirebaseComLimite(executar), {
     dono: auth.currentUser?.uid || "",
