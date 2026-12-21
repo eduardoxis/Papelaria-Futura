@@ -246,7 +246,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
         ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
       ${estado.itens.length ? `
         <section class="card"><div class="es-cab-linha"><h3 class="card-section-title">Itens da lista</h3><div class="es-acoes">${semEdicao ? '' : btn('+ Adicionar material','adicionar','btn-secondary') + btn('Consolidar repetidos','consolidar','btn-ghost')}</div></div>
-          <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"').replace('</table>','<tfoot><tr class="total-row"><td colspan="5" class="total-label">VALOR TOTAL DA LISTA</td><td class="total-value">'+dinheiro(r.totalCentavos)+'</td><td colspan="2"></td></tr></tfoot></table>')}</div>
+          <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"').replace('</table>','<tfoot><tr class="total-row"><td colspan="7" class="total-label es-total-lista-label">VALOR TOTAL DA LISTA</td><td class="total-value es-total-lista-value">'+dinheiro(r.totalCentavos)+'</td></tr></tfoot></table>')}</div>
           <div class="cotacao-desconto" aria-label="Desconto do orçamento escolar">
             ${isAdmin && !semEdicao && estado.orcamento ? `<form class="cotacao-desconto-campos es-desconto-form">
               <label class="field">Desconto no orçamento<select name="tipo" class="field-input field-input--plain"><option value="real">Em reais (R$)</option><option value="percentual" ${estado.orcamento.desconto?.tipo === 'percentual' ? 'selected' : ''}>Em percentual (%)</option></select></label>

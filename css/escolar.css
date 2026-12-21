@@ -83,6 +83,18 @@
 .es-resumo strong { margin-top: .25rem; font-size: clamp(1.02rem,2vw,1.45rem); overflow-wrap: anywhere; }
 .es-resumo > div:last-child { background: var(--blue-050); color: var(--blue-800); }
 .es-tabela { width: 100%; table-layout: auto; border-collapse: collapse; margin-top: .75rem; font-size: var(--text-sm); }
+
+/* Mantém o total da lista em uma linha, centralizando o rótulo e
+   alinhando o valor na borda direita da tabela. */
+.excel-table tfoot .es-total-lista-label {
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+
+.excel-table tfoot .es-total-lista-value {
+  text-align: right !important;
+  white-space: nowrap !important;
+}
 .es-tabela th,.es-tabela td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--gray-200); vertical-align: middle; overflow-wrap: anywhere; }
 .es-tabela th { color: var(--gray-700); background: var(--gray-050); }
 .es-tabela .es-btn { margin: .12rem .1rem; }
