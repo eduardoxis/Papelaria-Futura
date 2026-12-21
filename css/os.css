@@ -325,3 +325,100 @@
     flex: 1 1 110px;
   }
 }
+
+/* Coluna Ações da tabela de OS */
+.os-tabela th:last-child,
+.os-tabela td:last-child {
+  white-space: nowrap;
+  width: 1%;
+}
+.os-tabela .os-acoes {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: max-content;
+}
+.os-tabela .os-acoes > button,
+.os-tabela .os-acoes-menu-trigger {
+  flex: 0 0 auto;
+  min-height: 34px;
+  height: 34px;
+  width: auto;
+  padding: 6px 10px;
+  white-space: nowrap;
+  line-height: 1;
+  font-size: 12px;
+}
+.os-tabela .os-acao-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #fff;
+  color: #0b3da8;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.os-tabela .os-acao-menu-trigger:hover,
+.os-tabela .os-acao-menu-trigger:focus-visible {
+  background: #eff6ff;
+  border-color: #60a5fa;
+}
+.os-tabela .os-acoes-menu[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 184px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #172554;
+  box-shadow: 0 12px 32px rgb(15 23 42 / 20%);
+}
+.os-tabela .os-acoes-menu .os-acao-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #26364d;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.os-tabela .os-acoes-menu .os-acao-menu-item:hover,
+.os-tabela .os-acoes-menu .os-acao-menu-item:focus-visible {
+  background: #eff6ff;
+  color: #0b3da8;
+}
+.os-tabela .os-acoes-menu .os-acao-menu-item--perigo {
+  color: #b91c1c;
+}
+.os-tabela .os-acoes-menu .os-acao-menu-item--perigo:hover,
+.os-tabela .os-acoes-menu .os-acao-menu-item--perigo:focus-visible {
+  background: #fef2f2;
+  color: #991b1b;
+}
+@media (max-width: 700px) {
+  .os-tabela td:last-child {
+    grid-column: 1 / -1;
+    overflow: visible;
+    width: auto;
+  }
+  .os-tabela .os-acoes {
+    width: 100%;
+    min-width: 0;
+  }
+}

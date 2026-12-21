@@ -94,9 +94,11 @@ function filtros() {
     previsaoAte: $("osPrevisaoAte").value,
   };
 }
-function botao(acao, id, texto, desabilitado = false) {
+function botao(acao, id, texto, desabilitado = false, classe = "btn-secondary") {
   return (
-    '<button class="btn-secondary" data-os-acao="' +
+    '<button type="button" class="' + classe + '"' +
+    (classe.includes("os-acao-menu-item") ? ' role="menuitem"' : "") +
+    ' data-os-acao="' +
     acao +
     '" data-os-id="' +
     esc(id) +
@@ -107,30 +109,48 @@ function botao(acao, id, texto, desabilitado = false) {
     "</button>"
   );
 }
-function acoes(o) {
+function acoesMenu(o, idMenu, index) {
+  let itens =
+    botao("abrir", o.id, "Abrir", false, "os-acao-menu-item") +
+    botao("eventos", o.id, "Histórico", false, "os-acao-menu-item");
+  if (ativoOs(o) && admin) {
+    itens +=
+      botao("editar", o.id, "Editar", false, "os-acao-menu-item") +
+      botao("subir", o.id, "Subir", index <= 0, "os-acao-menu-item") +
+      botao(
+        "descer",
+        o.id,
+        "Descer",
+        index < 0 || index === ordens.length - 1,
+        "os-acao-menu-item",
+      ) +
+      botao("cancelado", o.id, "Cancelar", false, "os-acao-menu-item os-acao-menu-item--perigo");
+  }
+  return (
+    '<button type="button" class="os-acoes-menu-trigger" data-os-menu-trigger="' +
+    idMenu +
+    '" popovertarget="' +
+    idMenu +
+    '" popovertargetaction="toggle" aria-label="Mais ações da ordem de serviço" aria-haspopup="menu" title="Mais ações">⋯</button>' +
+    '<div class="os-acoes-menu" id="' +
+    idMenu +
+    '" popover role="menu" aria-label="Ações da ordem de serviço">' +
+    itens +
+    "</div>"
+  );
+}
+function acoes(o, indiceLinha) {
   const index = ordens.findIndex((a) => a.id === o.id);
-  let h =
-    botao("detalhes", o.id, "Detalhes") + botao("eventos", o.id, "Histórico");
+  let h = botao("detalhes", o.id, "Detalhes", false, "btn-secondary os-acao-detalhes");
   if (ativoOs(o)) {
-    if (admin)
-      h +=
-        botao("editar", o.id, "Editar") +
-        botao("subir", o.id, "↑ Subir", index <= 0) +
-        botao(
-          "descer",
-          o.id,
-          "↓ Descer",
-          index < 0 || index === ordens.length - 1,
-        );
     const t = {
       aguardando: ["em_producao", "Iniciar produção"],
       em_producao: ["pronto", "Marcar pronto"],
       pronto: ["entregue", "Registrar entrega"],
     }[o.status];
-    if (t) h += botao(t[0], o.id, t[1]);
-    if (admin) h += botao("cancelado", o.id, "Cancelar");
+    if (t) h += botao(t[0], o.id, t[1], false, "btn-primary os-acao-principal");
   }
-  return h;
+  return h + acoesMenu(o, "os-acoes-menu-" + indiceLinha, index);
 }
 function render() {
   if (!$("osLista")) return;
@@ -153,7 +173,7 @@ function render() {
   $("osLista").innerHTML =
     '<div class="table-wrap"><table class="data-table os-tabela"><thead><tr><th>OS / prioridade</th><th>Cliente / serviço</th><th>Quem está fazendo</th><th>Entrada</th><th>Conclusão prevista</th><th>Entrega prevista</th><th>Status / prazo</th><th>Ações</th></tr></thead><tbody>' +
     lista
-      .map((o) => {
+      .map((o, indiceLinha) => {
         const prazo = prazoOs(o);
         return (
           "<tr><td><strong>" +
@@ -183,7 +203,7 @@ function render() {
           '">' +
           esc(prazo.texto) +
           '</span></td><td><div class="os-acoes">' +
-          acoes(o) +
+          acoes(o, indiceLinha) +
           "</div></td></tr>"
         );
       })
@@ -416,8 +436,23 @@ export function iniciarOs(u, p) {
   );
   $("osTipos")?.addEventListener("click", () => window.navegar("servicos"));
   $("osLista").addEventListener("click", (e) => {
+    const acionador = e.target.closest("[data-os-menu-trigger]");
+    if (acionador) {
+      const menu = document.getElementById(acionador.dataset.osMenuTrigger);
+      requestAnimationFrame(() => {
+        if (!menu?.matches(":popover-open")) return;
+        const ancora = acionador.getBoundingClientRect();
+        const caixa = menu.getBoundingClientRect();
+        menu.style.left = Math.max(8, Math.min(ancora.right - caixa.width, innerWidth - caixa.width - 8)) + "px";
+        menu.style.top = Math.max(8, Math.min(ancora.bottom + 6, innerHeight - caixa.height - 8)) + "px";
+      });
+      return;
+    }
     const b = e.target.closest("[data-os-acao]");
-    if (b) fazer(b, () => acaoOs(b.dataset.osAcao, b.dataset.osId));
+    if (b) {
+      b.closest("[popover]")?.hidePopover?.();
+      fazer(b, () => acaoOs(b.dataset.osAcao, b.dataset.osId));
+    }
   });
   const entrega = $("page-entrega");
   const area = document.createElement("div");
@@ -669,6 +704,7 @@ async function formOs(o = null) {
 }
 export async function acaoOs(acao, id) {
   const o = await buscarOs(id);
+  if (acao === "abrir") return detalhes(o);
   if (acao === "editar") return formOs(o);
   if (acao === "detalhes") return detalhes(o);
   if (acao === "eventos") return mostrarEventos(o);
