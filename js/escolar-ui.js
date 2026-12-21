@@ -466,7 +466,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
       const converterQ = unidade && unidade !== p.unidade && !novo.unidadeInferida ? converter(novo,p) : q;
       if (converterQ == null) throw new Error('Preencha a quantidade na unidade de venda ' + p.unidade + ' e ajuste a unidade no campo acima.');
       if (memorizar) {
-        const memoria=await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id});
+        const memoria=await endpoint('associar',{texto:antigo?.texto || texto,textos:[antigo?.texto,texto].filter(Boolean),produtoId:p.id,emFalta:novo.emFalta});
         if(memoria?.salvoNoBanco!==true || memoria.produtoId!==p.id || !memoria.associacoes) {
           throw new Error('Não foi possível confirmar a gravação da associação no banco. Tente novamente.');
         }

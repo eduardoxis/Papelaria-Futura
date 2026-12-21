@@ -303,6 +303,9 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
         let associacao = (await memorizar('associacao:'+chave,()=>obter(doc(refs.associacoes,chave)))).data();
         if(!associacao){const antiga=await hash(normalizar(item.texto));associacao=(await memorizar('associacao:'+antiga,()=>obter(doc(refs.associacoes,antiga)))).data();}
         const resultado = identificar(item,produtos,associacao?.produtoId);
+        // A disponibilidade aprendida acompanha a associação do texto com o produto.
+        // A importação nova não traz esse campo, então usamos o valor memorizado.
+        resultado.emFalta = item.emFalta || associacao?.emFalta === true;
         return {...aplicarPrecos([resultado],p)[0],sugestoes:resultado.sugestoes};
       }));
       return {catalogoVazio:!produtos.length,itens:resultados};
@@ -342,7 +345,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       admin();
       return memorizar('associacoes',async()=>(await listar(query(refs.associacoes,orderBy('texto'),limit(2000)))).docs.map(registro));
     },
-    async associar({texto,textos=[],produtoId},_sinal,usuario) {
+    async associar({texto,textos=[],produtoId,emFalta=false},_sinal,usuario) {
       admin();
       if(!idValido(produtoId))throw new Error('Selecione um produto válido para memorizar.');
       const variantes=new Map();
@@ -352,7 +355,7 @@ export function criarAcessoEscolar(sdk,db,sessao,{isAdmin=false,nome=''}={}) {
       }
       if(!variantes.size)throw new Error('Informe o texto do material para memorizar.');
       const lote=writeBatch(db);
-      for(const [chave,nome] of variantes)lote.set(doc(refs.associacoes,await hash(chave)),{texto:nome,produtoId,confirmadoPor:usuario.uid});
+      for(const [chave,nome] of variantes)lote.set(doc(refs.associacoes,await hash(chave)),{texto:nome,produtoId,emFalta:emFalta===true,confirmadoPor:usuario.uid});
       // O commit só resolve depois da confirmação do Firestore.
       await lote.commit();
       return {salvoNoBanco:true,produtoId,associacoes:variantes.size};
