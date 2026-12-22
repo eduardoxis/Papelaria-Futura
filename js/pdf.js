@@ -1,4 +1,4 @@
-import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, TELEFONE_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -609,26 +609,51 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 8. RODAPÉ
     // ══════════════════════════════════════════════════════
-    const rodapeImagem = await carregarImagemBase64("img/rodape-orcamento-futura.png");
-    const escalaRodape = PW / 2172;
-    // O rodapé do modelo é aplicado em todas as páginas, preservando os links.
+    const mascoteRodape = await carregarImagemBase64("img/mascote-rodape-orcamento.png");
+    const desenharEstrela = (cx, cy, raio) => {
+      const pontos=Array.from({length:10},(_,i)=>{
+        const angulo=-Math.PI/2+i*Math.PI/5,distancia=i%2===0?raio:raio*.46;
+        return {x:cx+Math.cos(angulo)*distancia,y:cy+Math.sin(angulo)*distancia};
+      });
+      const segmentos=pontos.slice(1).map((p,i)=>[p.x-pontos[i].x,p.y-pontos[i].y]);
+      doc.setFillColor(255,195,0);doc.setDrawColor(255,195,0);
+      doc.lines(segmentos,pontos[0].x,pontos[0].y,[1,1],"F",true);
+    };
+    // Rodapé com a paleta azul do cabeçalho e o mascote enviado.
     const totalPags = doc.internal.getNumberOfPages();
     for (let p = 1; p <= totalPags; p++) {
       doc.setPage(p);
-      doc.addImage(rodapeImagem, "PNG", 0, ROD_Y, PW, ROD_H);
-      doc.link(72 * escalaRodape, ROD_Y + 270 * escalaRodape, 720 * escalaRodape, 125 * escalaRodape, { url: AVALIAR_PAPELARIA });
-      doc.link(900 * escalaRodape, ROD_Y + 220 * escalaRodape, 610 * escalaRodape, 115 * escalaRodape, { url: INSTAGRAM_PAPELARIA.url });
-      doc.link(1580 * escalaRodape, ROD_Y + 220 * escalaRodape, 580 * escalaRodape, 115 * escalaRodape, { url: WHATSAPP_PAPELARIA });
-      doc.link(72 * escalaRodape, ROD_Y + 515 * escalaRodape, 650 * escalaRodape, 75 * escalaRodape, { url: CREDITO_DESENVOLVIMENTO.url });
+      gradRect(0,ROD_Y,PW,ROD_H,[15,97,173],[20,121,189]);
+      doc.addImage(mascoteRodape,"PNG",7,ROD_Y+17.5,18,26.7,"mascote-rodape-futura");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bolditalic");doc.setFontSize(13);
+      doc.text("Obrigado pela preferência!",31,ROD_Y+24.5);
+      doc.setTextColor(164,224,255);doc.setFont("helvetica","bold");doc.setFontSize(10.5);
+      doc.text("Gostou do nosso atendimento?",31,ROD_Y+31);
+      doc.setFontSize(11.5);doc.text("Avalie-nos",31,ROD_Y+38.5);
+      for(let i=0;i<5;i++)desenharEstrela(51+i*5.1,ROD_Y+36.3,2.15);
 
-      // A arte inclui um exemplo de paginação. Cobrimos essa área e escrevemos
-      // a paginação real do documento por cima.
-      doc.setFillColor(0, 28, 80);
-      doc.rect(1810 * escalaRodape, ROD_Y + 505 * escalaRodape, 362 * escalaRodape, 90 * escalaRodape, "F");
+      doc.setDrawColor(255,255,255);doc.setLineWidth(.45);
+      doc.line(103,ROD_Y+18,103,ROD_Y+36);
+      doc.line(158,ROD_Y+18,158,ROD_Y+36);
+      doc.setLineWidth(.8);doc.roundedRect(110,ROD_Y+23,8,8,1.8,1.8,"S");
+      doc.setLineWidth(.65);doc.circle(114,ROD_Y+27,2,"S");doc.circle(116.4,ROD_Y+24.6,.4,"F");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(10.5);
+      doc.text(INSTAGRAM_PAPELARIA.perfil,121,ROD_Y+29);
+
+      doc.setLineWidth(.65);doc.circle(165,ROD_Y+27,3.7,"S");
+      doc.line(162.1,ROD_Y+29.6,160.8,ROD_Y+31.3);doc.line(160.8,ROD_Y+31.3,163.7,ROD_Y+30.5);
+      doc.setFontSize(11.5);doc.text(TELEFONE_PAPELARIA,171,ROD_Y+29);
+
+      doc.setDrawColor(255,255,255);doc.setLineWidth(.4);doc.line(7,ROD_Y+47,203,ROD_Y+47);
+      doc.setTextColor(164,224,255);doc.setFontSize(10.5);
+      doc.text(CREDITO_DESENVOLVIMENTO.texto,7,ROD_Y+54);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.setTextColor(165, 222, 255);
-      doc.text(`Página ${p} de ${totalPags}`, PW - 7, ROD_Y + 55, { align: "right" });
+      doc.setFontSize(10.5);
+      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+54,{align:"right"});
+      doc.link(28,ROD_Y+18,70,23,{url:AVALIAR_PAPELARIA});
+      doc.link(108,ROD_Y+20,49,15,{url:INSTAGRAM_PAPELARIA.url});
+      doc.link(160,ROD_Y+21,50,13,{url:WHATSAPP_PAPELARIA});
+      doc.link(7,ROD_Y+49,82,9,{url:CREDITO_DESENVOLVIMENTO.url});
     }
 
     // Download
