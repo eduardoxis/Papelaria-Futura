@@ -10,6 +10,7 @@ import {
   formatarMoeda, formatarData
 } from "./database.js";
 import { temCargo } from "./auth.js";
+import { instalarNavegacaoPlanilha } from "./navegacao-planilha.js";
 
 const CATEGORIAS = ["Dinheiro", "Débito", "Crédito", "Pix celular", "Pix maquininha", "Convênio", "Top Conta", "Misto"];
 import { collection, query, orderBy } from './operacoes-banco.js';
@@ -124,6 +125,14 @@ function _mostrarBuscaDescricao(input) {
 export function iniciarComissao(usuario, dadosUsuario) {
   _usuario = usuario;
   _dadosUsuario = dadosUsuario;
+  instalarNavegacaoPlanilha(document.getElementById("tbodyComissao"), {
+    aoDescerUltima: () => {
+      if (!_modoEdicao) return null;
+      const linha=adicionarLinha({});
+      marcarAutoSalvarPendente();
+      return linha;
+    },
+  });
 
   // Clique para ampliar fotos — delegado no documento inteiro, então
   // funciona sempre, não importa quando/como o modal foi renderizado.
@@ -195,32 +204,6 @@ export function iniciarComissao(usuario, dadosUsuario) {
       }
     }
 
-    // Navegação de planilha: as setas trocam de linha mantendo a mesma coluna.
-    // Na última linha, a seta para baixo cria uma nova linha automaticamente.
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    if (!alvo?.matches?.("[data-campo]")) return;
-
-    const linhaAtual = alvo.closest("tr[data-linha]");
-    if (!linhaAtual) return;
-
-    const camposDaLinha = Array.from(linhaAtual.querySelectorAll("[data-campo]"));
-    const indiceColuna = camposDaLinha.indexOf(alvo);
-    if (indiceColuna < 0) return;
-
-    let linhaDestino = e.key === "ArrowDown"
-      ? linhaAtual.nextElementSibling
-      : linhaAtual.previousElementSibling;
-
-    if (e.key === "ArrowDown" && !linhaDestino && _modoEdicao) {
-      linhaDestino = adicionarLinha({});
-      marcarAutoSalvarPendente();
-    }
-
-    const campoDestino = linhaDestino?.querySelectorAll("[data-campo]")[indiceColuna];
-    if (!campoDestino || campoDestino.disabled) return;
-
-    e.preventDefault();
-    campoDestino.focus();
   });
 
   // Guarda a descrição no histórico de sugestões ao sair do campo.

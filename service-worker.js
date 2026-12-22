@@ -3,7 +3,7 @@
 // ============================================================
 // Sobe a versão do cache sempre que alterar arquivos estáticos
 // para forçar os usuários a receberem a versão nova.
-const CACHE_VERSION = "pf-cache-escolar-setas-v89";
+const CACHE_VERSION = "pf-cache-planilha-setas-v90";
 const CACHE_NAME = `papelaria-futura-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -47,6 +47,7 @@ const APP_SHELL = [
   "./js/firebase-config.js",
   "./js/database.js",
   "./js/cotacao.js",
+  "./js/navegacao-planilha.js",
   "./js/caixa.js",
   "./js/admin.js",
   "./js/backup.js",

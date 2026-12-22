@@ -15,6 +15,7 @@ import { startListLoading } from "./loading.js";
 import { montarPaginacao } from "./paginacao.js";
 import { versaoLeituras } from "./operacoes-banco.js";
 import { calcularTotaisOrcamento, calcularItemOrcamento, lerTotaisOrcamento } from "./orcamento-totais.js";
+import { instalarNavegacaoPlanilha } from "./navegacao-planilha.js";
 
 let _usuario      = null;
 let _dadosUsuario = null;
@@ -246,6 +247,16 @@ let consultaCotacoesAtual = null;
 export function iniciarCotacao(usuario, dadosUsuario) {
   _usuario      = usuario;
   _dadosUsuario = dadosUsuario;
+
+  instalarNavegacaoPlanilha(document.getElementById("tbodyItens"), {
+    aoDescerUltima: () => {
+      if (_modoSomenteLeitura) return null;
+      const linha=adicionarLinha();
+      renumerarLinhas();
+      return linha;
+    },
+    antesFocar: linha => window.mostrarRegistroPaginado?.(linha),
+  });
 
   carregarConfigLembrete();
 
@@ -1031,35 +1042,6 @@ function adicionarLinha(dados = {}) {
       e.preventDefault();
       inputUnit.focus();
     }
-  });
-
-  // Navegação de planilha: as setas mantêm a mesma coluna ao trocar de linha.
-  // Ao descer da última linha, uma nova linha é criada automaticamente.
-  tr.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-
-    const campoAtual = e.target.closest("input[data-campo]");
-    if (!campoAtual) return;
-
-    const camposDaLinha = Array.from(tr.querySelectorAll('input[data-campo]:not([type="hidden"])'));
-    const indiceColuna = camposDaLinha.indexOf(campoAtual);
-    if (indiceColuna < 0) return;
-
-    let linhaDestino = e.key === "ArrowDown"
-      ? tr.nextElementSibling
-      : tr.previousElementSibling;
-
-    if (e.key === "ArrowDown" && !linhaDestino) {
-      linhaDestino = adicionarLinha();
-      renumerarLinhas();
-    }
-
-    const campoDestino = linhaDestino?.querySelectorAll('input[data-campo]:not([type="hidden"])')[indiceColuna];
-    if (!campoDestino || campoDestino.disabled) return;
-
-    e.preventDefault();
-    window.mostrarRegistroPaginado?.(linhaDestino);
-    campoDestino.focus();
   });
 
   tr.querySelector(".btn-remove-row").addEventListener("click", () => {

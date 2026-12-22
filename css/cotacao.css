@@ -132,6 +132,12 @@
   margin-top: var(--space-1);
 }
 
+.planilha-teclado-hint {
+  margin: 6px 0 0;
+  color: var(--gray-500);
+  font-size: var(--text-xs);
+}
+
 /* ----------------------------------------------------------------
    Tabela Excel
    ---------------------------------------------------------------- */
