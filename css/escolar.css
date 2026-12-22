@@ -95,6 +95,11 @@
   text-align: right !important;
   white-space: nowrap !important;
 }
+.excel-table.es-lista-grade tbody td:focus-visible {
+  outline: 2px solid var(--blue-600);
+  outline-offset: -2px;
+}
+.es-navegacao-grade { margin: .45rem 0 0; }
 .es-tabela th,.es-tabela td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--gray-200); vertical-align: middle; overflow-wrap: anywhere; }
 .es-tabela th { color: var(--gray-700); background: var(--gray-050); }
 .es-tabela .es-btn { margin: .12rem .1rem; }

@@ -246,7 +246,8 @@ export function iniciarEscolar(isAdmin,endpoint) {
         ${semEdicao?'':btn('Confirmar que revisei as páginas','revisar-paginas')}</section>` : ''}
       ${estado.itens.length ? `
         <section class="card"><div class="es-cab-linha"><h3 class="card-section-title">Itens da lista</h3><div class="es-acoes">${semEdicao ? '' : btn('+ Adicionar material','adicionar','btn-secondary') + btn('Consolidar repetidos','consolidar','btn-ghost')}</div></div>
-          <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table"').replace('</table>','<tfoot><tr class="total-row"><td colspan="7" class="total-label es-total-lista-label">VALOR TOTAL DA LISTA</td><td class="total-value es-total-lista-value">'+dinheiro(r.totalCentavos)+'</td></tr></tfoot></table>')}</div>
+          <div class="excel-wrap">${tabela(cab,linhas(estado.itens)).replace('class="es-tabela"','class="excel-table es-lista-grade"').replace('<table class="excel-table es-lista-grade">','<table class="excel-table es-lista-grade" role="grid" aria-label="Itens da lista escolar">').replace(/<td /g,'<td tabindex="-1" ').replace('</table>','<tfoot><tr class="total-row"><td colspan="7" class="total-label es-total-lista-label">VALOR TOTAL DA LISTA</td><td class="total-value es-total-lista-value">'+dinheiro(r.totalCentavos)+'</td></tr></tfoot></table>')}</div>
+          <p class="es-nota es-navegacao-grade">Use as setas do teclado para navegar pelas linhas e colunas.</p>
           <div class="cotacao-desconto" aria-label="Desconto do orçamento escolar">
             ${isAdmin && !semEdicao && estado.orcamento ? `<form class="cotacao-desconto-campos es-desconto-form">
               <label class="field">Desconto no orçamento<select name="tipo" class="field-input field-input--plain"><option value="real">Em reais (R$)</option><option value="percentual" ${estado.orcamento.desconto?.tipo === 'percentual' ? 'selected' : ''}>Em percentual (%)</option></select></label>
@@ -715,6 +716,31 @@ export function iniciarEscolar(isAdmin,endpoint) {
   }
   clienteAcoes["listas-salvas"] = () => window.navegar("orcamentos-escolares");
   acionar(cliente,clienteAcoes);
+  cliente.addEventListener('click',e=>{
+    const celula=e.target.closest('.es-lista-grade tbody td');
+    if(celula&&!e.target.closest('input,button,select,textarea,a'))celula.focus();
+  });
+  cliente.addEventListener('keydown',e=>{
+    const celula=e.target.closest('.es-lista-grade tbody td');
+    if(!celula||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+    const campo=e.target.closest('input,textarea');
+    if(campo&&(e.key==='ArrowLeft'||e.key==='ArrowRight')&&typeof campo.selectionStart==='number'){
+      const noComeco=campo.selectionStart===0&&campo.selectionEnd===0;
+      const noFim=campo.selectionStart===campo.value.length&&campo.selectionEnd===campo.value.length;
+      if((e.key==='ArrowLeft'&&!noComeco)||(e.key==='ArrowRight'&&!noFim))return;
+    }
+    const tabela=celula.closest('table'),linhas=[...tabela.tBodies[0].rows].filter(linha=>!linha.hasAttribute('data-pf-pagina-oculta'));
+    let linha=linhas.indexOf(celula.parentElement),coluna=celula.cellIndex;
+    if(e.key==='ArrowUp')linha--;
+    if(e.key==='ArrowDown')linha++;
+    if(e.key==='ArrowLeft')coluna--;
+    if(e.key==='ArrowRight')coluna++;
+    e.preventDefault();
+    const destino=linhas[linha]?.cells[coluna];
+    if(!destino)return;
+    const controle=destino.querySelector('input:not([disabled]),button:not([disabled]),select:not([disabled]),textarea:not([disabled])');
+    (controle||destino).focus();
+  });
   function atualizarTotaisDaLista() {
     const resumo=resumir(estado.itens,estado.orcamento?.desconto);
     const total=cliente.querySelector('.total-value');
