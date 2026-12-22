@@ -616,7 +616,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       doc.setPage(p);
       doc.setFont("helvetica", "bold");
       const escalaRodape = PW / 2172;
-      const deslocamentoRodape = 8;
+      const deslocamentoRodape = 12;
       doc.addImage(rodapeImagem,"PNG",0,ROD_Y+deslocamentoRodape,PW,ROD_H,"rodape-futura-pdfs");
       doc.setFontSize(11);
       doc.setTextColor(190,232,255);

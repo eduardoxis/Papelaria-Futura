@@ -136,7 +136,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   pdf.setPage(pdf.getNumberOfPages());
   const alturaRodape = alturaArte(imagemRodape);
   const topoRodape = altura - alturaRodape;
-  const deslocamentoRodape = 8;
+  const deslocamentoRodape = 12;
   const posicaoRodape = topoRodape + deslocamentoRodape;
   pdf.addImage(imagemRodape, 'PNG', 0, posicaoRodape, largura, alturaRodape, 'rodape-escolar-atualizado');
 
