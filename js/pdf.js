@@ -616,14 +616,15 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       doc.setPage(p);
       doc.setFont("helvetica", "bold");
       const escalaRodape = PW / 2172;
-      doc.addImage(rodapeImagem,"PNG",0,ROD_Y,PW,ROD_H,"rodape-futura-pdfs");
+      const deslocamentoRodape = 8;
+      doc.addImage(rodapeImagem,"PNG",0,ROD_Y+deslocamentoRodape,PW,ROD_H,"rodape-futura-pdfs");
       doc.setFontSize(11);
       doc.setTextColor(190,232,255);
-      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+54,{align:"right"});
-      doc.link(455*escalaRodape,ROD_Y+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
-      doc.link(1140*escalaRodape,ROD_Y+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
-      doc.link(1695*escalaRodape,ROD_Y+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
-      doc.link(455*escalaRodape,ROD_Y+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
+      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+deslocamentoRodape+54,{align:"right"});
+      doc.link(455*escalaRodape,ROD_Y+deslocamentoRodape+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
+      doc.link(1140*escalaRodape,ROD_Y+deslocamentoRodape+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
+      doc.link(1695*escalaRodape,ROD_Y+deslocamentoRodape+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
+      doc.link(455*escalaRodape,ROD_Y+deslocamentoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
     }
 
     // Download

@@ -136,21 +136,23 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   pdf.setPage(pdf.getNumberOfPages());
   const alturaRodape = alturaArte(imagemRodape);
   const topoRodape = altura - alturaRodape;
-  pdf.addImage(imagemRodape, 'PNG', 0, topoRodape, largura, alturaRodape, 'rodape-escolar-atualizado');
+  const deslocamentoRodape = 8;
+  const posicaoRodape = topoRodape + deslocamentoRodape;
+  pdf.addImage(imagemRodape, 'PNG', 0, posicaoRodape, largura, alturaRodape, 'rodape-escolar-atualizado');
 
   // Links posicionados sobre os contatos e a chamada de avaliação da arte.
   const escalaRodape = largura / 2172;
-  pdf.link(455*escalaRodape,topoRodape+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
-  pdf.link(1140*escalaRodape,topoRodape+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
-  pdf.link(1695*escalaRodape,topoRodape+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
-  pdf.link(455*escalaRodape,topoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
+  pdf.link(455*escalaRodape,posicaoRodape+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
+  pdf.link(1140*escalaRodape,posicaoRodape+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
+  pdf.link(1695*escalaRodape,posicaoRodape+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
+  pdf.link(455*escalaRodape,posicaoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
 
   // A arte traz uma paginação de exemplo; substituímos pela contagem real.
   const totalPaginas=pdf.getNumberOfPages();
   pdf.setFont('helvetica','bold');
   pdf.setFontSize(11);
   pdf.setTextColor(190,232,255);
-  pdf.text('Página '+totalPaginas+' de '+totalPaginas,largura-7,topoRodape+550*escalaRodape,{align:'right'});
+  pdf.text('Página '+totalPaginas+' de '+totalPaginas,largura-7,posicaoRodape+550*escalaRodape,{align:'right'});
   return pdf;
 }
 
