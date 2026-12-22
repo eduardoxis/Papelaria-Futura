@@ -1,6 +1,6 @@
 import {validadeEscolar, dadosValidadeEscolar} from './escolar-validade.js';
 import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
-import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
@@ -138,6 +138,11 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   // Área do ícone e do @ da loja na arte do rodapé, em relação à largura original de 1059 px.
   const escalaRodape = largura / 1059;
+  const conviteAvaliacao='Nos avalie no Google';
+  pdf.setFont('helvetica','bold');
+  pdf.setFontSize(7);
+  pdf.setTextColor(255,255,255);
+  pdf.textWithLink(conviteAvaliacao,176*escalaRodape-pdf.getTextWidth(conviteAvaliacao)/2,topoRodape+99*escalaRodape,{url:AVALIAR_PAPELARIA});
   pdf.link(445 * escalaRodape, topoRodape + 49 * escalaRodape, 200 * escalaRodape, 40 * escalaRodape, {
     url: INSTAGRAM_PAPELARIA.url,
   });
