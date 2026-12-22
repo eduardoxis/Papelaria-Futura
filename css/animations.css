@@ -70,6 +70,22 @@ html.intro-on,
 #intro.go .intro__shine::after { animation: intro-sweep 1s 2.2s ease-in-out forwards; }
 @keyframes intro-sweep { to { left: 120%; } }
 
+/* Pequeno movimento ocasional na marca, iniciado pelo controlador do logo. */
+.sidebar-logo-icon img,
+.mobile-hero-logo-icon img {
+  transform-origin: 50% 85%;
+  transition: transform .2s ease;
+}
+.sidebar-logo-icon img:hover,
+.mobile-hero-logo-icon img:hover { transform: scale(1.04); }
+.pf-logo-pulo { animation: pf-logo-pulo .85s cubic-bezier(.2,.75,.35,1.2) both; }
+@keyframes pf-logo-pulo {
+  0%, 100% { transform: translateY(0) rotate(0) scale(1); }
+  28% { transform: translateY(-6px) rotate(-7deg) scale(1.04); }
+  55% { transform: translateY(-3px) rotate(5deg) scale(1.02); }
+  78% { transform: translateY(-1px) rotate(-2deg) scale(1.01); }
+}
+
 .intro__skip {
   position: absolute;
   right: calc(20px + env(safe-area-inset-right, 0px));
@@ -105,4 +121,7 @@ html.intro-on,
   .intro-on body { overflow: revert-layer; }
   .intro-on:not(.site-in) body > :not(#intro) { visibility: visible; }
   .intro-on .rv, .intro-on.site-in .rv { opacity: 1; animation: none; }
+  .pf-logo-pulo { animation: none; }
+  .sidebar-logo-icon img,
+  .mobile-hero-logo-icon img { transition: none; }
 }
