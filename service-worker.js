@@ -3,7 +3,7 @@
 // ============================================================
 // Sobe a versão do cache sempre que alterar arquivos estáticos
 // para forçar os usuários a receberem a versão nova.
-const CACHE_VERSION = "pf-cache-rodape-futura-v94";
+const CACHE_VERSION = "pf-cache-rodapes-escolares-mascote-v96";
 const CACHE_NAME = `papelaria-futura-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -28,6 +28,7 @@ const APP_SHELL = [
   "./img/logo.png",
   "./img/lembrete-equipe-orcamentos-v3.png",
   "./img/rodape-orcamento-futura.png",
+  "./img/rodape-lista-escolar.png",
   "./img/favicon.png",
   "./img/icon-192_1.png",
   "./img/icon-512_1.png",

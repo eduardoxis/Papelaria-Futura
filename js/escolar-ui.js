@@ -1,6 +1,6 @@
 import {validadeEscolar, dadosValidadeEscolar} from './escolar-validade.js';
 import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
-import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
@@ -42,16 +42,19 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     body:opcoes.body.map(linha=>linha.map(formatarTextoPdf)),
   });
 
-  const artes = await Promise.all(['cabecalho', 'rodape'].map(async (parte) => {
+  const artes = await Promise.all(['cabecalho'].map(async (parte) => {
     const imagem = new Image();
     imagem.src = new URL('../img/lista-escolar-' + parte + '.png', import.meta.url).href;
     await imagem.decode();
     return imagem;
   }));
+  const imagemRodape = new Image();
+  imagemRodape.src = new URL('../img/rodape-lista-escolar.png', import.meta.url).href;
+  await imagemRodape.decode();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
   const alturaArte = (arte) => largura * arte.naturalHeight / arte.naturalWidth;
-  const margens = { top: 11, bottom: alturaArte(artes[1]) + 6, left: 11, right: 11 };
+  const margens = { top: 11, bottom: alturaArte(imagemRodape) + 6, left: 11, right: 11 };
   const azul = [0,58,151];
   const linhas = agruparItensPdfEscolar(itens);
   const resumo = resumir(itens, orcamento?.desconto);
@@ -131,28 +134,25 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   pdf.link(380*escalaCabecalhoEscolar,74*escalaCabecalhoEscolar,300*escalaCabecalhoEscolar,50*escalaCabecalhoEscolar,{url:MAPS_PAPELARIA});
   telefoneNaArte(pdf,'escolarCabecalho',largura);
   pdf.setPage(pdf.getNumberOfPages());
-  const alturaRodape = alturaArte(artes[1]);
+  const alturaRodape = alturaArte(imagemRodape);
   const topoRodape = altura - alturaRodape;
-  pdf.addImage(artes[1], 'PNG', 0, topoRodape, largura, alturaRodape, 'rodape-escolar');
-  telefoneNaArte(pdf,'escolarRodape',largura,topoRodape);
+  pdf.addImage(imagemRodape, 'PNG', 0, topoRodape, largura, alturaRodape, 'rodape-escolar-atualizado');
 
-  // Área do ícone e do @ da loja na arte do rodapé, em relação à largura original de 1059 px.
-  const escalaRodape = largura / 1059;
-  const conviteAvaliacao='Gostou do nosso atendimento? Nos avalie';
+  // Links posicionados sobre os contatos e a chamada de avaliação da arte.
+  const escalaRodape = largura / 2172;
+  pdf.link(455*escalaRodape,topoRodape+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
+  pdf.link(1140*escalaRodape,topoRodape+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
+  pdf.link(1695*escalaRodape,topoRodape+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
+  pdf.link(455*escalaRodape,topoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
+
+  // A arte traz uma paginação de exemplo; substituímos pela contagem real.
+  const totalPaginas=pdf.getNumberOfPages();
+  pdf.setFillColor(0,85,200);
+  pdf.rect(1835*escalaRodape,topoRodape+485*escalaRodape,337*escalaRodape,105*escalaRodape,'F');
   pdf.setFont('helvetica','bold');
-  pdf.setFontSize(6.5);
-  pdf.setTextColor(255,255,255);
-  pdf.textWithLink(conviteAvaliacao,176*escalaRodape-pdf.getTextWidth(conviteAvaliacao)/2,topoRodape+99*escalaRodape,{url:AVALIAR_PAPELARIA});
-  pdf.link(445 * escalaRodape, topoRodape + 49 * escalaRodape, 200 * escalaRodape, 40 * escalaRodape, {
-    url: INSTAGRAM_PAPELARIA.url,
-  });
-  const {texto:credito,url} = CREDITO_DESENVOLVIMENTO;
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(7);
-  pdf.setTextColor(255, 255, 255);
-  pdf.textWithLink(credito, largura - 4 - pdf.getTextWidth(credito), altura - 2, {
-    url,
-  });
+  pdf.setFontSize(11);
+  pdf.setTextColor(190,232,255);
+  pdf.text('Página '+totalPaginas+' de '+totalPaginas,largura-7,topoRodape+55*escalaRodape,{align:'right'});
   return pdf;
 }
 
