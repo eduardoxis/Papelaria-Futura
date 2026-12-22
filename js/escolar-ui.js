@@ -49,7 +49,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     return imagem;
   }));
   const imagemRodape = new Image();
-  imagemRodape.src = new URL('../img/rodape-lista-escolar.png', import.meta.url).href;
+  imagemRodape.src = new URL('../img/rodape-orcamento-futura.png', import.meta.url).href;
   await imagemRodape.decode();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
@@ -147,12 +147,12 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   // A arte traz uma paginação de exemplo; substituímos pela contagem real.
   const totalPaginas=pdf.getNumberOfPages();
-  pdf.setFillColor(0,85,200);
+  pdf.setFillColor(0,27,76);
   pdf.rect(1835*escalaRodape,topoRodape+485*escalaRodape,337*escalaRodape,105*escalaRodape,'F');
   pdf.setFont('helvetica','bold');
   pdf.setFontSize(11);
   pdf.setTextColor(190,232,255);
-  pdf.text('Página '+totalPaginas+' de '+totalPaginas,largura-7,topoRodape+55*escalaRodape,{align:'right'});
+  pdf.text('Página '+totalPaginas+' de '+totalPaginas,largura-7,topoRodape+545*escalaRodape,{align:'right'});
   return pdf;
 }
 

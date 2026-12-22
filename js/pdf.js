@@ -624,32 +624,32 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     for (let p = 1; p <= totalPags; p++) {
       doc.setPage(p);
       gradRect(0,ROD_Y,PW,ROD_H,[15,97,173],[20,121,189]);
-      doc.addImage(mascoteRodape,"PNG",7,ROD_Y+17.5,18,26.7,"mascote-rodape-futura");
-      doc.setTextColor(255,255,255);doc.setFont("helvetica","bolditalic");doc.setFontSize(13);
-      doc.text("Obrigado pela preferência!",31,ROD_Y+24.5);
-      doc.setTextColor(164,224,255);doc.setFont("helvetica","bold");doc.setFontSize(10.5);
-      doc.text("Gostou do nosso atendimento?",31,ROD_Y+31);
-      doc.setFontSize(11.5);doc.text("Avalie-nos",31,ROD_Y+38.5);
-      for(let i=0;i<5;i++)desenharEstrela(51+i*5.1,ROD_Y+36.3,2.15);
+      doc.addImage(mascoteRodape,"PNG",7,ROD_Y+13.5,21,31.1,"mascote-rodape-futura");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bolditalic");doc.setFontSize(17);
+      doc.text("Obrigado pela preferência!",31,ROD_Y+22);
+      doc.setTextColor(164,224,255);doc.setFont("helvetica","bold");doc.setFontSize(14);
+      doc.text("Gostou do nosso atendimento?",31,ROD_Y+30);
+      doc.setFontSize(15);doc.text("Avalie-nos",31,ROD_Y+38.5);
+      for(let i=0;i<5;i++)desenharEstrela(60+i*5.8,ROD_Y+36.4,2.55);
 
       doc.setDrawColor(255,255,255);doc.setLineWidth(.45);
-      doc.line(103,ROD_Y+18,103,ROD_Y+36);
-      doc.line(158,ROD_Y+18,158,ROD_Y+36);
-      doc.setLineWidth(.8);doc.roundedRect(110,ROD_Y+23,8,8,1.8,1.8,"S");
-      doc.setLineWidth(.65);doc.circle(114,ROD_Y+27,2,"S");doc.circle(116.4,ROD_Y+24.6,.4,"F");
-      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(10.5);
-      doc.text(INSTAGRAM_PAPELARIA.perfil,121,ROD_Y+29);
+      doc.line(103,ROD_Y+16,103,ROD_Y+37);
+      doc.line(158,ROD_Y+16,158,ROD_Y+37);
+      doc.setLineWidth(.9);doc.roundedRect(109,ROD_Y+21,10,10,2.2,2.2,"S");
+      doc.setLineWidth(.75);doc.circle(114,ROD_Y+26,2.5,"S");doc.circle(117,ROD_Y+23, .5,"F");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(15);
+      doc.text(INSTAGRAM_PAPELARIA.perfil,122,ROD_Y+29);
 
-      doc.setLineWidth(.65);doc.circle(165,ROD_Y+27,3.7,"S");
-      doc.line(162.1,ROD_Y+29.6,160.8,ROD_Y+31.3);doc.line(160.8,ROD_Y+31.3,163.7,ROD_Y+30.5);
-      doc.setFontSize(11.5);doc.text(TELEFONE_PAPELARIA,171,ROD_Y+29);
+      doc.setLineWidth(.8);doc.circle(165,ROD_Y+26.5,4.4,"S");
+      doc.line(161.7,ROD_Y+29.4,160.2,ROD_Y+31.5);doc.line(160.2,ROD_Y+31.5,164,ROD_Y+30.5);
+      doc.setFontSize(15);doc.text(TELEFONE_PAPELARIA,172,ROD_Y+29.5);
 
       doc.setDrawColor(255,255,255);doc.setLineWidth(.4);doc.line(7,ROD_Y+47,203,ROD_Y+47);
-      doc.setTextColor(164,224,255);doc.setFontSize(10.5);
-      doc.text(CREDITO_DESENVOLVIMENTO.texto,7,ROD_Y+54);
+      doc.setTextColor(164,224,255);doc.setFontSize(14);
+      doc.text(CREDITO_DESENVOLVIMENTO.texto,7,ROD_Y+55);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10.5);
-      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+54,{align:"right"});
+      doc.setFontSize(14);
+      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+55,{align:"right"});
       doc.link(28,ROD_Y+18,70,23,{url:AVALIAR_PAPELARIA});
       doc.link(108,ROD_Y+20,49,15,{url:INSTAGRAM_PAPELARIA.url});
       doc.link(160,ROD_Y+21,50,13,{url:WHATSAPP_PAPELARIA});
