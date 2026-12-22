@@ -643,7 +643,8 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     // Convite para avaliação na ficha da Papelaria Futura no Google.
     doc.setFontSize(7);
-    const avaliar = "Nos avalie no Google";
+    const avaliar = "Gostou do nosso atendimento? Nos avalie";
+    doc.setFontSize(6.5);
     doc.textWithLink(avaliar, (PW - doc.getTextWidth(avaliar)) / 2, ROD_Y + 15, {
       url: AVALIAR_PAPELARIA,
     });

@@ -138,9 +138,9 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   // Área do ícone e do @ da loja na arte do rodapé, em relação à largura original de 1059 px.
   const escalaRodape = largura / 1059;
-  const conviteAvaliacao='Nos avalie no Google';
+  const conviteAvaliacao='Gostou do nosso atendimento? Nos avalie';
   pdf.setFont('helvetica','bold');
-  pdf.setFontSize(7);
+  pdf.setFontSize(6.5);
   pdf.setTextColor(255,255,255);
   pdf.textWithLink(conviteAvaliacao,176*escalaRodape-pdf.getTextWidth(conviteAvaliacao)/2,topoRodape+99*escalaRodape,{url:AVALIAR_PAPELARIA});
   pdf.link(445 * escalaRodape, topoRodape + 49 * escalaRodape, 200 * escalaRodape, 40 * escalaRodape, {
