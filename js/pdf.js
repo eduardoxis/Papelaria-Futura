@@ -1,4 +1,4 @@
-import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, TELEFONE_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -609,51 +609,21 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 8. RODAPÉ
     // ══════════════════════════════════════════════════════
-    const mascoteRodape = await carregarImagemBase64("img/mascote-rodape-orcamento.png");
-    const desenharEstrela = (cx, cy, raio) => {
-      const pontos=Array.from({length:10},(_,i)=>{
-        const angulo=-Math.PI/2+i*Math.PI/5,distancia=i%2===0?raio:raio*.46;
-        return {x:cx+Math.cos(angulo)*distancia,y:cy+Math.sin(angulo)*distancia};
-      });
-      const segmentos=pontos.slice(1).map((p,i)=>[p.x-pontos[i].x,p.y-pontos[i].y]);
-      doc.setFillColor(255,195,0);doc.setDrawColor(255,195,0);
-      doc.lines(segmentos,pontos[0].x,pontos[0].y,[1,1],"F",true);
-    };
-    // Rodapé com a paleta azul do cabeçalho e o mascote enviado.
+    const rodapeImagem = await carregarImagemBase64("img/rodape-futura-pdfs.png");
+    // Usa a arte final enviada para manter exatamente o tamanho e a posição dos elementos.
     const totalPags = doc.internal.getNumberOfPages();
     for (let p = 1; p <= totalPags; p++) {
       doc.setPage(p);
-      gradRect(0,ROD_Y,PW,ROD_H,[15,97,173],[20,121,189]);
-      doc.addImage(mascoteRodape,"PNG",7,ROD_Y+13.5,21,31.1,"mascote-rodape-futura");
-      doc.setTextColor(255,255,255);doc.setFont("helvetica","bolditalic");doc.setFontSize(17);
-      doc.text("Obrigado pela preferência!",31,ROD_Y+22);
-      doc.setTextColor(164,224,255);doc.setFont("helvetica","bold");doc.setFontSize(14);
-      doc.text("Gostou do nosso atendimento?",31,ROD_Y+30);
-      doc.setFontSize(15);doc.text("Avalie-nos",31,ROD_Y+38.5);
-      for(let i=0;i<5;i++)desenharEstrela(60+i*5.8,ROD_Y+36.4,2.55);
-
-      doc.setDrawColor(255,255,255);doc.setLineWidth(.45);
-      doc.line(103,ROD_Y+16,103,ROD_Y+37);
-      doc.line(158,ROD_Y+16,158,ROD_Y+37);
-      doc.setLineWidth(.9);doc.roundedRect(109,ROD_Y+21,10,10,2.2,2.2,"S");
-      doc.setLineWidth(.75);doc.circle(114,ROD_Y+26,2.5,"S");doc.circle(117,ROD_Y+23, .5,"F");
-      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(15);
-      doc.text(INSTAGRAM_PAPELARIA.perfil,122,ROD_Y+29);
-
-      doc.setLineWidth(.8);doc.circle(165,ROD_Y+26.5,4.4,"S");
-      doc.line(161.7,ROD_Y+29.4,160.2,ROD_Y+31.5);doc.line(160.2,ROD_Y+31.5,164,ROD_Y+30.5);
-      doc.setFontSize(15);doc.text(TELEFONE_PAPELARIA,172,ROD_Y+29.5);
-
-      doc.setDrawColor(255,255,255);doc.setLineWidth(.4);doc.line(7,ROD_Y+47,203,ROD_Y+47);
-      doc.setTextColor(164,224,255);doc.setFontSize(14);
-      doc.text(CREDITO_DESENVOLVIMENTO.texto,7,ROD_Y+55);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+55,{align:"right"});
-      doc.link(28,ROD_Y+18,70,23,{url:AVALIAR_PAPELARIA});
-      doc.link(108,ROD_Y+20,49,15,{url:INSTAGRAM_PAPELARIA.url});
-      doc.link(160,ROD_Y+21,50,13,{url:WHATSAPP_PAPELARIA});
-      doc.link(7,ROD_Y+49,82,9,{url:CREDITO_DESENVOLVIMENTO.url});
+      const escalaRodape = PW / 2172;
+      doc.addImage(rodapeImagem,"PNG",0,ROD_Y,PW,ROD_H,"rodape-futura-pdfs");
+      doc.setFontSize(11);
+      doc.setTextColor(190,232,255);
+      doc.text(`Página ${p} de ${totalPags}`,PW-7,ROD_Y+54,{align:"right"});
+      doc.link(455*escalaRodape,ROD_Y+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
+      doc.link(1140*escalaRodape,ROD_Y+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
+      doc.link(1695*escalaRodape,ROD_Y+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
+      doc.link(455*escalaRodape,ROD_Y+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
     }
 
     // Download
