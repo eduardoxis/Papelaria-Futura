@@ -1,4 +1,4 @@
-import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, TELEFONE_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -105,6 +105,9 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     const PW = 210;
     const MX = 14;
     const CW = PW - MX * 2;
+    const ROD_H = PW * (724 / 2172);
+    const ROD_Y = 297 - ROD_H;
+    const LIMITE_CONTEUDO = ROD_Y - 6;
 
     // ── Cores ──────────────────────────────────────────────
     const C = {
@@ -437,7 +440,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       startY: Y,
       head: [["ITEM","DESCRIÇÃO / PRODUTO","MARCA","UNIDADE\nDE MEDIDA","QUANTIDADE","VALOR UNITÁRIO","VALOR TOTAL"]],
       body: itens,
-      margin: { left: MX, right: MX },
+      margin: { left: MX, right: MX, bottom: ROD_H + 8 },
       styles: {
         font: "helvetica",
         fontSize: 8.5,
@@ -475,7 +478,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 5. CARD VALOR TOTAL
     // ══════════════════════════════════════════════════════
-    if (Y + (totais.descontoCentavos > 0 ? 40 : 28) > 272) { doc.addPage(); Y = 16; }
+    if (Y + (totais.descontoCentavos > 0 ? 40 : 28) > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
     if (totais.descontoCentavos > 0) {
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); rgb(C.pretoTexto);
       doc.text("SUBTOTAL", MX + CW - 90, Y + 2);
@@ -547,10 +550,9 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // 6. OBSERVAÇÕES
     // ══════════════════════════════════════════════════════
     if (cotacao.observacoes) {
-      if (Y + 24 > 272) { doc.addPage(); Y = 16; }
-
       const linhasObs = doc.splitTextToSize((cotacao.observacoes||"").toUpperCase(), CW - 24);
       const OBS_H = Math.max(20, 12 + linhasObs.length * 5);
+      if (Y + OBS_H + 8 > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
 
       // Sombra
       doc.setGState(doc.GState({ opacity: 0.05 }));
@@ -587,7 +589,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 7. ELABORADO POR
     // ══════════════════════════════════════════════════════
-    if (Y + 8 > 272) { doc.addPage(); Y = 16; }
+    if (Y + 8 > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
@@ -607,66 +609,26 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 8. RODAPÉ
     // ══════════════════════════════════════════════════════
-    const ROD_H = 18;
-    const ROD_Y = 297 - ROD_H;
-
-    gradRect(0, ROD_Y, PW, ROD_H, [8, 28, 95], [20, 70, 160]);
-
-    // Linha decorativa topo do rodapé
-    doc.setGState(doc.GState({ opacity: 0.3 }));
-    fill(C.branco);
-    doc.rect(0, ROD_Y, PW, 0.8, "F");
-    doc.setGState(doc.GState({ opacity: 1 }));
-
-    // Divisórias verticais no rodapé
-    doc.setDrawColor(255, 255, 255);
-    doc.setGState(doc.GState({ opacity: 0.2 }));
-    doc.setLineWidth(0.3);
-    doc.line(PW/3,   ROD_Y + 3, PW/3,   ROD_Y + ROD_H - 3);
-    doc.line(PW/3*2, ROD_Y + 3, PW/3*2, ROD_Y + ROD_H - 3);
-    doc.setGState(doc.GState({ opacity: 1 }));
-
-    // Slogan
-    doc.setFont("helvetica", "bolditalic");
-    doc.setFontSize(10);
-    rgb(C.branco);
-    doc.text("Obrigado pela preferência!", PW/6, ROD_Y + 11, { align:"center" });
-
-    // Instagram
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(170, 205, 255);
-    const perfil = INSTAGRAM_PAPELARIA.perfil;
-    doc.textWithLink(perfil, (PW - doc.getTextWidth(perfil)) / 2, ROD_Y + 11, {
-      url: INSTAGRAM_PAPELARIA.url,
-    });
-
-    // Convite para avaliação na ficha da Papelaria Futura no Google.
-    doc.setFontSize(7);
-    const avaliar = "Gostou do nosso atendimento? Nos avalie";
-    doc.setFontSize(6.5);
-    doc.textWithLink(avaliar, (PW - doc.getTextWidth(avaliar)) / 2, ROD_Y + 15, {
-      url: AVALIAR_PAPELARIA,
-    });
-
-    // WhatsApp
-    doc.textWithLink(TELEFONE_PAPELARIA, PW/6*5 - doc.getTextWidth(TELEFONE_PAPELARIA)/2, ROD_Y + 11, {
-      url: WHATSAPP_PAPELARIA,
-    });
-
-    doc.setFontSize(7);
-    doc.textWithLink(CREDITO_DESENVOLVIMENTO.texto, MX, ROD_Y + ROD_H - 2, {
-      url: CREDITO_DESENVOLVIMENTO.url,
-    });
-
-    // Paginação
+    const rodapeImagem = await carregarImagemBase64("img/rodape-orcamento-futura.png");
+    const escalaRodape = PW / 2172;
+    // O rodapé do modelo é aplicado em todas as páginas, preservando os links.
     const totalPags = doc.internal.getNumberOfPages();
     for (let p = 1; p <= totalPags; p++) {
       doc.setPage(p);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6);
-      doc.setTextColor(130, 165, 220);
-      doc.text(`Página ${p} de ${totalPags}`, PW - MX, ROD_Y + ROD_H - 2, { align:"right" });
+      doc.addImage(rodapeImagem, "PNG", 0, ROD_Y, PW, ROD_H);
+      doc.link(72 * escalaRodape, ROD_Y + 270 * escalaRodape, 720 * escalaRodape, 125 * escalaRodape, { url: AVALIAR_PAPELARIA });
+      doc.link(900 * escalaRodape, ROD_Y + 220 * escalaRodape, 610 * escalaRodape, 115 * escalaRodape, { url: INSTAGRAM_PAPELARIA.url });
+      doc.link(1580 * escalaRodape, ROD_Y + 220 * escalaRodape, 580 * escalaRodape, 115 * escalaRodape, { url: WHATSAPP_PAPELARIA });
+      doc.link(72 * escalaRodape, ROD_Y + 515 * escalaRodape, 650 * escalaRodape, 75 * escalaRodape, { url: CREDITO_DESENVOLVIMENTO.url });
+
+      // A arte inclui um exemplo de paginação. Cobrimos essa área e escrevemos
+      // a paginação real do documento por cima.
+      doc.setFillColor(0, 28, 80);
+      doc.rect(1810 * escalaRodape, ROD_Y + 505 * escalaRodape, 362 * escalaRodape, 90 * escalaRodape, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(165, 222, 255);
+      doc.text(`Página ${p} de ${totalPags}`, PW - 7, ROD_Y + 55, { align: "right" });
     }
 
     // Download
