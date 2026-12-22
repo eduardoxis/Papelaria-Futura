@@ -1,4 +1,4 @@
-import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, TELEFONE_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, TELEFONE_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
 
@@ -291,6 +291,11 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       gradRect(0, 0, PW, CAB_H, [8, 28, 95], [20, 70, 160]);
     }
 
+    // O endereço impresso no cabeçalho abre o mapa da loja.
+    const escalaCabecalho = PW / 1126;
+    doc.link(590 * escalaCabecalho, 116 * escalaCabecalho, 480 * escalaCabecalho, 72 * escalaCabecalho, {
+      url: MAPS_PAPELARIA,
+    });
     telefoneNaArte(doc,'cotacao',PW);
 
     let Y = CAB_H + 8;
@@ -634,6 +639,13 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     const perfil = INSTAGRAM_PAPELARIA.perfil;
     doc.textWithLink(perfil, (PW - doc.getTextWidth(perfil)) / 2, ROD_Y + 11, {
       url: INSTAGRAM_PAPELARIA.url,
+    });
+
+    // Convite para avaliação na ficha da Papelaria Futura no Google.
+    doc.setFontSize(7);
+    const avaliar = "Nos avalie no Google";
+    doc.textWithLink(avaliar, (PW - doc.getTextWidth(avaliar)) / 2, ROD_Y + 15, {
+      url: AVALIAR_PAPELARIA,
     });
 
     // WhatsApp

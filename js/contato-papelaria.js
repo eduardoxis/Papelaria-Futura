@@ -2,6 +2,8 @@ import { telefoneParaWhatsapp } from './telefone-cliente.js';
 
 export const TELEFONE_PAPELARIA = '(61) 99918-4452';
 export const WHATSAPP_PAPELARIA = 'https://wa.me/' + telefoneParaWhatsapp(TELEFONE_PAPELARIA);
+export const MAPS_PAPELARIA = 'https://www.google.com/maps/place/papelaria+futura+centro/data=!4m2!3m1!1s0x9359984fe73052c3:0xb87b3d405488bf6d?sa=X&ved=1t:242&ictx=111';
+export const AVALIAR_PAPELARIA = 'https://www.google.com/search?q=papelaeria+futura+centro&rlz=1C1CHZN_pt-BRBR1068BR1068&oq=papelaeria+futura+centro&gs_lcrp=EgZjaHJvbWUyBggAEEUYOTIICAEQABgWGB4yCggCEAAYgAQYogQyCggDEAAYgAQYogQyBwgEEAAY7wUyCggFEAAYgAQYogTSAQg1MDU1ajBqN6gCALACAA&sourceid=chrome&ie=UTF-8&zx=1797951910963#lrd=0x9359984fe73052c3:0xb87b3d405488bf6d,3,,,,';
 export const INSTAGRAM_PAPELARIA = {
   perfil: '@futurapapelaria',
   url: 'https://www.instagram.com/futurapapelaria/',

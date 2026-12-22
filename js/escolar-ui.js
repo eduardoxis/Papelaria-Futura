@@ -1,6 +1,6 @@
 import {validadeEscolar, dadosValidadeEscolar} from './escolar-validade.js';
 import {lerListaEscolarJson, PROMPT_LISTA_ESCOLAR} from './escolar-lista-json.js';
-import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { abrirEnvioEscolar } from './escolar-envio.js';
 import { desenharResumoEscolar } from './escolar-resumo-pdf.js';
 import { conferirLeitura, dividirMaterial, unirMateriais } from './escolar-conferencia.js';
@@ -127,6 +127,8 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   pdf.setPage(1);
   pdf.addImage(artes[0], 'PNG', 0, 0, largura, alturaArte(artes[0]), 'cabecalho-escolar');
+  const escalaCabecalhoEscolar=largura/1059;
+  pdf.link(380*escalaCabecalhoEscolar,74*escalaCabecalhoEscolar,300*escalaCabecalhoEscolar,50*escalaCabecalhoEscolar,{url:MAPS_PAPELARIA});
   telefoneNaArte(pdf,'escolarCabecalho',largura);
   pdf.setPage(pdf.getNumberOfPages());
   const alturaRodape = alturaArte(artes[1]);
