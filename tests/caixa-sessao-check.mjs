@@ -71,7 +71,10 @@ function ambiente({
     _itens: itens,
     _vendedorSelecionadoId: null,
     _comissaoSelecionadaId: null,
-    acompanharCaixa: (numero,id,mudou) => {mudouControle=mudou;return ()=>{};},
+    acompanharCaixa: (numero, id, mudou) => {
+      mudouControle = mudou;
+      return () => {};
+    },
     sessaoAtual: async () => {
       consultas++;
       if (erro) throw erro;
@@ -210,12 +213,19 @@ console.log(
 );
 
 {
- const a=ambiente();
- await a.ctx.atualizarStatusCaixa(true);
- a.trocarSessao({id:"compartilhado",caixaNumero:"CX-01",status:"aberto",operadorAberturaUid:"outro",operadorAberturaNome:"Outro operador"});
- await a.notificarControle();
- assert.equal(a.campos.get("caixaStatusTexto").textContent,"Aberto");
- assert.equal(a.campos.get("btnAbrirCaixa").style.display,"none");
- a.trocarSessao(null);await a.notificarControle();
- assert.equal(a.campos.get("caixaStatusTexto").textContent,"Fechado");
+  const a = ambiente();
+  await a.ctx.atualizarStatusCaixa(true);
+  a.trocarSessao({
+    id: "compartilhado",
+    caixaNumero: "CX-01",
+    status: "aberto",
+    operadorAberturaUid: "outro",
+    operadorAberturaNome: "Outro operador",
+  });
+  await a.notificarControle();
+  assert.equal(a.campos.get("caixaStatusTexto").textContent, "Aberto");
+  assert.equal(a.campos.get("btnAbrirCaixa").style.display, "none");
+  a.trocarSessao(null);
+  await a.notificarControle();
+  assert.equal(a.campos.get("caixaStatusTexto").textContent, "Fechado");
 }

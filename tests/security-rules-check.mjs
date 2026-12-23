@@ -12,22 +12,41 @@ function blocoDaColecao(caminho) {
 }
 
 const proibidos = [
-  ["leitura pública de usuários", blocoDaColecao("usuarios/{uid}"), /allow read:\s*if estaAutenticado\(\);/],
-  ["leitura pública de cotações", blocoDaColecao("cotacoes/{cotacaoId}"), /allow read:\s*if estaAutenticado\(\);/],
-  ["alteração pública de produtos", blocoDaColecao("pf_produtos/{produtoId}"), /allow update:\s*if estaAutenticado\(\);/],
-  ["alteração pública de entregas", blocoDaColecao("pf_entregas/{entregaId}"), /allow update:\s*if estaAutenticado\(\);/]
+  [
+    "leitura pública de usuários",
+    blocoDaColecao("usuarios/{uid}"),
+    /allow read:\s*if estaAutenticado\(\);/,
+  ],
+  [
+    "leitura pública de cotações",
+    blocoDaColecao("cotacoes/{cotacaoId}"),
+    /allow read:\s*if estaAutenticado\(\);/,
+  ],
+  [
+    "alteração pública de produtos",
+    blocoDaColecao("pf_produtos/{produtoId}"),
+    /allow update:\s*if estaAutenticado\(\);/,
+  ],
+  [
+    "alteração pública de entregas",
+    blocoDaColecao("pf_entregas/{entregaId}"),
+    /allow update:\s*if estaAutenticado\(\);/,
+  ],
 ];
 
-const encontrados = proibidos.filter(([, bloco, regra]) => regra.test(bloco)).map(([nome]) => nome);
+const encontrados = proibidos
+  .filter(([, bloco, regra]) => regra.test(bloco))
+  .map(([nome]) => nome);
 if (encontrados.length) {
   throw new Error(`Regra insegura encontrada: ${encontrados.join(", ")}`);
 }
 
 for (const trecho of [
   "allow read: if donoDoDocumento() || ehAdmin();",
-  "allow create, update, delete: if ehAdmin();"
+  "allow create, update, delete: if ehAdmin();",
 ]) {
-  if (!rules.includes(trecho)) throw new Error(`Proteção esperada ausente: ${trecho}`);
+  if (!rules.includes(trecho))
+    throw new Error(`Proteção esperada ausente: ${trecho}`);
 }
 
 console.log("Validação de segurança das regras concluída com sucesso.");

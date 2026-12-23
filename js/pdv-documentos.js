@@ -35,9 +35,10 @@ export function comprovanteDaVenda(v) {
   const comprovante = v.comprovante;
   const cpfCnpj = String(comprovante.cpfCnpj ?? v.cpfCnpj ?? "").trim();
   // As vendas antigas usavam o próprio documento no lugar do nome em branco.
-  const cliente = !v.clienteNome && String(comprovante.cliente ?? "").trim() === cpfCnpj
-    ? ""
-    : comprovante.cliente;
+  const cliente =
+    !v.clienteNome && String(comprovante.cliente ?? "").trim() === cpfCnpj
+      ? ""
+      : comprovante.cliente;
   return {
     ...comprovante,
     cliente,
@@ -52,10 +53,16 @@ function textoDocumentoCliente(cpfCnpj) {
   if (!texto) return "";
   const numero = texto.toUpperCase().replace(/[.\/\s-]/g, "");
   if (/^\d{11}$/.test(numero)) {
-    return "CPF do cliente: " + numero.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+    return (
+      "CPF do cliente: " +
+      numero.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4")
+    );
   }
   if (/^[A-Z0-9]{12}\d{2}$/.test(numero)) {
-    return "CNPJ do cliente: " + numero.replace(/^(.{2})(.{3})(.{3})(.{4})(\d{2})$/, "$1.$2.$3/$4-$5");
+    return (
+      "CNPJ do cliente: " +
+      numero.replace(/^(.{2})(.{3})(.{3})(.{4})(\d{2})$/, "$1.$2.$3/$4-$5")
+    );
   }
   return "CPF/CNPJ do cliente: " + texto;
 }
@@ -98,10 +105,13 @@ function htmlObservacao(valor) {
 }
 
 function linhasPagamento(c) {
-  const linhas = FORMAS_PDV.filter(f => c.pagamentos[f] > 0).map(f => {
-    const forma = f === "fiado" && ["Fiado", "Convênio"].includes(c.formaPagamento)
-      ? c.formaPagamento
-      : f === "outros" && c.formaPagamento === "Top Conta" ? "Top Conta" : FORMAS_NOMES[f];
+  const linhas = FORMAS_PDV.filter((f) => c.pagamentos[f] > 0).map((f) => {
+    const forma =
+      f === "fiado" && ["Fiado", "Convênio"].includes(c.formaPagamento)
+        ? c.formaPagamento
+        : f === "outros" && c.formaPagamento === "Top Conta"
+          ? "Top Conta"
+          : FORMAS_NOMES[f];
     return [forma, reais(c.pagamentos[f])];
   });
   if (c.formaPagamento && (c.formaPagamento === "Misto" || !linhas.length)) {
@@ -110,10 +120,16 @@ function linhasPagamento(c) {
   return linhas;
 }
 export function htmlComprovante(c, formato = "a4") {
-  c = {...c, empresa: empresaPdv(c.empresa)};
+  c = { ...c, empresa: empresaPdv(c.empresa) };
   if (formato !== "a4") return htmlComprovanteTermico(c, formato);
   const documento = textoDocumentoCliente(c.cpfCnpj);
-  return `<article class="papel comprovante-pdv">${marca(c.empresa || {})}<h1 class="doc-titulo">COMPROVANTE DE VENDA - NÃO FISCAL</h1><div class="doc-metadados"><div><b>Nº da venda:</b> ${escapeHtml(c.numero)}<br><b>Data / horário:</b> ${escapeHtml(horario(c.emitidoEm))}</div><div><b>Vendedor:</b> ${escapeHtml(c.vendedor)}${c.operador && c.operador !== c.vendedor ? "<br><b>Operador:</b> " + escapeHtml(c.operador) : ""}${c.cliente ? "<br><b>Cliente:</b> " + escapeHtml(c.cliente) : ""}${documento ? "<br>" + escapeHtml(documento) : ""}</div></div><p class="doc-id">Identificador único: ${escapeHtml(c.vendaId)}</p><table class="doc-tabela"><colgroup><col style="width:12%"><col style="width:34%"><col style="width:8%"><col style="width:16%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>Código</th><th>Produto</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${c.itens.map((i) => `<tr><td>${escapeHtml(i.codigo)}</td><td>${escapeHtml(i.nome)}</td><td>${i.qtd.toLocaleString("pt-BR")}</td><td class="numero">${reais(i.unitarioCentavos)}</td><td class="numero">${reais(i.descontoCentavos)}</td><td class="numero">${reais(i.totalCentavos)}</td></tr>`).join("")}</tbody></table><div class="doc-totais">${linha("Subtotal", reais(c.subtotalCentavos))}${linha("Descontos", reais(c.descontoCentavos))}${linha("Acréscimos", reais(c.acrescimoCentavos))}${linha("Total da venda", reais(c.totalCentavos), true)}${linhasPagamento(c).map(([forma, valor]) => linha(forma, valor)).join("")}${linha(c.pagamentos.fiado ? "Valor a receber" : "Valor recebido", reais(c.recebidoCentavos))}${c.trocoCentavos > 0 ? linha("Troco", reais(c.trocoCentavos)) : ""}</div>${htmlObservacao(c.observacao)}<div class="doc-agradecimento">${escapeHtml(c.empresa?.agradecimento || "Obrigado pela preferência! Papelaria Futura - Volte sempre!")}</div><div class="doc-rodape">Documento comercial não fiscal. Emissão: ${escapeHtml(horario(c.emitidoEm))}</div></article>`;
+  return `<article class="papel comprovante-pdv">${marca(c.empresa || {})}<h1 class="doc-titulo">COMPROVANTE DE VENDA - NÃO FISCAL</h1><div class="doc-metadados"><div><b>Nº da venda:</b> ${escapeHtml(c.numero)}<br><b>Data / horário:</b> ${escapeHtml(horario(c.emitidoEm))}</div><div><b>Vendedor:</b> ${escapeHtml(c.vendedor)}${c.operador && c.operador !== c.vendedor ? "<br><b>Operador:</b> " + escapeHtml(c.operador) : ""}${c.cliente ? "<br><b>Cliente:</b> " + escapeHtml(c.cliente) : ""}${documento ? "<br>" + escapeHtml(documento) : ""}</div></div><p class="doc-id">Identificador único: ${escapeHtml(c.vendaId)}</p><table class="doc-tabela"><colgroup><col style="width:12%"><col style="width:34%"><col style="width:8%"><col style="width:16%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th>Código</th><th>Produto</th><th>Qtd.</th><th>Unitário</th><th>Desconto</th><th>Total</th></tr></thead><tbody>${c.itens.map((i) => `<tr><td>${escapeHtml(i.codigo)}</td><td>${escapeHtml(i.nome)}</td><td>${i.qtd.toLocaleString("pt-BR")}</td><td class="numero">${reais(i.unitarioCentavos)}</td><td class="numero">${reais(i.descontoCentavos)}</td><td class="numero">${reais(i.totalCentavos)}</td></tr>`).join("")}</tbody></table><div class="doc-totais">${linha("Subtotal", reais(c.subtotalCentavos))}${linha("Descontos", reais(c.descontoCentavos))}${linha("Acréscimos", reais(c.acrescimoCentavos))}${linha("Total da venda", reais(c.totalCentavos), true)}${linhasPagamento(
+    c,
+  )
+    .map(([forma, valor]) => linha(forma, valor))
+    .join(
+      "",
+    )}${linha(c.pagamentos.fiado ? "Valor a receber" : "Valor recebido", reais(c.recebidoCentavos))}${c.trocoCentavos > 0 ? linha("Troco", reais(c.trocoCentavos)) : ""}</div>${htmlObservacao(c.observacao)}<div class="doc-agradecimento">${escapeHtml(c.empresa?.agradecimento || "Obrigado pela preferência! Papelaria Futura - Volte sempre!")}</div><div class="doc-rodape">Documento comercial não fiscal. Emissão: ${escapeHtml(horario(c.emitidoEm))}</div></article>`;
 }
 function htmlComprovanteTermico(c, formato) {
   const documento = textoDocumentoCliente(c.cpfCnpj);
@@ -137,7 +153,11 @@ function htmlComprovanteTermico(c, formato) {
     'mm;padding:3mm;font-size:10px"><header style="text-align:center"><img src="' +
     logoUrl() +
     '" alt="Logo Papelaria Futura" style="width:18mm;height:19mm"><h2 style="font-size:15px;color:#074274">PAPELARIA FUTURA</h2>' +
-    [c.empresa?.endereco, c.empresa?.telefone, "CNPJ: " + empresaPdv(c.empresa).cnpj]
+    [
+      c.empresa?.endereco,
+      c.empresa?.telefone,
+      "CNPJ: " + empresaPdv(c.empresa).cnpj,
+    ]
       .filter(Boolean)
       .map((v) => "<p>" + escapeHtml(v) + "</p>")
       .join("") +
@@ -160,7 +180,9 @@ function htmlComprovanteTermico(c, formato) {
     linha("Descontos", reais(c.descontoCentavos)) +
     linha("Acréscimos", reais(c.acrescimoCentavos)) +
     linha("TOTAL", reais(c.totalCentavos), true) +
-    linhasPagamento(c).map(([forma, valor]) => linha(forma, valor)).join("") +
+    linhasPagamento(c)
+      .map(([forma, valor]) => linha(forma, valor))
+      .join("") +
     linha(
       c.pagamentos.fiado ? "A receber" : "Recebido",
       reais(c.recebidoCentavos),
@@ -310,7 +332,7 @@ function rodapes(doc, emissao) {
   }
 }
 async function _loading_pdfComprovante(c, formato = "a4", baixar = true) {
-  c = {...c, empresa: empresaPdv(c.empresa)};
+  c = { ...c, empresa: empresaPdv(c.empresa) };
   const { jsPDF } = window.jspdf;
   const logo = await imagemLogo();
   if (formato !== "a4") return pdfTermico(c, logo, formato, baixar);
@@ -518,7 +540,9 @@ function pdfTermico(c, logo, formato, baixar, altura = 297) {
       a === "TOTAL" ? "bold" : "normal",
     );
   for (const [forma, valor] of linhasPagamento(c)) texto(forma + ": " + valor);
-  const rotuloRecebido = c.pagamentos.fiado ? "Valor a receber" : "Valor recebido";
+  const rotuloRecebido = c.pagamentos.fiado
+    ? "Valor a receber"
+    : "Valor recebido";
   texto(rotuloRecebido + ": " + reais(c.recebidoCentavos));
   if (c.trocoCentavos > 0) texto("Troco: " + reais(c.trocoCentavos));
   const observacao = String(c.observacao ?? "").trim();
@@ -780,7 +804,14 @@ async function _loading_pdfFechamentoLegado(s, baixar = true) {
       ? [["Quantidade de vendas", String(r.qtdVendasGeral)]]
       : []),
   ];
-  if(s.conferenciaLegada)linhas.push(['Dinheiro contado na transição',reais(s.conferenciaLegada.contadoCentavos)],['Motivo',s.conferenciaLegada.motivo]);
+  if (s.conferenciaLegada)
+    linhas.push(
+      [
+        "Dinheiro contado na transição",
+        reais(s.conferenciaLegada.contadoCentavos),
+      ],
+      ["Motivo", s.conferenciaLegada.motivo],
+    );
   doc.autoTable({
     startY: 75,
     head: [["Informação", "Registro original"]],
@@ -814,8 +845,23 @@ async function _loading_pdfFechamentoLegado(s, baixar = true) {
   return doc;
 }
 
-export function pdfComprovante(...args) { return withLoading(()=>_loading_pdfComprovante(...args), "Gerando documento"); }
+export function pdfComprovante(...args) {
+  return withLoading(
+    () => _loading_pdfComprovante(...args),
+    "Gerando documento",
+  );
+}
 
-export function pdfFechamento(...args) { return withLoading(()=>_loading_pdfFechamento(...args), "Gerando documento"); }
+export function pdfFechamento(...args) {
+  return withLoading(
+    () => _loading_pdfFechamento(...args),
+    "Gerando documento",
+  );
+}
 
-export function pdfFechamentoLegado(...args) { return withLoading(()=>_loading_pdfFechamentoLegado(...args), "Gerando documento"); }
+export function pdfFechamentoLegado(...args) {
+  return withLoading(
+    () => _loading_pdfFechamentoLegado(...args),
+    "Gerando documento",
+  );
+}

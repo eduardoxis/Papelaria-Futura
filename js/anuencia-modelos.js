@@ -10,18 +10,35 @@ let _dadosUsuario = null;
 export function iniciarAnuenciaModelos(usuario, dadosUsuario) {
   _dadosUsuario = dadosUsuario;
 
-  document.querySelectorAll(".modelo-card__btn").forEach(btn => {
+  document.querySelectorAll(".modelo-card__btn").forEach((btn) => {
     btn.addEventListener("click", () => abrirEditorModelo(btn.dataset.modelo));
   });
 }
 
 function escHtml(str) {
   if (!str) return "";
-  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function hojeExtenso() {
-  const meses = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  const meses = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+  ];
   const d = new Date();
   return `Luziânia/GO, ${d.getDate()} de ${meses[d.getMonth()]} de ${d.getFullYear()}`;
 }
@@ -106,8 +123,9 @@ function _gerarConteudoBranco() {
 // Editor
 // ----------------------------------------------------------------
 function abrirEditorModelo(tipo) {
-  const conteudo = tipo === "padrao" ? _gerarConteudoPadrao() : _gerarConteudoBranco();
-  const titulo   = tipo === "padrao" ? "Modelo Padrão" : "Modelo em Branco";
+  const conteudo =
+    tipo === "padrao" ? _gerarConteudoPadrao() : _gerarConteudoBranco();
+  const titulo = tipo === "padrao" ? "Modelo Padrão" : "Modelo em Branco";
 
   const backdrop = document.createElement("div");
   backdrop.className = "anmod-backdrop";
@@ -176,7 +194,7 @@ function abrirEditorModelo(tipo) {
   const folha = backdrop.querySelector("#anmodFolha");
 
   // Formatação básica via document.execCommand (suficiente para negrito/itálico/alinhamento)
-  backdrop.querySelectorAll(".anmod-toolbar__btn[data-cmd]").forEach(btn => {
+  backdrop.querySelectorAll(".anmod-toolbar__btn[data-cmd]").forEach((btn) => {
     btn.addEventListener("click", () => {
       folha.focus();
       document.execCommand(btn.dataset.cmd, false, null);
@@ -189,11 +207,23 @@ function abrirEditorModelo(tipo) {
     document.execCommand("fontSize", false, e.target.value);
   });
 
-  backdrop.querySelector("#anmodFechar").addEventListener("click", () => _fecharEditorModelo(backdrop));
-  backdrop.addEventListener("keydown", (e) => { if (e.key === "Escape") _fecharEditorModelo(backdrop); });
+  backdrop
+    .querySelector("#anmodFechar")
+    .addEventListener("click", () => _fecharEditorModelo(backdrop));
+  backdrop.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") _fecharEditorModelo(backdrop);
+  });
 
-  backdrop.querySelector("#anmodImprimir").addEventListener("click", () => _imprimirModelo(folha.innerHTML, titulo, true));
-  backdrop.querySelector("#anmodPdf").addEventListener("click", () => _imprimirModelo(folha.innerHTML, titulo, true));
+  backdrop
+    .querySelector("#anmodImprimir")
+    .addEventListener("click", () =>
+      _imprimirModelo(folha.innerHTML, titulo, true),
+    );
+  backdrop
+    .querySelector("#anmodPdf")
+    .addEventListener("click", () =>
+      _imprimirModelo(folha.innerHTML, titulo, true),
+    );
 }
 
 function _fecharEditorModelo(backdrop) {
@@ -209,7 +239,11 @@ function _fecharEditorModelo(backdrop) {
 function _imprimirModelo(htmlConteudo, titulo, autoImprimir) {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela de impressão. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela de impressão. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
 

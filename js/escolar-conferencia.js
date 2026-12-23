@@ -146,7 +146,11 @@ export function conferirLeitura(itens, avisos = [], sinal, arquivos = []) {
         const linha = document.createElement("section");
         linha.className = "es-conferencia-item";
         linha.innerHTML =
-          '<strong></strong><label>Descrição<textarea rows="2" maxlength="1000"></textarea></label><div class="es-conferencia-numeros"><label>Quantidade<input data-quantidade inputmode="decimal"></label><label>Unidade<select data-unidade aria-label="Unidade da lista">' + UNIDADES.map(u=>'<option value="'+u+'">'+u+'</option>').join('') + '</select></label></div><div class="es-acoes"><button type="button" class="btn-secondary" data-dividir>Dividir</button><button type="button" class="btn-secondary" data-unir>Unir ao anterior</button><button type="button" class="btn-ghost" data-remover>Remover</button></div>';
+          '<strong></strong><label>Descrição<textarea rows="2" maxlength="1000"></textarea></label><div class="es-conferencia-numeros"><label>Quantidade<input data-quantidade inputmode="decimal"></label><label>Unidade<select data-unidade aria-label="Unidade da lista">' +
+          UNIDADES.map(
+            (u) => '<option value="' + u + '">' + u + "</option>",
+          ).join("") +
+          '</select></label></div><div class="es-acoes"><button type="button" class="btn-secondary" data-dividir>Dividir</button><button type="button" class="btn-secondary" data-unir>Unir ao anterior</button><button type="button" class="btn-ghost" data-remover>Remover</button></div>';
         linha.querySelector("strong").textContent = "Material " + (i + 1);
         linha.querySelector("textarea").value = item.texto;
         linha.querySelector("[data-quantidade]").value =

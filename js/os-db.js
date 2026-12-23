@@ -306,7 +306,7 @@ export function observarFilaOs(
         where("ativo", "==", true),
         ...(!admin ? [where("responsavelId", "==", uid)] : []),
       ];
-  if(entrega && !painel) filtros.push(where('status','==','pronto'));
+  if (entrega && !painel) filtros.push(where("status", "==", "pronto"));
   return onSnapshot(
     query(collection(db, painel ? COL_OS.painel : COL_OS.ordens), ...filtros),
     { includeMetadataChanges: true },

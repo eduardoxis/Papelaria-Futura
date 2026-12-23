@@ -60,8 +60,11 @@ await assert.rejects(
   /negado/,
 );
 assert.equal(c.pausado(), false);
-const html = fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
-assert.doesNotMatch(html,/btnNotificacoes|iniciarNotificacoes|notificacoesPainel/);
+const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+assert.doesNotMatch(
+  html,
+  /btnNotificacoes|iniciarNotificacoes|notificacoesPainel/,
+);
 const fonteDashboard = fs.readFileSync(
   new URL("../js/index.js", import.meta.url),
   "utf8",

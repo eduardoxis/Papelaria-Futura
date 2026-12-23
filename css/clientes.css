@@ -53,7 +53,9 @@
   font-weight: 600;
   color: var(--gray-500);
   cursor: pointer;
-  transition: background var(--duration-fast) ease, color var(--duration-fast) ease;
+  transition:
+    background var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 }
 
 .cli-tipo-btn:hover {

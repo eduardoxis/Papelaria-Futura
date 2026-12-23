@@ -14,8 +14,13 @@
 }
 
 @keyframes orb-float {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50%      { transform: translate(-20px, 30px) scale(1.08); }
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-20px, 30px) scale(1.08);
+  }
 }
 
 .bg-orb {
@@ -304,15 +309,15 @@
 }
 
 .alert--error {
-  background: #FEF2F2;
-  color: #B91C1C;
-  border: 1px solid #FECACA;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
 .alert--success {
-  background: #ECFDF5;
+  background: #ecfdf5;
   color: #047857;
-  border: 1px solid #A7F3D0;
+  border: 1px solid #a7f3d0;
 }
 
 /* ----------------------------------------------------------------
@@ -447,7 +452,10 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   box-shadow: var(--shadow-blue);
-  transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease, opacity var(--duration-fast) ease;
+  transition:
+    transform var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
 }
 
 .btn-login:hover:not(:disabled) {
@@ -512,13 +520,28 @@
    Animação de shake (erro de login)
    ---------------------------------------------------------------- */
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  15%       { transform: translateX(-8px); }
-  30%       { transform: translateX(8px); }
-  45%       { transform: translateX(-6px); }
-  60%       { transform: translateX(6px); }
-  75%       { transform: translateX(-3px); }
-  90%       { transform: translateX(3px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-8px);
+  }
+  30% {
+    transform: translateX(8px);
+  }
+  45% {
+    transform: translateX(-6px);
+  }
+  60% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+  90% {
+    transform: translateX(3px);
+  }
 }
 
 .shake {
@@ -529,10 +552,20 @@
    Partículas flutuantes no fundo (elementos decorativos)
    ---------------------------------------------------------------- */
 @keyframes float-particle {
-  0%   { transform: translateY(0) rotate(0deg);   opacity: 0; }
-  10%  { opacity: 0.6; }
-  90%  { opacity: 0.3; }
-  100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; }
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.6;
+  }
+  90% {
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(-100vh) rotate(720deg);
+    opacity: 0;
+  }
 }
 
 .bg-particles {
@@ -553,16 +586,76 @@
   animation: float-particle linear infinite;
 }
 
-.particle:nth-child(1)  { left: 8%;   width: 4px;  height: 4px;  animation-duration: 18s; animation-delay: 0s; }
-.particle:nth-child(2)  { left: 18%;  width: 8px;  height: 8px;  animation-duration: 22s; animation-delay: 3s; }
-.particle:nth-child(3)  { left: 28%;  width: 5px;  height: 5px;  animation-duration: 15s; animation-delay: 7s; }
-.particle:nth-child(4)  { left: 38%;  width: 3px;  height: 3px;  animation-duration: 25s; animation-delay: 1s; }
-.particle:nth-child(5)  { left: 50%;  width: 7px;  height: 7px;  animation-duration: 20s; animation-delay: 5s; }
-.particle:nth-child(6)  { left: 62%;  width: 4px;  height: 4px;  animation-duration: 17s; animation-delay: 9s; }
-.particle:nth-child(7)  { left: 72%;  width: 6px;  height: 6px;  animation-duration: 23s; animation-delay: 2s; }
-.particle:nth-child(8)  { left: 82%;  width: 3px;  height: 3px;  animation-duration: 19s; animation-delay: 6s; }
-.particle:nth-child(9)  { left: 90%;  width: 5px;  height: 5px;  animation-duration: 21s; animation-delay: 4s; }
-.particle:nth-child(10) { left: 95%;  width: 4px;  height: 4px;  animation-duration: 16s; animation-delay: 8s; }
+.particle:nth-child(1) {
+  left: 8%;
+  width: 4px;
+  height: 4px;
+  animation-duration: 18s;
+  animation-delay: 0s;
+}
+.particle:nth-child(2) {
+  left: 18%;
+  width: 8px;
+  height: 8px;
+  animation-duration: 22s;
+  animation-delay: 3s;
+}
+.particle:nth-child(3) {
+  left: 28%;
+  width: 5px;
+  height: 5px;
+  animation-duration: 15s;
+  animation-delay: 7s;
+}
+.particle:nth-child(4) {
+  left: 38%;
+  width: 3px;
+  height: 3px;
+  animation-duration: 25s;
+  animation-delay: 1s;
+}
+.particle:nth-child(5) {
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  animation-duration: 20s;
+  animation-delay: 5s;
+}
+.particle:nth-child(6) {
+  left: 62%;
+  width: 4px;
+  height: 4px;
+  animation-duration: 17s;
+  animation-delay: 9s;
+}
+.particle:nth-child(7) {
+  left: 72%;
+  width: 6px;
+  height: 6px;
+  animation-duration: 23s;
+  animation-delay: 2s;
+}
+.particle:nth-child(8) {
+  left: 82%;
+  width: 3px;
+  height: 3px;
+  animation-duration: 19s;
+  animation-delay: 6s;
+}
+.particle:nth-child(9) {
+  left: 90%;
+  width: 5px;
+  height: 5px;
+  animation-duration: 21s;
+  animation-delay: 4s;
+}
+.particle:nth-child(10) {
+  left: 95%;
+  width: 4px;
+  height: 4px;
+  animation-duration: 16s;
+  animation-delay: 8s;
+}
 
 /* ----------------------------------------------------------------
    Campo com foco destacado — versão reforçada para login
@@ -585,7 +678,7 @@
    Botão de login — estado de sucesso (✓ Entrando...)
    ---------------------------------------------------------------- */
 .btn-login--success {
-  background: linear-gradient(135deg, #059669, #10B981) !important;
+  background: linear-gradient(135deg, #059669, #10b981) !important;
   box-shadow: 0 4px 20px rgba(16, 185, 129, 0.4) !important;
 }
 
@@ -626,9 +719,15 @@
   transition: background var(--duration-base) ease;
 }
 
-.senha-forca--fraca   .senha-forca__barra:nth-child(1) { background: #EF4444; }
-.senha-forca--media   .senha-forca__barra:nth-child(-n+2) { background: #F59E0B; }
-.senha-forca--forte   .senha-forca__barra { background: #10B981; }
+.senha-forca--fraca .senha-forca__barra:nth-child(1) {
+  background: #ef4444;
+}
+.senha-forca--media .senha-forca__barra:nth-child(-n + 2) {
+  background: #f59e0b;
+}
+.senha-forca--forte .senha-forca__barra {
+  background: #10b981;
+}
 
 /* ----------------------------------------------------------------
    Tooltip de dica (hover nos ícones)
@@ -684,7 +783,11 @@
 
   /* Fundo levemente diferente para melhor leitura */
   body {
-    background: linear-gradient(160deg, var(--blue-950) 0%, var(--blue-900) 100%);
+    background: linear-gradient(
+      160deg,
+      var(--blue-950) 0%,
+      var(--blue-900) 100%
+    );
   }
 }
 
@@ -715,5 +818,7 @@
    Print — ocultar a tela de login ao imprimir
    ---------------------------------------------------------------- */
 @media print {
-  body { display: none; }
+  body {
+    display: none;
+  }
 }

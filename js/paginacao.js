@@ -14,7 +14,9 @@ export function criarPaginador({ tamanho = 30 } = {}) {
     consulta,
     aceitar = () => true,
     sequencia = 0;
-  let carregando = null, versao, validade = 0;
+  let carregando = null,
+    versao,
+    validade = 0;
   async function buscar(cursor, token) {
     const itens = [];
     let mais = true,
@@ -64,7 +66,11 @@ export function criarPaginador({ tamanho = 30 } = {}) {
     return estado();
   }
   async function mover(delta) {
-    if(consulta && (validade<=Date.now() || versao!==versaoLeituras(consulta)))return iniciar(consulta,aceitar);
+    if (
+      consulta &&
+      (validade <= Date.now() || versao !== versaoLeituras(consulta))
+    )
+      return iniciar(consulta, aceitar);
     if (carregando) return carregando;
     if (delta < 0 && indice > 0) {
       indice--;
@@ -78,7 +84,8 @@ export function criarPaginador({ tamanho = 30 } = {}) {
       const token = sequencia;
       const tarefa = buscar(paginas[indice].cursor, token)
         .then((p) => {
-          if(p && versao!==versaoLeituras(consulta))return iniciar(consulta,aceitar);
+          if (p && versao !== versaoLeituras(consulta))
+            return iniciar(consulta, aceitar);
           if (p) {
             paginas.push(p);
             indice++;
@@ -86,7 +93,7 @@ export function criarPaginador({ tamanho = 30 } = {}) {
           return estado();
         })
         .finally(() => {
-          if(carregando===tarefa)carregando = null;
+          if (carregando === tarefa) carregando = null;
         });
       carregando = tarefa;
       return carregando;
@@ -98,7 +105,7 @@ export function criarPaginador({ tamanho = 30 } = {}) {
 
 export function montarPaginacao(alvo, estado, mudar) {
   if (!alvo) return;
-  alvo.setAttribute('data-paginacao-remota','');
+  alvo.setAttribute("data-paginacao-remota", "");
   const id = alvo.id + "Paginador";
   let barra = document.getElementById(id);
   if (!barra) {

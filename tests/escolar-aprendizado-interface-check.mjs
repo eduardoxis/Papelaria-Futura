@@ -15,15 +15,37 @@ const servidor = http.createServer((req, res) => {
     "Content-Type",
     p.endsWith(".css") ? "text/css" : "text/javascript",
   );
-  if(p==='/qa-pdf.js'||p==='/qa-table.js')return res.end(fs.readFileSync(path.resolve(repo,p==='/qa-pdf.js'?'../firebase-tests/pdf.js':'../firebase-tests/table.js'),'utf8'));
-  if(p.startsWith('/img/')&&p.endsWith('.png')){const arq=path.resolve(repo,'.'+p);if(!arq.startsWith(repo)){res.statusCode=404;return res.end();}res.setHeader('Content-Type','image/png');return res.end(fs.readFileSync(arq));}
+  if (p === "/qa-pdf.js" || p === "/qa-table.js")
+    return res.end(
+      fs.readFileSync(
+        path.resolve(
+          repo,
+          p === "/qa-pdf.js"
+            ? "../firebase-tests/pdf.js"
+            : "../firebase-tests/table.js",
+        ),
+        "utf8",
+      ),
+    );
+  if (p.startsWith("/img/") && p.endsWith(".png")) {
+    const arq = path.resolve(repo, "." + p);
+    if (!arq.startsWith(repo)) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    res.setHeader("Content-Type", "image/png");
+    return res.end(fs.readFileSync(arq));
+  }
   if (p === "/fixture") {
     res.setHeader("Content-Type", "text/html");
     return res.end(
       '<!doctype html><script src="/qa-pdf.js"></script><script src="/qa-table.js"></script><link rel="stylesheet" href="/css/loading.css"><div id="page-listas-escolares"></div><div id="page-produtos-escolares"></div><div id="page-orcamentos-escolares"></div>',
     );
   }
-  if(p==='/js/escolar-leitura.js'&&process.env.PF_TEST_FLUXO_CONFERENCIA)return res.end("export const LIMITE_ARQUIVOS=12,LIMITE_BYTES=20000000;export async function tipoArquivo(){return 'image/png';}export async function serializarArquivos(){return [];}export async function lerArquivos(){return {itens:[{texto:'Régua para atividade',quantidade:1000,unidade:'UN'},{texto:'Cadernos 96 folhas',quantidade:4000,unidade:'UN'}],avisos:[]};}");
+  if (p === "/js/escolar-leitura.js" && process.env.PF_TEST_FLUXO_CONFERENCIA)
+    return res.end(
+      "export const LIMITE_ARQUIVOS=12,LIMITE_BYTES=20000000;export async function tipoArquivo(){return 'image/png';}export async function serializarArquivos(){return [];}export async function lerArquivos(){return {itens:[{texto:'Régua para atividade',quantidade:1000,unidade:'UN'},{texto:'Cadernos 96 folhas',quantidade:4000,unidade:'UN'}],avisos:[]};}",
+    );
   if (p === "/sdk.js")
     return res.end(
       'export const queryEqual=()=>false,query=(...a)=>a,limit=n=>n,startAfter=d=>d;export function onSnapshot(ref,next,error){const timer=setTimeout(()=>error(Error("Falha simulada do listener")),20);return ()=>clearTimeout(timer);}',
@@ -99,7 +121,10 @@ try {
     url: "http://127.0.0.1:" + servidor.address().port + "/fixture",
   });
   await pausa(300);
-  const resultado=await comando('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+  const resultado = await comando("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression: `(async()=>{
 const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado: '+document.getElementById('page-listas-escolares').textContent+(document.querySelector('.es-envio-cliente')?.textContent||''));};
 const {criarAcessoEscolar}=await import('/js/escolar-dados.js');const {criarBancoEscolarTeste}=await import('/tests/escolar-sdk-memoria.mjs');
 const b=criarBancoEscolarTeste(0),endpoint=criarAcessoEscolar(b.sdk,b.db,()=>({uid:'admin'}),{isAdmin:true});
@@ -205,11 +230,24 @@ checar(root.innerHTML===editorAntes,'Enviar uma lista salva não deve substituir
 checar(b.gravacoes.length===gravacoesAntes,'Enviar não deve criar ou alterar orçamentos');
 dialog().querySelector('[data-es="fechar"]').click();await esperar(()=>!document.querySelector('.es-envio-cliente'));
 return {envioNaTabela:true,pdfDaListaSelecionada:true,editorPreservado:true,memorizacaoPadrao:true,cadastroAutomatico:true,aprendizadoPersistente:true,desmarcarPreservado:true,mensagemCliente:true,copiaEditada:true,confirmacaoBancoObrigatoria:true,falhasSemFalsoSucesso:true};
-})()`});
-if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
-if(process.env.PF_TEST_FLUXO_CONFERENCIA)await (await import('./escolar-fluxo-conferencia.mjs')).verificarFluxoConferencia(comando);
-if(process.env.PF_TEST_LISTA_JSON)await (await import('./escolar-json-interface.mjs')).verificarJsonEscolar(comando);
-console.log('OK MEMORIZAÇÃO/INTERFACE: '+JSON.stringify(resultado.result.value));
+})()`,
+  });
+  if (resultado.exceptionDetails)
+    throw Error(
+      resultado.exceptionDetails.exception?.description ||
+        resultado.exceptionDetails.text,
+    );
+  if (process.env.PF_TEST_FLUXO_CONFERENCIA)
+    await (
+      await import("./escolar-fluxo-conferencia.mjs")
+    ).verificarFluxoConferencia(comando);
+  if (process.env.PF_TEST_LISTA_JSON)
+    await (
+      await import("./escolar-json-interface.mjs")
+    ).verificarJsonEscolar(comando);
+  console.log(
+    "OK MEMORIZAÇÃO/INTERFACE: " + JSON.stringify(resultado.result.value),
+  );
 } finally {
   if (ws?.readyState === 1) {
     await Promise.race([comando("Browser.close").catch(() => {}), pausa(1000)]);

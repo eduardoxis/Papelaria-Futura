@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import { fachadaFirebaseTeste } from './firebase-test-modulos.mjs';
+import { fachadaFirebaseTeste } from "./firebase-test-modulos.mjs";
 const require = createRequire(
     path.resolve(process.env.VC_TEST_DEPENDENCIES || "package.json"),
   ),
@@ -41,17 +41,18 @@ const cfg = url(
 );
 const ler = (p) =>
   fs.readFileSync(new URL("../js/" + p, import.meta.url), "utf8");
-const fachada = fachadaFirebaseTeste(sdk,pathToFileURL(require.resolve('firebase/auth')).href,cfg);
+const fachada = fachadaFirebaseTeste(
+  sdk,
+  pathToFileURL(require.resolve("firebase/auth")).href,
+  cfg,
+);
 const vcCore = url(ler("vendas-comissoes-core.js"));
 const pdvCore = url(
   ler("pdv-core.js").replaceAll("./vendas-comissoes-core.js", vcCore),
 );
 const preparar = (s) =>
   s
-    .replaceAll(
-      "./operacoes-banco.js",
-      fachada,
-    )
+    .replaceAll("./operacoes-banco.js", fachada)
     .replaceAll("./firebase-config.js", cfg)
     .replaceAll("./vendas-comissoes-core.js", vcCore)
     .replaceAll("./pdv-core.js", pdvCore);
@@ -238,14 +239,25 @@ try {
   await assertFails(getDoc(doc(op2, "pf_vendas", "v1")));
   await assertSucceeds(getDoc(doc(op2, "pf_caixa_sessoes", sid)));
   // Dois operadores usam a mesma sessão, cada venda preserva seu autor.
-  await pdv.salvarVendaPdv(venda({total:1,subtotal:1,formaPagamento:"Pix"}),"compartilhada-op2");
-  assert.equal((await pdv.buscarVenda("compartilhada-op2")).operadorUid,"op2");
-  assert.equal((await pdv.buscarVenda("compartilhada-op2")).comprovante.empresa.cnpj,"01.064.836/0001-12");
-  await assertFails(getDoc(doc(vend,"pf_caixa_sessoes",sid)));
-  await assertFails(getDoc(doc(anon,"pf_caixa_sessoes",sid)));
+  await pdv.salvarVendaPdv(
+    venda({ total: 1, subtotal: 1, formaPagamento: "Pix" }),
+    "compartilhada-op2",
+  );
+  assert.equal((await pdv.buscarVenda("compartilhada-op2")).operadorUid, "op2");
+  assert.equal(
+    (await pdv.buscarVenda("compartilhada-op2")).comprovante.empresa.cnpj,
+    "01.064.836/0001-12",
+  );
+  await assertFails(getDoc(doc(vend, "pf_caixa_sessoes", sid)));
+  await assertFails(getDoc(doc(anon, "pf_caixa_sessoes", sid)));
   console.log("Etapa: cancelamento");
   usar(admin, "admin");
-  await vc.ajustarVenda("compartilhada-op2",{status:"cancelada",pago:true,estornoCentavos:0,motivo:"Teste"});
+  await vc.ajustarVenda("compartilhada-op2", {
+    status: "cancelada",
+    pago: true,
+    estornoCentavos: 0,
+    motivo: "Teste",
+  });
 
   await vc.ajustarVenda("v1", {
     status: "cancelada",
@@ -305,7 +317,7 @@ try {
   await assertFails(
     updateDoc(doc(op1, "pf_caixa_sessoes", sid), { "resumo.dinheiro": 999999 }),
   );
-  sessao=await pdv.conferirSessao(sid);
+  sessao = await pdv.conferirSessao(sid);
   const revisaoAntiga = sessao.revisao;
   await pdv.salvarVendaPdv(
     venda({ total: 10, subtotal: 10, formaPagamento: "Pix" }),

@@ -45,10 +45,7 @@ const cfg = url(
   coreUrl = url(ler("os-core.js"));
 const core = await import(coreUrl);
 const code = ler("os-db.js")
-  .replaceAll(
-    "./operacoes-banco.js",
-    sdk,
-  )
+  .replaceAll("./operacoes-banco.js", sdk)
   .replaceAll("./firebase-config.js", cfg)
   .replaceAll("./os-core.js", coreUrl);
 const api = await import(url(code)),

@@ -1,9 +1,12 @@
 // Cache somente em memória. Nenhum dado financeiro é persistido no navegador.
 export function colecoesRelacionadas(a, b) {
   if (!a || !b) return true;
-  if (a.startsWith('@grupo:')) return b.startsWith('@grupo:') ? a === b : b.split('/').at(-1) === a.slice(7);
-  if (b.startsWith('@grupo:')) return colecoesRelacionadas(b, a);
-  return a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
+  if (a.startsWith("@grupo:"))
+    return b.startsWith("@grupo:")
+      ? a === b
+      : b.split("/").at(-1) === a.slice(7);
+  if (b.startsWith("@grupo:")) return colecoesRelacionadas(b, a);
+  return a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
 }
 export function criarCacheLeituras({
   igual = (a, b) => a === b,
@@ -14,9 +17,12 @@ export function criarCacheLeituras({
   const metricas = { consultas: 0, reaproveitadas: 0 };
   function invalidar(colecoes = null) {
     entradas = colecoes
-      ? entradas.filter((e) => !colecoes.some(
-          (caminho) => colecoesRelacionadas(e.colecao, caminho)
-        ))
+      ? entradas.filter(
+          (e) =>
+            !colecoes.some((caminho) =>
+              colecoesRelacionadas(e.colecao, caminho),
+            ),
+        )
       : [];
   }
   async function ler(
@@ -32,7 +38,7 @@ export function criarCacheLeituras({
     if (existente) {
       metricas.reaproveitadas++;
       // Mantém as páginas mais usadas quando atingir o limite de memória.
-      entradas = entradas.filter(e => e !== existente);
+      entradas = entradas.filter((e) => e !== existente);
       entradas.push(existente);
       return existente.promessa;
     }

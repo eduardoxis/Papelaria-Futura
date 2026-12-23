@@ -5,12 +5,20 @@
 // o valor é sempre digitado na hora da venda, no Caixa.
 // ============================================================
 import {
-  collection, doc, addDoc, getDoc, getDocs,
-  updateDoc, deleteDoc, query, orderBy, serverTimestamp
+  collection,
+  doc,
+  addDoc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  orderBy,
+  serverTimestamp,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { escHtml } from "./index.js";
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 const paginasServicos = criarPaginador();
 
 export const COL_SERVICOS = "pf_servicos";
@@ -28,29 +36,47 @@ export function iniciarServicos(usuario, dadosUsuario) {
     if (e.detail.page === "servicos") carregarListaServicos();
   });
 
-  document.getElementById("btnNovoServico")?.addEventListener("click", abrirModalNovoServico);
+  document
+    .getElementById("btnNovoServico")
+    ?.addEventListener("click", abrirModalNovoServico);
 
-  document.getElementById("filtroBuscaServicos")?.addEventListener("input", (e) => {
-    _termoBusca = e.target.value;
-    clearTimeout(_buscaTimer);
-    _buscaTimer = setTimeout(carregarListaServicos, 350);
-  });
-  document.getElementById("btnLimparBuscaServicos")?.addEventListener("click", () => {
-    _termoBusca = "";
-    const inp = document.getElementById("filtroBuscaServicos");
-    if (inp) inp.value = "";
-    carregarListaServicos();
-  });
+  document
+    .getElementById("filtroBuscaServicos")
+    ?.addEventListener("input", (e) => {
+      _termoBusca = e.target.value;
+      clearTimeout(_buscaTimer);
+      _buscaTimer = setTimeout(carregarListaServicos, 350);
+    });
+  document
+    .getElementById("btnLimparBuscaServicos")
+    ?.addEventListener("click", () => {
+      _termoBusca = "";
+      const inp = document.getElementById("filtroBuscaServicos");
+      if (inp) inp.value = "";
+      carregarListaServicos();
+    });
 
-  document.getElementById("tbodyServicos")?.addEventListener("click", onTabelaClick);
+  document
+    .getElementById("tbodyServicos")
+    ?.addEventListener("click", onTabelaClick);
 }
 
 async function carregarListaServicos() {
   const tbody = document.getElementById("tbodyServicos");
-  if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="loading-cell">Carregando serviços...</td></tr>`;
+  if (tbody)
+    tbody.innerHTML = `<tr><td colspan="5" class="loading-cell">Carregando serviços...</td></tr>`;
   try {
     const termo = _termoBusca.trim().toLowerCase();
-    const estado = await paginasServicos.iniciar(query(collection(db, COL_SERVICOS), orderBy('nome')), s => !termo || [s.nome,s.categoria,s.codigo].some(v => String(v || '').toLowerCase().includes(termo)));
+    const estado = await paginasServicos.iniciar(
+      query(collection(db, COL_SERVICOS), orderBy("nome")),
+      (s) =>
+        !termo ||
+        [s.nome, s.categoria, s.codigo].some((v) =>
+          String(v || "")
+            .toLowerCase()
+            .includes(termo),
+        ),
+    );
     mostrarPaginaServicos(estado);
   } catch (err) {
     console.error("Erro ao carregar serviços:", err);
@@ -64,18 +90,28 @@ function mostrarPaginaServicos(estado) {
   _servicosCache = estado.itens;
   renderizarTabelaServicos();
   // Os indicadores exibem explicitamente a página, nunca um total global parcial.
-  for (const [id, valor] of [['indTotalServicos',estado.itens.length],['indServicosAtivos',estado.itens.filter(s => s.ativo !== false).length]]) {
-    const el = document.getElementById(id); if(el) { el.textContent = valor + ' nesta página'; }
+  for (const [id, valor] of [
+    ["indTotalServicos", estado.itens.length],
+    ["indServicosAtivos", estado.itens.filter((s) => s.ativo !== false).length],
+  ]) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = valor + " nesta página";
+    }
   }
-  montarPaginacao(document.getElementById('tbodyServicos'), estado, async delta => {
-    if (!delta) return carregarListaServicos();
-    mostrarPaginaServicos(await paginasServicos.mover(delta));
-  });
+  montarPaginacao(
+    document.getElementById("tbodyServicos"),
+    estado,
+    async (delta) => {
+      if (!delta) return carregarListaServicos();
+      mostrarPaginaServicos(await paginasServicos.mover(delta));
+    },
+  );
 }
 
 function atualizarIndicadoresServicos() {
   const total = _servicosCache.length;
-  const ativos = _servicosCache.filter(s => s.ativo !== false).length;
+  const ativos = _servicosCache.filter((s) => s.ativo !== false).length;
   const elTotal = document.getElementById("indTotalServicos");
   const elAtivos = document.getElementById("indServicosAtivos");
   if (elTotal) elTotal.textContent = total;
@@ -87,11 +123,12 @@ function renderizarTabelaServicos() {
   if (!tbody) return;
 
   const termo = _termoBusca.trim().toLowerCase();
-  const lista = _servicosCache.filter(s =>
-    !termo ||
-    (s.nome || "").toLowerCase().includes(termo) ||
-    (s.categoria || "").toLowerCase().includes(termo) ||
-    (s.codigo || "").toLowerCase().includes(termo)
+  const lista = _servicosCache.filter(
+    (s) =>
+      !termo ||
+      (s.nome || "").toLowerCase().includes(termo) ||
+      (s.categoria || "").toLowerCase().includes(termo) ||
+      (s.codigo || "").toLowerCase().includes(termo),
   );
 
   if (lista.length === 0) {
@@ -99,7 +136,9 @@ function renderizarTabelaServicos() {
     return;
   }
 
-  tbody.innerHTML = lista.map(s => `
+  tbody.innerHTML = lista
+    .map(
+      (s) => `
     <tr>
       <td>${escHtml(s.codigo || "—")}</td>
       <td><strong>${escHtml(s.nome || "—")}</strong>${s.descricao ? `<br/><small style="color:var(--gray-500)">${escHtml(s.descricao)}</small>` : ""}</td>
@@ -120,7 +159,9 @@ function renderizarTabelaServicos() {
         </div>
       </td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function onTabelaClick(e) {
@@ -165,71 +206,100 @@ function corpoModalServico(dados = {}) {
 }
 
 function abrirModalNovoServico() {
-  window.abrirModal("Novo Serviço Personalizado", corpoModalServico(), `
+  window.abrirModal(
+    "Novo Serviço Personalizado",
+    corpoModalServico(),
+    `
     <button class="btn-ghost" id="btnCancelarModalServ">Cancelar</button>
     <button class="btn-primary" id="btnSalvarServico">Salvar Serviço</button>
-  `);
-  document.getElementById("btnCancelarModalServ").onclick = () => window.fecharModal();
-  document.getElementById("btnSalvarServico").onclick = () => salvarServico(null);
+  `,
+  );
+  document.getElementById("btnCancelarModalServ").onclick = () =>
+    window.fecharModal();
+  document.getElementById("btnSalvarServico").onclick = () =>
+    salvarServico(null);
   document.getElementById("mServNome")?.focus();
 }
 
 function abrirModalEditarServico(id) {
-  const servico = _servicosCache.find(s => s.id === id);
+  const servico = _servicosCache.find((s) => s.id === id);
   if (!servico) return;
-  window.abrirModal("Editar Serviço Personalizado", corpoModalServico(servico), `
+  window.abrirModal(
+    "Editar Serviço Personalizado",
+    corpoModalServico(servico),
+    `
     <button class="btn-ghost" id="btnCancelarModalServ">Cancelar</button>
     <button class="btn-primary" id="btnSalvarServico">Salvar Alterações</button>
-  `);
-  document.getElementById("btnCancelarModalServ").onclick = () => window.fecharModal();
+  `,
+  );
+  document.getElementById("btnCancelarModalServ").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnSalvarServico").onclick = () => salvarServico(id);
   document.getElementById("mServNome")?.focus();
 }
 
 async function salvarServico(id) {
   const nome = document.getElementById("mServNome").value.trim();
-  if (!nome) { window.mostrarToast?.("Informe o nome do serviço.", "error"); return; }
+  if (!nome) {
+    window.mostrarToast?.("Informe o nome do serviço.", "error");
+    return;
+  }
 
   const dados = {
     nome,
     codigo: document.getElementById("mServCodigo").value.trim(),
     categoria: document.getElementById("mServCategoria").value.trim(),
     descricao: document.getElementById("mServDescricao").value.trim(),
-    ativo: document.getElementById("mServAtivo").checked
+    ativo: document.getElementById("mServAtivo").checked,
   };
 
   const btn = document.getElementById("btnSalvarServico");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     if (id) {
-      await updateDoc(doc(db, COL_SERVICOS, id), { ...dados, atualizadoEm: serverTimestamp() });
+      await updateDoc(doc(db, COL_SERVICOS, id), {
+        ...dados,
+        atualizadoEm: serverTimestamp(),
+      });
     } else {
       await addDoc(collection(db, COL_SERVICOS), {
         ...dados,
         criadoPor: _usuario?.uid || null,
         criadoPorNome: _dadosUsuario?.nome || "—",
-        criadoEm: serverTimestamp()
+        criadoEm: serverTimestamp(),
       });
     }
     window.fecharModal();
-    window.mostrarToast?.(id ? "Serviço atualizado com sucesso!" : "Serviço cadastrado com sucesso!", "success");
+    window.mostrarToast?.(
+      id
+        ? "Serviço atualizado com sucesso!"
+        : "Serviço cadastrado com sucesso!",
+      "success",
+    );
     carregarListaServicos();
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar serviço.", "error");
-    btn.disabled = false; btn.textContent = id ? "Salvar Alterações" : "Salvar Serviço";
+    btn.disabled = false;
+    btn.textContent = id ? "Salvar Alterações" : "Salvar Serviço";
   }
 }
 
 function confirmarExcluirServico(id, nome) {
-  window.abrirModal("Excluir Serviço", `
+  window.abrirModal(
+    "Excluir Serviço",
+    `
     <p>Tem certeza que deseja excluir o serviço "<strong>${escHtml(nome)}</strong>"? Ele deixará de aparecer na busca do Caixa.</p>
-  `, `
+  `,
+    `
     <button class="btn-ghost" id="btnCancExclServ">Cancelar</button>
     <button class="btn-primary" style="background:#DC2626;border-color:#DC2626" id="btnConfExclServ">Excluir</button>
-  `);
-  document.getElementById("btnCancExclServ").onclick = () => window.fecharModal();
+  `,
+  );
+  document.getElementById("btnCancExclServ").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnConfExclServ").onclick = async () => {
     try {
       await deleteDoc(doc(db, COL_SERVICOS, id));

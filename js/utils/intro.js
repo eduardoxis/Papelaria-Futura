@@ -17,14 +17,18 @@ async function iniciarAbertura() {
     setTimeout(() => html.classList.remove("intro-on", "site-in"), 1000);
   }
 
-  try { sessionStorage.setItem("futura-intro", "1"); } catch {}
+  try {
+    sessionStorage.setItem("futura-intro", "1");
+  } catch {}
   pular.addEventListener("click", mostrarSite, { once: true });
   pular.focus({ preventScroll: true });
 
   try {
     await Promise.race([
       document.fonts?.ready,
-      new Promise(resolve => { timerFontes = setTimeout(resolve, 1200); })
+      new Promise((resolve) => {
+        timerFontes = setTimeout(resolve, 1200);
+      }),
     ]);
   } catch {
     // Se as fontes falharem, a abertura usa as fontes disponíveis.

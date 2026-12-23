@@ -174,8 +174,17 @@ test("a memória preserva a associação entre cada número e sua característic
   );
 });
 
-test('não escolhe capacidade de embalagem ou número de folhas que a lista não informou',()=>{
-  for(const [texto,nome,unidade] of [['Papel A4','Papel A4 500 folhas','RESMA'],['Caderno capa dura','Caderno capa dura 96 folhas','UN']]){
-    assert.equal(identificar({texto,quantidade:1000,unidade:'UN',unidadeInferida:true},[p(nome,unidade)]).status,'confirmar');
+test("não escolhe capacidade de embalagem ou número de folhas que a lista não informou", () => {
+  for (const [texto, nome, unidade] of [
+    ["Papel A4", "Papel A4 500 folhas", "RESMA"],
+    ["Caderno capa dura", "Caderno capa dura 96 folhas", "UN"],
+  ]) {
+    assert.equal(
+      identificar(
+        { texto, quantidade: 1000, unidade: "UN", unidadeInferida: true },
+        [p(nome, unidade)],
+      ).status,
+      "confirmar",
+    );
   }
 });

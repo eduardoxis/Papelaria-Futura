@@ -96,7 +96,10 @@ try {
     url: "http://127.0.0.1:" + servidor.address().port + "/fixture",
   });
   await pausa(300);
-  const resultado=await comando('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+  const resultado = await comando("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression: `(async()=>{
 const checar=(v,m)=>{if(!v)throw Error(m);};
 const esperar=async f=>{for(let n=0;n<200;n++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado');};
 const {iniciarEscolar}=await import('/js/escolar-ui.js');
@@ -123,9 +126,14 @@ dialog().querySelector('.modal-footer [data-es="fechar"]').click();await esperar
 linhas()[0].querySelector('[data-es="remover-item"]').click();await esperar(()=>dialog().open);dialog().querySelector('[data-es="confirmar-remover-item"]').click();await esperar(()=>!dialog().open);
 checar(linhas().length===1&&total()==='000','Confirmar deve remover só o escolhido e recalcular total');
 return {emFaltaExcluido:true,precoPreservado:true,resumoAtualizado:true,remocaoComConfirmacao:true};
-})()`});
-if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
-console.log('OK LISTA/INTERFACE: '+JSON.stringify(resultado.result.value));
+})()`,
+  });
+  if (resultado.exceptionDetails)
+    throw Error(
+      resultado.exceptionDetails.exception?.description ||
+        resultado.exceptionDetails.text,
+    );
+  console.log("OK LISTA/INTERFACE: " + JSON.stringify(resultado.result.value));
 } finally {
   if (ws?.readyState === 1) {
     await Promise.race([comando("Browser.close").catch(() => {}), pausa(1000)]);

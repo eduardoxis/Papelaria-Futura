@@ -2,8 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 
-export async function verificarStatusComissao({ avaliar, comando, pausa, pasta }) {
-  await avaliar(`document.querySelector('#tabelaClientesCadastro')?.closest('body > div')?.remove();document.querySelector('#qaDetalhes')?.closest('body > div')?.remove();document.querySelectorAll('body > [data-paginacao-local-controles]').forEach(e=>e.remove());document.documentElement.classList.remove('intro-on','site-in');window.fecharModal();`);
+export async function verificarStatusComissao({
+  avaliar,
+  comando,
+  pausa,
+  pasta,
+}) {
+  await avaliar(
+    `document.querySelector('#tabelaClientesCadastro')?.closest('body > div')?.remove();document.querySelector('#qaDetalhes')?.closest('body > div')?.remove();document.querySelectorAll('body > [data-paginacao-local-controles]').forEach(e=>e.remove());document.documentElement.classList.remove('intro-on','site-in');window.fecharModal();`,
+  );
   const resultado = await avaliar(`(async()=>{
     const checar=(v,m)=>{if(!v)throw Error(m);};
     const esperar=async f=>{for(let i=0;i<250;i++){if(f())return;await new Promise(r=>setTimeout(r,25));}throw Error('Tempo esgotado: '+f+' | '+document.getElementById('toastContainer').textContent);};
@@ -70,18 +77,46 @@ export async function verificarStatusComissao({ avaliar, comando, pausa, pasta }
     window.fecharModal();await esperar(()=>!!botao());
     return {persistencia:true,reativacao:true,historicoPreservado:true,registroManual:true,novasAtivas:true,falhaSemAlteracao:true,leiturasExtrasAoAlternar:0};
   })()`);
-  assert.ok(resultado.registroManual && resultado.persistencia && resultado.reativacao);
+  assert.ok(
+    resultado.registroManual && resultado.persistencia && resultado.reativacao,
+  );
   for (const largura of [320, 390, 1440]) {
-    await comando("Emulation.setDeviceMetricsOverride", {width:largura,height:900,deviceScaleFactor:1,mobile:largura<768});
+    await comando("Emulation.setDeviceMetricsOverride", {
+      width: largura,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: largura < 768,
+    });
     await pausa(100);
-    assert.ok(await avaliar('document.documentElement.scrollWidth<=innerWidth+2'),"Status de comissão causou estouro da tela");
-    assert.ok(await avaliar('document.getElementById("page-comissao").getBoundingClientRect().width>=Math.min(innerWidth*.85,700)'),"Conteúdo da comissão ficou comprimido");
-    if(largura===390){
-      await avaliar('document.getElementById("toastContainer").replaceChildren();window.scrollTo(0,0)');
-      const captura=await comando("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
-      fs.writeFileSync(path.join(pasta,"comissao-status-mobile.png"),Buffer.from(captura.data,"base64"));
+    assert.ok(
+      await avaliar("document.documentElement.scrollWidth<=innerWidth+2"),
+      "Status de comissão causou estouro da tela",
+    );
+    assert.ok(
+      await avaliar(
+        'document.getElementById("page-comissao").getBoundingClientRect().width>=Math.min(innerWidth*.85,700)',
+      ),
+      "Conteúdo da comissão ficou comprimido",
+    );
+    if (largura === 390) {
+      await avaliar(
+        'document.getElementById("toastContainer").replaceChildren();window.scrollTo(0,0)',
+      );
+      const captura = await comando("Page.captureScreenshot", {
+        format: "png",
+        captureBeyondViewport: false,
+      });
+      fs.writeFileSync(
+        path.join(pasta, "comissao-status-mobile.png"),
+        Buffer.from(captura.data, "base64"),
+      );
     }
   }
-  fs.writeFileSync(path.join(pasta,"comissao-status.json"),JSON.stringify(resultado,null,2));
-  console.log("OK COMISSÃO/STATUS: "+JSON.stringify(resultado)+" · "+pasta);
+  fs.writeFileSync(
+    path.join(pasta, "comissao-status.json"),
+    JSON.stringify(resultado, null, 2),
+  );
+  console.log(
+    "OK COMISSÃO/STATUS: " + JSON.stringify(resultado) + " · " + pasta,
+  );
 }

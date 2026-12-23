@@ -3,34 +3,50 @@
 // ============================================================
 
 import {
-  criarComissao, listarComissoes, buscarComissao, atualizarComissao,
-  excluirComissao, verificarSenhaComissao,
-  adicionarRegistroComissao, listarRegistrosComissao,
-  atualizarRegistroComissao, excluirRegistroComissao,
-  formatarMoeda, formatarData
+  criarComissao,
+  listarComissoes,
+  buscarComissao,
+  atualizarComissao,
+  excluirComissao,
+  verificarSenhaComissao,
+  adicionarRegistroComissao,
+  listarRegistrosComissao,
+  atualizarRegistroComissao,
+  excluirRegistroComissao,
+  formatarMoeda,
+  formatarData,
 } from "./database.js";
 import { temCargo } from "./auth.js";
 import { instalarNavegacaoPlanilha } from "./navegacao-planilha.js";
 
-const CATEGORIAS = ["Dinheiro", "Débito", "Crédito", "Pix celular", "Pix maquininha", "Convênio", "Top Conta", "Misto"];
-import { collection, query, orderBy } from './operacoes-banco.js';
-import { db } from './firebase-config.js';
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+const CATEGORIAS = [
+  "Dinheiro",
+  "Débito",
+  "Crédito",
+  "Pix celular",
+  "Pix maquininha",
+  "Convênio",
+  "Top Conta",
+  "Misto",
+];
+import { collection, query, orderBy } from "./operacoes-banco.js";
+import { db } from "./firebase-config.js";
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 const paginasPlanilhas = criarPaginador();
 
-let _usuario          = null;
-let _dadosUsuario      = null;
-let _comissaoAtual    = null;
+let _usuario = null;
+let _dadosUsuario = null;
+let _comissaoAtual = null;
 let _senhaValidadaMap = {};
-let _registrosTodos   = [];
-let _modoEdicao       = false;
-let _contadorLinhas   = 0;
-let _undoStack        = [];
-let _autoSalvarAtivo  = false;
-let _autoSalvarDirty  = false;
-let _autoSalvarTimer  = null;
+let _registrosTodos = [];
+let _modoEdicao = false;
+let _contadorLinhas = 0;
+let _undoStack = [];
+let _autoSalvarAtivo = false;
+let _autoSalvarDirty = false;
+let _autoSalvarTimer = null;
 const AUTOSAVE_INTERVALO_MS = 20000;
-const _fotosPorLinha  = new WeakMap(); // tr -> array de dataURLs (base64)
+const _fotosPorLinha = new WeakMap(); // tr -> array de dataURLs (base64)
 let _linhasAlteradas = new Set();
 let _linhasSelecionadas = new Set();
 let _ultimaLinhaSelecionada = null;
@@ -60,34 +76,49 @@ function _salvarSugestaoDescricao(texto) {
   const valor = (texto || "").trim();
   if (!valor) return;
   const lista = _carregarSugestoesDescricao();
-  const jaExiste = lista.some(v => v.toLowerCase() === valor.toLowerCase());
+  const jaExiste = lista.some((v) => v.toLowerCase() === valor.toLowerCase());
   if (jaExiste) return;
   lista.unshift(valor);
-  localStorage.setItem(CHAVE_SUGESTOES_DESCRICAO, JSON.stringify(lista.slice(0, 200)));
+  localStorage.setItem(
+    CHAVE_SUGESTOES_DESCRICAO,
+    JSON.stringify(lista.slice(0, 200)),
+  );
 }
 
 function _fecharBuscaDescricao() {
-  document.querySelectorAll(".comissao-descricao-sugestoes").forEach(el => el.remove());
+  document
+    .querySelectorAll(".comissao-descricao-sugestoes")
+    .forEach((el) => el.remove());
 }
 
 function _obterSugestoesDescricao(texto) {
-  const digitado = String(texto || "").trim().toLocaleLowerCase("pt-BR");
+  const digitado = String(texto || "")
+    .trim()
+    .toLocaleLowerCase("pt-BR");
   if (!digitado) return [];
 
   // Junta dados das linhas visíveis, registros carregados da planilha e
   // descrições já usadas neste navegador. Não existe uma lista fixa.
-  const daTabela = Array.from(document.querySelectorAll('#tbodyComissao [data-campo="descricao"]'))
-    .map(el => el.value);
-  const dosRegistros = _registrosTodos.map(registro => registro.descricao);
+  const daTabela = Array.from(
+    document.querySelectorAll('#tbodyComissao [data-campo="descricao"]'),
+  ).map((el) => el.value);
+  const dosRegistros = _registrosTodos.map((registro) => registro.descricao);
   const unicos = new Map();
 
-  [...daTabela, ...dosRegistros, ..._carregarSugestoesDescricao()].forEach(valor => {
-    const descricao = String(valor || "").trim();
-    const chave = descricao.toLocaleLowerCase("pt-BR");
-    if (descricao && chave !== digitado && chave.startsWith(digitado) && !unicos.has(chave)) {
-      unicos.set(chave, descricao);
-    }
-  });
+  [...daTabela, ...dosRegistros, ..._carregarSugestoesDescricao()].forEach(
+    (valor) => {
+      const descricao = String(valor || "").trim();
+      const chave = descricao.toLocaleLowerCase("pt-BR");
+      if (
+        descricao &&
+        chave !== digitado &&
+        chave.startsWith(digitado) &&
+        !unicos.has(chave)
+      ) {
+        unicos.set(chave, descricao);
+      }
+    },
+  );
 
   return Array.from(unicos.values()).slice(0, 8);
 }
@@ -103,7 +134,7 @@ function _mostrarBuscaDescricao(input) {
   lista.className = "comissao-descricao-sugestoes";
   lista.setAttribute("role", "listbox");
 
-  sugestoes.forEach(descricao => {
+  sugestoes.forEach((descricao) => {
     const botao = document.createElement("button");
     botao.type = "button";
     botao.className = "comissao-descricao-sugestao";
@@ -128,7 +159,7 @@ export function iniciarComissao(usuario, dadosUsuario) {
   instalarNavegacaoPlanilha(document.getElementById("tbodyComissao"), {
     aoDescerUltima: () => {
       if (!_modoEdicao) return null;
-      const linha=adicionarLinha({});
+      const linha = adicionarLinha({});
       marcarAutoSalvarPendente();
       return linha;
     },
@@ -145,25 +176,51 @@ export function iniciarComissao(usuario, dadosUsuario) {
     if (e.detail.page === "comissao") carregarListaComissoes();
   });
 
-  document.getElementById("btnNovaComissao")?.addEventListener("click", abrirModalNovaComissao);
-  document.getElementById("btnVoltarComissao")?.addEventListener("click", mostrarPainelLista);
-  document.getElementById("btnAdicionarLinhaComissao")?.addEventListener("click", adicionarLinhaVazia);
-  document.getElementById("btnConfirmarQtdLinhas")?.addEventListener("click", adicionarLinhaVazia);
-  document.getElementById("qtdLinhasComissao")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); adicionarLinhaVazia(); }
-  });
-  document.getElementById("btnSalvarComissao")?.addEventListener("click", salvarTodosRegistros);
-  document.getElementById("btnSelecionarIntervaloComissao")?.addEventListener("click", abrirSelecaoIntervalo);
-  document.getElementById("btnExcluirSelecionadasComissao")?.addEventListener("click", confirmarExcluirSelecionadas);
-  document.getElementById("btnCarregarMaisComissao")?.addEventListener("click", carregarMaisRegistros);
-  document.getElementById("chkSelecionarTodasComissao")?.addEventListener("change", (e) => {
-    selecionarTodasAsLinhas(e.target.checked);
-  });
-  document.getElementById("chkAutoSalvarComissao")?.addEventListener("change", (e) => {
-    _autoSalvarAtivo = e.target.checked;
-    localStorage.setItem("comissao_autosave", _autoSalvarAtivo ? "1" : "0");
-    if (_autoSalvarAtivo) iniciarAutoSalvar(); else pararAutoSalvar();
-  });
+  document
+    .getElementById("btnNovaComissao")
+    ?.addEventListener("click", abrirModalNovaComissao);
+  document
+    .getElementById("btnVoltarComissao")
+    ?.addEventListener("click", mostrarPainelLista);
+  document
+    .getElementById("btnAdicionarLinhaComissao")
+    ?.addEventListener("click", adicionarLinhaVazia);
+  document
+    .getElementById("btnConfirmarQtdLinhas")
+    ?.addEventListener("click", adicionarLinhaVazia);
+  document
+    .getElementById("qtdLinhasComissao")
+    ?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        adicionarLinhaVazia();
+      }
+    });
+  document
+    .getElementById("btnSalvarComissao")
+    ?.addEventListener("click", salvarTodosRegistros);
+  document
+    .getElementById("btnSelecionarIntervaloComissao")
+    ?.addEventListener("click", abrirSelecaoIntervalo);
+  document
+    .getElementById("btnExcluirSelecionadasComissao")
+    ?.addEventListener("click", confirmarExcluirSelecionadas);
+  document
+    .getElementById("btnCarregarMaisComissao")
+    ?.addEventListener("click", carregarMaisRegistros);
+  document
+    .getElementById("chkSelecionarTodasComissao")
+    ?.addEventListener("change", (e) => {
+      selecionarTodasAsLinhas(e.target.checked);
+    });
+  document
+    .getElementById("chkAutoSalvarComissao")
+    ?.addEventListener("change", (e) => {
+      _autoSalvarAtivo = e.target.checked;
+      localStorage.setItem("comissao_autosave", _autoSalvarAtivo ? "1" : "0");
+      if (_autoSalvarAtivo) iniciarAutoSalvar();
+      else pararAutoSalvar();
+    });
   // Marca alterações pendentes ao editar qualquer célula da tabela
   document.getElementById("tbodyComissao")?.addEventListener("input", (e) => {
     if (_modoEdicao) {
@@ -175,11 +232,16 @@ export function iniciarComissao(usuario, dadosUsuario) {
     if (alvo?.dataset?.campo === "descricao") _mostrarBuscaDescricao(alvo);
   });
   document.getElementById("tbodyComissao")?.addEventListener("focusin", (e) => {
-    if (e.target?.dataset?.campo === "descricao") _mostrarBuscaDescricao(e.target);
+    if (e.target?.dataset?.campo === "descricao")
+      _mostrarBuscaDescricao(e.target);
   });
   document.getElementById("tbodyComissao")?.addEventListener("change", (e) => {
     if (e.target.matches(".comissao-row-select")) {
-      alternarSelecaoLinha(e.target.closest("tr[data-linha]"), e.target.checked, e.shiftKey);
+      alternarSelecaoLinha(
+        e.target.closest("tr[data-linha]"),
+        e.target.checked,
+        e.shiftKey,
+      );
       return;
     }
     if (_modoEdicao) marcarLinhaAlterada(e.target.closest("tr[data-linha]"));
@@ -196,43 +258,63 @@ export function iniciarComissao(usuario, dadosUsuario) {
     // Enter aceita a primeira sugestão exibida; setas continuam livres
     // para navegar entre as linhas da planilha.
     if (alvo?.dataset?.campo === "descricao" && e.key === "Enter") {
-      const primeiraSugestao = alvo.closest("td")?.querySelector(".comissao-descricao-sugestao");
+      const primeiraSugestao = alvo
+        .closest("td")
+        ?.querySelector(".comissao-descricao-sugestao");
       if (primeiraSugestao) {
         e.preventDefault();
-        primeiraSugestao.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+        primeiraSugestao.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+        );
         return;
       }
     }
-
   });
 
   // Guarda a descrição no histórico de sugestões ao sair do campo.
-  document.getElementById("tbodyComissao")?.addEventListener("blur", (e) => {
-    const alvo = e.target;
-    if (alvo?.dataset?.campo === "descricao") {
-      _salvarSugestaoDescricao(alvo.value);
-      setTimeout(_fecharBuscaDescricao, 150);
-    }
-  }, true);
-  document.getElementById("btnImportarComissao")?.addEventListener("click", () => {
-    document.getElementById("inputImportarComissao").click();
-  });
-  document.getElementById("inputImportarComissao")?.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (file) importarArquivoComissao(file);
-    e.target.value = "";
-  });
-  document.getElementById("btnDesfazerComissao")?.addEventListener("click", desfazerUltimaAcao);
-  document.getElementById("btnAplicarFiltro")?.addEventListener("click", aplicarFiltro);
-  document.getElementById("btnLimparFiltro")?.addEventListener("click", limparFiltro);
+  document.getElementById("tbodyComissao")?.addEventListener(
+    "blur",
+    (e) => {
+      const alvo = e.target;
+      if (alvo?.dataset?.campo === "descricao") {
+        _salvarSugestaoDescricao(alvo.value);
+        setTimeout(_fecharBuscaDescricao, 150);
+      }
+    },
+    true,
+  );
+  document
+    .getElementById("btnImportarComissao")
+    ?.addEventListener("click", () => {
+      document.getElementById("inputImportarComissao").click();
+    });
+  document
+    .getElementById("inputImportarComissao")
+    ?.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) importarArquivoComissao(file);
+      e.target.value = "";
+    });
+  document
+    .getElementById("btnDesfazerComissao")
+    ?.addEventListener("click", desfazerUltimaAcao);
+  document
+    .getElementById("btnAplicarFiltro")
+    ?.addEventListener("click", aplicarFiltro);
+  document
+    .getElementById("btnLimparFiltro")
+    ?.addEventListener("click", limparFiltro);
 
   // Delegação de clique nos cards da lista — registrado uma única vez para
   // evitar handlers duplicados (bug: cada recarregamento da lista adicionava
   // um novo listener no mesmo container, acumulando cliques/travamentos).
-  document.getElementById("comissaoCards")?.addEventListener("click", onCardClick);
+  document
+    .getElementById("comissaoCards")
+    ?.addEventListener("click", onCardClick);
 
   document.addEventListener("keydown", (e) => {
-    const ctrlZ = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z";
+    const ctrlZ =
+      (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z";
     if (!ctrlZ) return;
     const painel = document.getElementById("comissaoDetalhePanel");
     if (!painel || painel.hidden || !_modoEdicao) return;
@@ -245,13 +327,13 @@ export function iniciarComissao(usuario, dadosUsuario) {
 // NAVEGAÇÃO
 // ================================================================
 function mostrarPainelLista() {
-  document.getElementById("comissaoListaPanel").hidden   = false;
+  document.getElementById("comissaoListaPanel").hidden = false;
   document.getElementById("comissaoDetalhePanel").hidden = true;
-  _comissaoAtual  = null;
+  _comissaoAtual = null;
   _registrosTodos = [];
   _contadorLinhas = 0;
-  _modoEdicao     = false;
-  _undoStack      = [];
+  _modoEdicao = false;
+  _undoStack = [];
   _linhasAlteradas.clear();
   limparSelecaoLinhas();
   _registrosCursor = null;
@@ -261,31 +343,33 @@ function mostrarPainelLista() {
 }
 
 function mostrarPainelDetalhe(comissao, modoEdicao = false) {
-  _comissaoAtual  = comissao;
-  _modoEdicao     = modoEdicao;
+  _comissaoAtual = comissao;
+  _modoEdicao = modoEdicao;
   _contadorLinhas = 0;
-  _undoStack      = [];
+  _undoStack = [];
   _linhasAlteradas.clear();
   limparSelecaoLinhas();
 
-  document.getElementById("comissaoListaPanel").hidden   = true;
+  document.getElementById("comissaoListaPanel").hidden = true;
   document.getElementById("comissaoDetalhePanel").hidden = false;
-  document.getElementById("comissaoDetalheTitulo").textContent = comissao.titulo;
-  document.getElementById("comissaoDetalheDesc").textContent   = comissao.descricao || "";
+  document.getElementById("comissaoDetalheTitulo").textContent =
+    comissao.titulo;
+  document.getElementById("comissaoDetalheDesc").textContent =
+    comissao.descricao || "";
 
   // Badge de modo
   const badge = document.getElementById("comissaoModoBadge");
   if (modoEdicao) {
-    badge.textContent  = "✏️ Modo Edição";
-    badge.className    = "comissao-modo-badge comissao-modo-badge--edit";
+    badge.textContent = "✏️ Modo Edição";
+    badge.className = "comissao-modo-badge comissao-modo-badge--edit";
   } else {
-    badge.textContent  = "👁️ Somente Visualização";
-    badge.className    = "comissao-modo-badge comissao-modo-badge--view";
+    badge.textContent = "👁️ Somente Visualização";
+    badge.className = "comissao-modo-badge comissao-modo-badge--view";
   }
 
   // Mostrar/ocultar controles de edição
   document.getElementById("btnAdicionarLinhaComissao").hidden = !modoEdicao;
-  document.getElementById("btnImportarComissao").hidden       = !modoEdicao;
+  document.getElementById("btnImportarComissao").hidden = !modoEdicao;
   const wrapAuto = document.getElementById("wrapAutoSalvarComissao");
   if (wrapAuto) wrapAuto.hidden = !modoEdicao;
   pararAutoSalvar();
@@ -296,11 +380,15 @@ function mostrarPainelDetalhe(comissao, modoEdicao = false) {
     definirStatusAutoSalvar("");
     if (_autoSalvarAtivo) iniciarAutoSalvar();
   }
-  document.getElementById("btnSalvarComissao").hidden         = !modoEdicao;
-  document.getElementById("btnDesfazerComissao").hidden       = !modoEdicao;
-  document.getElementById("btnSelecionarIntervaloComissao").hidden = !modoEdicao;
-  document.getElementById("btnExcluirSelecionadasComissao").hidden = !modoEdicao;
-  const thSelecao = document.getElementById("chkSelecionarTodasComissao")?.closest("th");
+  document.getElementById("btnSalvarComissao").hidden = !modoEdicao;
+  document.getElementById("btnDesfazerComissao").hidden = !modoEdicao;
+  document.getElementById("btnSelecionarIntervaloComissao").hidden =
+    !modoEdicao;
+  document.getElementById("btnExcluirSelecionadasComissao").hidden =
+    !modoEdicao;
+  const thSelecao = document
+    .getElementById("chkSelecionarTodasComissao")
+    ?.closest("th");
   if (thSelecao) thSelecao.hidden = !modoEdicao;
   const wrapQtd = document.getElementById("wrapQtdLinhasComissao");
   if (wrapQtd) wrapQtd.style.display = modoEdicao ? "flex" : "none";
@@ -314,9 +402,9 @@ function mostrarPainelDetalhe(comissao, modoEdicao = false) {
   if (filtroBar) filtroBar.hidden = false;
 
   document.getElementById("filtroDataInicio").value = "";
-  document.getElementById("filtroDataFim").value    = "";
-  document.getElementById("filtroValorMin").value   = "";
-  document.getElementById("filtroValorMax").value   = "";
+  document.getElementById("filtroDataFim").value = "";
+  document.getElementById("filtroValorMin").value = "";
+  document.getElementById("filtroValorMax").value = "";
 
   // Marcar tabela como somente leitura via classe
   const tabela = document.getElementById("tbodyComissao")?.closest("table");
@@ -339,42 +427,63 @@ async function carregarListaComissoes(estado = null) {
   // background, fazendo a Promise nunca resolver e a tela travar em
   // "Carregando..." para sempre. Se isso acontecer, mostramos um erro com
   // botão de tentar novamente em vez de travar a interface.
-  const timeoutPromise = new Promise(resolve =>
-    setTimeout(() => resolve({ sucesso: false, erro: "tempo-esgotado" }), 12000)
+  const timeoutPromise = new Promise((resolve) =>
+    setTimeout(
+      () => resolve({ sucesso: false, erro: "tempo-esgotado" }),
+      12000,
+    ),
   );
 
-  const resultado = await Promise.race([(async () => {
-    try {
-      if (!estado?.itens) estado = await paginasPlanilhas.iniciar(query(collection(db,'comissoes'),orderBy('dataCriacao','desc')));
-      montarPaginacao(container,estado,async delta => carregarListaComissoes(delta ? await paginasPlanilhas.mover(delta) : null));
-      return {sucesso:true,comissoes:estado.itens};
-    } catch(e) {return {sucesso:false,erro:e.message};}
-  })(), timeoutPromise]);
+  const resultado = await Promise.race([
+    (async () => {
+      try {
+        if (!estado?.itens)
+          estado = await paginasPlanilhas.iniciar(
+            query(collection(db, "comissoes"), orderBy("dataCriacao", "desc")),
+          );
+        montarPaginacao(container, estado, async (delta) =>
+          carregarListaComissoes(
+            delta ? await paginasPlanilhas.mover(delta) : null,
+          ),
+        );
+        return { sucesso: true, comissoes: estado.itens };
+      } catch (e) {
+        return { sucesso: false, erro: e.message };
+      }
+    })(),
+    timeoutPromise,
+  ]);
 
   if (!resultado.sucesso) {
-    const msg = resultado.erro === "tempo-esgotado"
-      ? "A conexão demorou demais para responder."
-      : `Erro ao carregar planilhas: ${resultado.erro}`;
+    const msg =
+      resultado.erro === "tempo-esgotado"
+        ? "A conexão demorou demais para responder."
+        : `Erro ao carregar planilhas: ${resultado.erro}`;
     container.innerHTML = `
       <div class="comissao-empty">
         <p>${msg}</p>
         <button class="btn-secondary" id="btnRetryComissoes">Tentar novamente</button>
       </div>`;
-    document.getElementById("btnRetryComissoes")?.addEventListener("click", carregarListaComissoes);
+    document
+      .getElementById("btnRetryComissoes")
+      ?.addEventListener("click", carregarListaComissoes);
     return;
   }
 
   const { comissoes } = resultado;
-  comissoes.forEach(c => {
-    if (c.criadoPor && c.criadoPorNome) _nomesCriadoresComissao.set(c.criadoPor, c.criadoPorNome);
+  comissoes.forEach((c) => {
+    if (c.criadoPor && c.criadoPorNome)
+      _nomesCriadoresComissao.set(c.criadoPor, c.criadoPorNome);
   });
 
   // Planilhas novas já guardam criadoPorNome. Para as antigas, usamos o
   // nome da conta atual quando ela for a criadora. Não listamos a coleção
   // inteira de usuários: isso é restrito a admins e não é necessário para
   // salvar ou consultar as comissões.
-  const precisamDeNome = comissoes.filter(c => !c.criadoPorNome && c.criadoPor);
-  precisamDeNome.forEach(c => {
+  const precisamDeNome = comissoes.filter(
+    (c) => !c.criadoPorNome && c.criadoPor,
+  );
+  precisamDeNome.forEach((c) => {
     if (c.criadoPor !== _usuario?.uid) return;
     const nome = _dadosUsuario?.nome || _usuario?.email?.split("@")[0] || "—";
     c.criadoPorNome = nome;
@@ -391,11 +500,15 @@ async function carregarListaComissoes(estado = null) {
         <p>Nenhuma planilha criada ainda.</p>
         <button class="btn-primary" id="btnEmptyNovaComissao">Criar primeira planilha</button>
       </div>`;
-    document.getElementById("btnEmptyNovaComissao")?.addEventListener("click", abrirModalNovaComissao);
+    document
+      .getElementById("btnEmptyNovaComissao")
+      ?.addEventListener("click", abrirModalNovaComissao);
     return;
   }
 
-  container.innerHTML = comissoes.map(c => `
+  container.innerHTML = comissoes
+    .map(
+      (c) => `
     <div class="comissao-card">
       <div class="comissao-card-top">
         <div class="comissao-card-icon">
@@ -406,9 +519,13 @@ async function carregarListaComissoes(estado = null) {
         <div class="comissao-card-body">
           <strong class="comissao-card-titulo">${escHtml(c.titulo)}</strong>
           <div class="comissao-card-status">
-            <span class="comissao-status ${c.ativaNoCaixa === false ? 'comissao-status--inativa' : ''}">${c.ativaNoCaixa === false ? 'Desativada no caixa' : 'Ativa no caixa'}</span>
-            ${(c.criadoPor === _usuario?.uid || temCargo(_dadosUsuario, "admin")) ? `
-              <button type="button" class="comissao-status-botao" data-action="alternar-ativo" data-id="${escHtml(c.id)}" data-ativo="${c.ativaNoCaixa !== false}" aria-label="${c.ativaNoCaixa === false ? 'Ativar' : 'Desativar'} no caixa a planilha ${escHtml(c.titulo)}">${c.ativaNoCaixa === false ? 'Ativar no caixa' : 'Desativar no caixa'}</button>` : ''}
+            <span class="comissao-status ${c.ativaNoCaixa === false ? "comissao-status--inativa" : ""}">${c.ativaNoCaixa === false ? "Desativada no caixa" : "Ativa no caixa"}</span>
+            ${
+              c.criadoPor === _usuario?.uid || temCargo(_dadosUsuario, "admin")
+                ? `
+              <button type="button" class="comissao-status-botao" data-action="alternar-ativo" data-id="${escHtml(c.id)}" data-ativo="${c.ativaNoCaixa !== false}" aria-label="${c.ativaNoCaixa === false ? "Ativar" : "Desativar"} no caixa a planilha ${escHtml(c.titulo)}">${c.ativaNoCaixa === false ? "Ativar no caixa" : "Desativar no caixa"}</button>`
+                : ""
+            }
           </div>
           ${c.descricao ? `<p class="comissao-card-desc">${escHtml(c.descricao)}</p>` : ""}
           <span class="comissao-card-criador">Criada por ${escHtml(c.criadoPorNome || "—")}</span>
@@ -443,7 +560,9 @@ async function carregarListaComissoes(estado = null) {
         </div>
       </div>
     </div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function onCardClick(e) {
@@ -460,7 +579,11 @@ function onCardClick(e) {
   } else if (action === "excluir-planilha") {
     confirmarExcluirPlanilha(id, titulo);
   } else if (action === "alternar-ativo") {
-    exigirSenha(id, () => alterarStatusPlanilha(btn), "Disponibilidade da planilha no caixa");
+    exigirSenha(
+      id,
+      () => alterarStatusPlanilha(btn),
+      "Disponibilidade da planilha no caixa",
+    );
   }
 }
 
@@ -469,19 +592,36 @@ async function alterarStatusPlanilha(btn) {
   const ativo = btn.dataset.ativo !== "true";
   btn.disabled = true;
   try {
-    const resultado = await atualizarComissao(btn.dataset.id, { ativaNoCaixa: ativo });
+    const resultado = await atualizarComissao(btn.dataset.id, {
+      ativaNoCaixa: ativo,
+    });
     if (!resultado.sucesso) throw Error(resultado.erro);
-    const item = paginasPlanilhas.estado().itens.find(c => c.id === btn.dataset.id);
+    const item = paginasPlanilhas
+      .estado()
+      .itens.find((c) => c.id === btn.dataset.id);
     if (item) item.ativaNoCaixa = ativo;
     btn.dataset.ativo = String(ativo);
     btn.textContent = ativo ? "Desativar no caixa" : "Ativar no caixa";
-    btn.setAttribute("aria-label", `${btn.textContent} planilha ${item?.titulo || ''}`);
-    const status = btn.closest('.comissao-card-status').querySelector('.comissao-status');
+    btn.setAttribute(
+      "aria-label",
+      `${btn.textContent} planilha ${item?.titulo || ""}`,
+    );
+    const status = btn
+      .closest(".comissao-card-status")
+      .querySelector(".comissao-status");
     status.textContent = ativo ? "Ativa no caixa" : "Desativada no caixa";
     status.classList.toggle("comissao-status--inativa", !ativo);
-    window.mostrarToast?.(ativo ? "Planilha disponível ao finalizar vendas no caixa." : "Planilha ocultada na finalização do caixa. Ela continua funcionando normalmente em Comissão.", "success");
+    window.mostrarToast?.(
+      ativo
+        ? "Planilha disponível ao finalizar vendas no caixa."
+        : "Planilha ocultada na finalização do caixa. Ela continua funcionando normalmente em Comissão.",
+      "success",
+    );
   } catch (e) {
-    window.mostrarToast?.(e.message || "Não foi possível alterar o status da planilha.", "error");
+    window.mostrarToast?.(
+      e.message || "Não foi possível alterar o status da planilha.",
+      "error",
+    );
   } finally {
     btn.disabled = false;
   }
@@ -489,7 +629,10 @@ async function alterarStatusPlanilha(btn) {
 
 async function abrirPlanilha(id, modoEdicao) {
   const resultado = await buscarComissao(id);
-  if (!resultado.sucesso) { window.mostrarToast?.("Planilha não encontrada.", "error"); return; }
+  if (!resultado.sucesso) {
+    window.mostrarToast?.("Planilha não encontrada.", "error");
+    return;
+  }
   mostrarPainelDetalhe(resultado.dados, modoEdicao);
 }
 
@@ -505,15 +648,26 @@ async function carregarRegistros(comissaoId) {
   _registrosTemMais = false;
   atualizarBotaoCarregarMaisRegistros();
 
-  const timeoutPromise = new Promise(resolve =>
-    setTimeout(() => resolve({ sucesso: false, erro: "tempo-esgotado" }), 12000)
+  const timeoutPromise = new Promise((resolve) =>
+    setTimeout(
+      () => resolve({ sucesso: false, erro: "tempo-esgotado" }),
+      12000,
+    ),
   );
-  const resultado = await Promise.race([listarRegistrosComissao(comissaoId, { limitQtd: REGISTROS_POR_PAGINA }), timeoutPromise]);
+  const resultado = await Promise.race([
+    listarRegistrosComissao(comissaoId, { limitQtd: REGISTROS_POR_PAGINA }),
+    timeoutPromise,
+  ]);
 
   if (!resultado.sucesso) {
-    const msg = resultado.erro === "tempo-esgotado" ? "A conexão demorou demais para responder." : "Erro ao carregar registros.";
+    const msg =
+      resultado.erro === "tempo-esgotado"
+        ? "A conexão demorou demais para responder."
+        : "Erro ao carregar registros.";
     tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">${msg} <button class="btn-secondary" id="btnRetryRegistros" style="margin-left:8px">Tentar novamente</button></td></tr>`;
-    document.getElementById("btnRetryRegistros")?.addEventListener("click", () => carregarRegistros(comissaoId));
+    document
+      .getElementById("btnRetryRegistros")
+      ?.addEventListener("click", () => carregarRegistros(comissaoId));
     return;
   }
 
@@ -527,7 +681,7 @@ async function carregarRegistros(comissaoId) {
   } else if (_registrosTodos.length === 0) {
     tbody.innerHTML = `<tr class="excel-empty-row"><td colspan="9" class="excel-empty"><div class="excel-empty-icon">📋</div>Nenhum registro cadastrado.</td></tr>`;
   } else {
-    _registrosTodos.forEach(r => adicionarLinha(r));
+    _registrosTodos.forEach((r) => adicionarLinha(r));
   }
 
   atualizarTotalGeral();
@@ -550,11 +704,14 @@ async function carregarMaisRegistros() {
   if (_carregandoMaisRegistros || !_registrosTemMais || !_comissaoAtual) return;
   _carregandoMaisRegistros = true;
   const btn = document.getElementById("btnCarregarMaisComissao");
-  if (btn) { btn.disabled = true; btn.textContent = "Carregando..."; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Carregando...";
+  }
 
   const resultado = await listarRegistrosComissao(_comissaoAtual.id, {
     limitQtd: REGISTROS_POR_PAGINA,
-    cursor: _registrosCursor
+    cursor: _registrosCursor,
   });
   _carregandoMaisRegistros = false;
   if (!resultado.sucesso) {
@@ -565,7 +722,7 @@ async function carregarMaisRegistros() {
 
   const novos = resultado.registros || [];
   _registrosTodos.push(...novos);
-  novos.forEach(registro => adicionarLinha(registro));
+  novos.forEach((registro) => adicionarLinha(registro));
   _registrosCursor = resultado.proximoCursor || null;
   _registrosTemMais = !!resultado.temMais;
   atualizarTotalGeral();
@@ -577,29 +734,36 @@ async function carregarMaisRegistros() {
 // LINHAS DA TABELA
 // ================================================================
 function adicionarLinhaVazia() {
-  if (!_modoEdicao) return;   // bloqueio modo leitura
+  if (!_modoEdicao) return; // bloqueio modo leitura
   const inpQtd = document.getElementById("qtdLinhasComissao");
   let qtd = parseInt(inpQtd?.value, 10);
   if (!qtd || qtd < 1) qtd = 1;
   for (let i = 0; i < qtd; i++) adicionarLinha({});
-  document.getElementById("tbodyComissao").lastElementChild?.querySelector("input")?.focus();
+  document
+    .getElementById("tbodyComissao")
+    .lastElementChild?.querySelector("input")
+    ?.focus();
   marcarAutoSalvarPendente();
 }
 
 function adicionarLinha(dados = {}) {
   _contadorLinhas++;
-  const n     = _contadorLinhas;
+  const n = _contadorLinhas;
   const tbody = document.getElementById("tbodyComissao");
-  const hoje  = new Date().toISOString().slice(0, 10);
+  const hoje = new Date().toISOString().slice(0, 10);
 
   const vazio = tbody.querySelector(".excel-empty-row");
   if (vazio) vazio.remove();
 
-  const optsCategoria = `<option value="">—</option>` +
-    CATEGORIAS.map(c => `<option value="${c}" ${dados.categoria === c ? "selected" : ""}>${c}</option>`).join("");
+  const optsCategoria =
+    `<option value="">—</option>` +
+    CATEGORIAS.map(
+      (c) =>
+        `<option value="${c}" ${dados.categoria === c ? "selected" : ""}>${c}</option>`,
+    ).join("");
 
   const tr = document.createElement("tr");
-  tr.dataset.linha      = n;
+  tr.dataset.linha = n;
   tr.dataset.registroId = dados.id || "";
 
   if (_modoEdicao) {
@@ -649,7 +813,9 @@ function adicionarLinha(dados = {}) {
     _fotosPorLinha.set(tr, Array.isArray(dados.fotos) ? [...dados.fotos] : []);
     atualizarBadgeFoto(tr);
 
-    tr.querySelector(".btn-foto-row").addEventListener("click", () => abrirModalFotos(tr));
+    tr.querySelector(".btn-foto-row").addEventListener("click", () =>
+      abrirModalFotos(tr),
+    );
 
     // Formatar valor ao sair
     const inputValor = tr.querySelector('[data-campo="valor"]');
@@ -661,13 +827,17 @@ function adicionarLinha(dados = {}) {
     inputValor.addEventListener("input", atualizarTotalGeral);
 
     // Remover linha (com confirmação + undo)
-    tr.querySelector(".btn-remove-row[title='Remover linha']").addEventListener("click", () => {
-      confirmarExclusaoLinha(tr);
-    });
-
+    tr.querySelector(".btn-remove-row[title='Remover linha']").addEventListener(
+      "click",
+      () => {
+        confirmarExclusaoLinha(tr);
+      },
+    );
   } else {
     // MODO LEITURA: células estáticas
-    const dataFmt = dados.data ? new Date(dados.data + "T00:00:00").toLocaleDateString("pt-BR") : "—";
+    const dataFmt = dados.data
+      ? new Date(dados.data + "T00:00:00").toLocaleDateString("pt-BR")
+      : "—";
     tr.innerHTML = `
       <td class="col-selecao"></td>
       <td class="col-item"><span class="item-num">${n}</span></td>
@@ -680,14 +850,20 @@ function adicionarLinha(dados = {}) {
         <span class="badge-categoria badge-categoria--${slugCategoria(dados.categoria)}">${escHtml(dados.categoria || "—")}</span>
       </td>
       <td class="col-acao">
-        ${Array.isArray(dados.fotos) && dados.fotos.length ? `
+        ${
+          Array.isArray(dados.fotos) && dados.fotos.length
+            ? `
           <button class="btn-ver-fotos" type="button" title="Ver fotos anexadas">
             📷 ${dados.fotos.length}
-          </button>` : ""}
+          </button>`
+            : ""
+        }
       </td>`;
 
     if (Array.isArray(dados.fotos) && dados.fotos.length) {
-      tr.querySelector(".btn-ver-fotos")?.addEventListener("click", () => visualizarFotos(dados.fotos));
+      tr.querySelector(".btn-ver-fotos")?.addEventListener("click", () =>
+        visualizarFotos(dados.fotos),
+      );
     }
   }
 
@@ -709,7 +885,7 @@ function marcarLinhaAlterada(tr) {
 function limparSelecaoLinhas() {
   _linhasSelecionadas.clear();
   _ultimaLinhaSelecionada = null;
-  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach(tr => {
+  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach((tr) => {
     tr.classList.remove("comissao-linha-selecionada");
     const check = tr.querySelector(".comissao-row-select");
     if (check) check.checked = false;
@@ -719,18 +895,27 @@ function limparSelecaoLinhas() {
 
 function aplicarSelecao(tr, selecionada) {
   if (!tr) return;
-  if (selecionada) _linhasSelecionadas.add(tr); else _linhasSelecionadas.delete(tr);
+  if (selecionada) _linhasSelecionadas.add(tr);
+  else _linhasSelecionadas.delete(tr);
   tr.classList.toggle("comissao-linha-selecionada", selecionada);
   const check = tr.querySelector(".comissao-row-select");
   if (check) check.checked = selecionada;
 }
 
 function alternarSelecaoLinha(tr, selecionada, selecionarIntervalo = false) {
-  const linhas = Array.from(document.querySelectorAll("#tbodyComissao tr[data-linha]"));
-  if (selecionarIntervalo && _ultimaLinhaSelecionada && linhas.includes(_ultimaLinhaSelecionada)) {
+  const linhas = Array.from(
+    document.querySelectorAll("#tbodyComissao tr[data-linha]"),
+  );
+  if (
+    selecionarIntervalo &&
+    _ultimaLinhaSelecionada &&
+    linhas.includes(_ultimaLinhaSelecionada)
+  ) {
     const inicio = linhas.indexOf(_ultimaLinhaSelecionada);
     const fim = linhas.indexOf(tr);
-    linhas.slice(Math.min(inicio, fim), Math.max(inicio, fim) + 1).forEach(linha => aplicarSelecao(linha, selecionada));
+    linhas
+      .slice(Math.min(inicio, fim), Math.max(inicio, fim) + 1)
+      .forEach((linha) => aplicarSelecao(linha, selecionada));
   } else {
     aplicarSelecao(tr, selecionada);
   }
@@ -739,18 +924,24 @@ function alternarSelecaoLinha(tr, selecionada, selecionarIntervalo = false) {
 }
 
 function selecionarTodasAsLinhas(selecionada) {
-  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach(tr => aplicarSelecao(tr, selecionada));
+  document
+    .querySelectorAll("#tbodyComissao tr[data-linha]")
+    .forEach((tr) => aplicarSelecao(tr, selecionada));
   _ultimaLinhaSelecionada = null;
   atualizarEstadoSelecao();
 }
 
 function atualizarEstadoSelecao() {
-  const linhas = Array.from(document.querySelectorAll("#tbodyComissao tr[data-linha]"));
+  const linhas = Array.from(
+    document.querySelectorAll("#tbodyComissao tr[data-linha]"),
+  );
   const qtd = _linhasSelecionadas.size;
   const btn = document.getElementById("btnExcluirSelecionadasComissao");
   if (btn) {
     btn.disabled = qtd === 0;
-    btn.textContent = qtd ? `Excluir selecionadas (${qtd})` : "Excluir selecionadas";
+    btn.textContent = qtd
+      ? `Excluir selecionadas (${qtd})`
+      : "Excluir selecionadas";
   }
   const todas = document.getElementById("chkSelecionarTodasComissao");
   if (todas) {
@@ -760,7 +951,9 @@ function atualizarEstadoSelecao() {
 }
 
 function abrirSelecaoIntervalo() {
-  const total = document.querySelectorAll("#tbodyComissao tr[data-linha]").length;
+  const total = document.querySelectorAll(
+    "#tbodyComissao tr[data-linha]",
+  ).length;
   if (!total) return;
   window.abrirModal?.(
     "Selecionar intervalo de linhas",
@@ -769,20 +962,37 @@ function abrirSelecaoIntervalo() {
        <div class="field" style="flex:1"><label class="field-label" for="inicioIntervaloComissao">Da linha</label><input id="inicioIntervaloComissao" class="field-input--plain" type="number" min="1" max="${total}" value="1" /></div>
        <div class="field" style="flex:1"><label class="field-label" for="fimIntervaloComissao">Até a linha</label><input id="fimIntervaloComissao" class="field-input--plain" type="number" min="1" max="${total}" value="${total}" /></div>
      </div>`,
-    `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button><button class="btn-primary" id="btnConfirmarIntervaloComissao">Selecionar</button>`
+    `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button><button class="btn-primary" id="btnConfirmarIntervaloComissao">Selecionar</button>`,
   );
-  document.getElementById("btnConfirmarIntervaloComissao")?.addEventListener("click", () => {
-    const inicio = Number(document.getElementById("inicioIntervaloComissao")?.value);
-    const fim = Number(document.getElementById("fimIntervaloComissao")?.value);
-    if (!Number.isInteger(inicio) || !Number.isInteger(fim) || inicio < 1 || fim < 1 || inicio > total || fim > total) {
-      window.mostrarToast?.("Informe um intervalo válido.", "error");
-      return;
-    }
-    const linhas = Array.from(document.querySelectorAll("#tbodyComissao tr[data-linha]"));
-    linhas.slice(Math.min(inicio, fim) - 1, Math.max(inicio, fim)).forEach(tr => aplicarSelecao(tr, true));
-    atualizarEstadoSelecao();
-    window.fecharModal?.();
-  });
+  document
+    .getElementById("btnConfirmarIntervaloComissao")
+    ?.addEventListener("click", () => {
+      const inicio = Number(
+        document.getElementById("inicioIntervaloComissao")?.value,
+      );
+      const fim = Number(
+        document.getElementById("fimIntervaloComissao")?.value,
+      );
+      if (
+        !Number.isInteger(inicio) ||
+        !Number.isInteger(fim) ||
+        inicio < 1 ||
+        fim < 1 ||
+        inicio > total ||
+        fim > total
+      ) {
+        window.mostrarToast?.("Informe um intervalo válido.", "error");
+        return;
+      }
+      const linhas = Array.from(
+        document.querySelectorAll("#tbodyComissao tr[data-linha]"),
+      );
+      linhas
+        .slice(Math.min(inicio, fim) - 1, Math.max(inicio, fim))
+        .forEach((tr) => aplicarSelecao(tr, true));
+      atualizarEstadoSelecao();
+      window.fecharModal?.();
+    });
 }
 
 function confirmarExcluirSelecionadas() {
@@ -791,48 +1001,60 @@ function confirmarExcluirSelecionadas() {
   window.abrirModal?.(
     "Excluir linhas selecionadas",
     `<p>Deseja excluir <strong>${linhas.length} linha(s)</strong>? As linhas já salvas serão removidas da planilha. Você poderá desfazer uma exclusão por vez com Ctrl+Z.</p>`,
-    `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button><button class="btn-danger-solid" id="btnConfirmarExcluirSelecionadas">Excluir ${linhas.length} linha(s)</button>`
+    `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button><button class="btn-danger-solid" id="btnConfirmarExcluirSelecionadas">Excluir ${linhas.length} linha(s)</button>`,
   );
-  document.getElementById("btnConfirmarExcluirSelecionadas")?.addEventListener("click", async () => {
-    const btn = document.getElementById("btnConfirmarExcluirSelecionadas");
-    btn.disabled = true; btn.textContent = "Excluindo...";
-    let erros = 0;
-    for (const tr of linhas) {
-      const registroId = tr.dataset.registroId;
-      if (registroId) {
-        const ok = await excluirLinhaSalva(tr, registroId, true, true);
-        if (!ok) erros++;
-      } else {
-        removerLinhaLocal(tr, true, true);
+  document
+    .getElementById("btnConfirmarExcluirSelecionadas")
+    ?.addEventListener("click", async () => {
+      const btn = document.getElementById("btnConfirmarExcluirSelecionadas");
+      btn.disabled = true;
+      btn.textContent = "Excluindo...";
+      let erros = 0;
+      for (const tr of linhas) {
+        const registroId = tr.dataset.registroId;
+        if (registroId) {
+          const ok = await excluirLinhaSalva(tr, registroId, true, true);
+          if (!ok) erros++;
+        } else {
+          removerLinhaLocal(tr, true, true);
+        }
       }
-    }
-    if (!document.querySelector("#tbodyComissao tr[data-linha]")) adicionarLinhaVazia();
-    limparSelecaoLinhas();
-    window.fecharModal?.();
-    window.mostrarToast?.(erros ? `${linhas.length - erros} linha(s) excluída(s); ${erros} com erro.` : `${linhas.length} linha(s) excluída(s).`, erros ? "error" : "success");
-  });
+      if (!document.querySelector("#tbodyComissao tr[data-linha]"))
+        adicionarLinhaVazia();
+      limparSelecaoLinhas();
+      window.fecharModal?.();
+      window.mostrarToast?.(
+        erros
+          ? `${linhas.length - erros} linha(s) excluída(s); ${erros} com erro.`
+          : `${linhas.length} linha(s) excluída(s).`,
+        erros ? "error" : "success",
+      );
+    });
 }
 
 function confirmarExclusaoLinha(tr) {
-  const cliente = tr.querySelector('[data-campo="cliente"]')?.value.trim() || "esta linha";
+  const cliente =
+    tr.querySelector('[data-campo="cliente"]')?.value.trim() || "esta linha";
   window.abrirModal?.(
     "Excluir registro",
     `<div class="senha-cotacao-modal">
       <p>Tem certeza que deseja excluir <strong>${escHtml(cliente)}</strong>? Você pode desfazer com Ctrl+Z logo em seguida.</p>
     </div>`,
     `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button>
-     <button class="btn-danger-solid" id="btnConfExcluirLinha">Excluir</button>`
+     <button class="btn-danger-solid" id="btnConfExcluirLinha">Excluir</button>`,
   );
 
-  document.getElementById("btnConfExcluirLinha")?.addEventListener("click", async () => {
-    window.fecharModal?.();
-    const registroId = tr.dataset.registroId;
-    if (registroId) {
-      await excluirLinhaSalva(tr, registroId);
-    } else {
-      removerLinhaLocal(tr, true);
-    }
-  });
+  document
+    .getElementById("btnConfExcluirLinha")
+    ?.addEventListener("click", async () => {
+      window.fecharModal?.();
+      const registroId = tr.dataset.registroId;
+      if (registroId) {
+        await excluirLinhaSalva(tr, registroId);
+      } else {
+        removerLinhaLocal(tr, true);
+      }
+    });
 }
 
 function removerLinhaLocal(tr, registrarUndo, semReposicao = false) {
@@ -842,7 +1064,7 @@ function removerLinhaLocal(tr, registrarUndo, semReposicao = false) {
       tipo: "local",
       dados: coletarDadosLinha(tr),
       fotos: _fotosPorLinha.get(tr) || [],
-      index: indexAtual
+      index: indexAtual,
     });
     atualizarBotaoDesfazer();
   }
@@ -854,10 +1076,16 @@ function removerLinhaLocal(tr, registrarUndo, semReposicao = false) {
   atualizarTotalGeral();
   atualizarContagem();
   marcarAutoSalvarPendente();
-  if (!semReposicao && !document.querySelector("#tbodyComissao tr[data-linha]")) adicionarLinhaVazia();
+  if (!semReposicao && !document.querySelector("#tbodyComissao tr[data-linha]"))
+    adicionarLinhaVazia();
 }
 
-async function excluirLinhaSalva(tr, registroId, semReposicao = false, silencioso = false) {
+async function excluirLinhaSalva(
+  tr,
+  registroId,
+  semReposicao = false,
+  silencioso = false,
+) {
   const dadosAntes = coletarDadosLinha(tr);
   const fotosAntes = _fotosPorLinha.get(tr) || [];
   const indexAtual = Array.from(tr.parentElement.children).indexOf(tr);
@@ -867,24 +1095,34 @@ async function excluirLinhaSalva(tr, registroId, semReposicao = false, silencios
     tr.remove();
     _linhasAlteradas.delete(tr);
     _linhasSelecionadas.delete(tr);
-    _registrosTodos = _registrosTodos.filter(r => r.id !== registroId);
+    _registrosTodos = _registrosTodos.filter((r) => r.id !== registroId);
     renumerarLinhas();
     atualizarTotalGeral();
     atualizarContagem();
     if (!silencioso) window.mostrarToast?.("Registro excluído.", "success");
-    _undoStack.push({ tipo: "salvo", dados: dadosAntes, fotos: fotosAntes, index: indexAtual });
+    _undoStack.push({
+      tipo: "salvo",
+      dados: dadosAntes,
+      fotos: fotosAntes,
+      index: indexAtual,
+    });
     atualizarBotaoDesfazer();
-    if (!semReposicao && !document.querySelector("#tbodyComissao tr[data-linha]")) adicionarLinhaVazia();
+    if (
+      !semReposicao &&
+      !document.querySelector("#tbodyComissao tr[data-linha]")
+    )
+      adicionarLinhaVazia();
     atualizarEstadoSelecao();
     return true;
   } else {
-    if (!silencioso) window.mostrarToast?.("Erro ao excluir: " + res.erro, "error");
+    if (!silencioso)
+      window.mostrarToast?.("Erro ao excluir: " + res.erro, "error");
     return false;
   }
 }
 
 function marcarOrdemDasLinhasComoAlterada() {
-  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach(tr => {
+  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach((tr) => {
     if (tr.dataset.registroId) marcarLinhaAlterada(tr);
   });
 }
@@ -902,7 +1140,10 @@ async function desfazerUltimaAcao() {
 
   if (acao.tipo === "salvo") {
     const res = await adicionarRegistroComissao(_comissaoAtual.id, acao.dados);
-    if (!res.sucesso) { window.mostrarToast?.("Não foi possível desfazer: " + res.erro, "error"); return; }
+    if (!res.sucesso) {
+      window.mostrarToast?.("Não foi possível desfazer: " + res.erro, "error");
+      return;
+    }
     acao.dados.id = res.id;
   }
 
@@ -947,11 +1188,12 @@ function _comprimirImagem(file, maxDim = 1000, qualidade = 0.72) {
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           const escala = maxDim / Math.max(width, height);
-          width  = Math.round(width  * escala);
+          width = Math.round(width * escala);
           height = Math.round(height * escala);
         }
         const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
+        canvas.width = width;
+        canvas.height = height;
         canvas.getContext("2d").drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL("image/jpeg", qualidade));
       };
@@ -967,11 +1209,17 @@ function abrirModalFotos(tr) {
   const render = () => `
     <div class="comissao-fotos-modal">
       <div class="comissao-fotos-grid">
-        ${fotos.map((f, i) => `
+        ${
+          fotos
+            .map(
+              (f, i) => `
           <div class="comissao-foto-item">
             <img src="${f}" alt="Foto ${i + 1}" class="comissao-foto-clicavel" data-src="${f}" />
             <button class="btn-remove-foto" data-i="${i}" title="Remover foto">×</button>
-          </div>`).join("") || `<p class="empty-cell">Nenhuma foto anexada.</p>`}
+          </div>`,
+            )
+            .join("") || `<p class="empty-cell">Nenhuma foto anexada.</p>`
+        }
       </div>
       <label class="btn-secondary comissao-foto-add" for="inputFotosServico">
         Adicionar foto(s)
@@ -983,7 +1231,7 @@ function abrirModalFotos(tr) {
   window.abrirModal?.(
     "Fotos do serviço",
     render(),
-    `<button class="btn-primary" onclick="window.fecharModal()">Concluir</button>`
+    `<button class="btn-primary" onclick="window.fecharModal()">Concluir</button>`,
   );
 
   const reabrirComEstadoAtual = () => {
@@ -994,25 +1242,30 @@ function abrirModalFotos(tr) {
   };
 
   const ligarEventos = () => {
-    document.getElementById("inputFotosServico")?.addEventListener("change", async (e) => {
-      const arquivos = Array.from(e.target.files || []);
-      if (!arquivos.length) return;
-      for (const file of arquivos) {
-        try {
-          const dataUrl = await _comprimirImagem(file);
-          fotos.push(dataUrl);
-        } catch {
-          window.mostrarToast?.("Erro ao processar uma das imagens.", "error");
+    document
+      .getElementById("inputFotosServico")
+      ?.addEventListener("change", async (e) => {
+        const arquivos = Array.from(e.target.files || []);
+        if (!arquivos.length) return;
+        for (const file of arquivos) {
+          try {
+            const dataUrl = await _comprimirImagem(file);
+            fotos.push(dataUrl);
+          } catch {
+            window.mostrarToast?.(
+              "Erro ao processar uma das imagens.",
+              "error",
+            );
+          }
         }
-      }
-      _fotosPorLinha.set(tr, fotos);
-      atualizarBadgeFoto(tr);
-      marcarLinhaAlterada(tr);
-      marcarAutoSalvarPendente();
-      reabrirComEstadoAtual();
-    });
+        _fotosPorLinha.set(tr, fotos);
+        atualizarBadgeFoto(tr);
+        marcarLinhaAlterada(tr);
+        marcarAutoSalvarPendente();
+        reabrirComEstadoAtual();
+      });
 
-    document.querySelectorAll(".btn-remove-foto").forEach(btn => {
+    document.querySelectorAll(".btn-remove-foto").forEach((btn) => {
       btn.addEventListener("click", () => {
         const i = Number(btn.dataset.i);
         fotos.splice(i, 1);
@@ -1035,7 +1288,10 @@ function abrirFotoGrande(src) {
     <button class="comissao-lightbox-fechar" title="Fechar">×</button>
     <img src="${src}" alt="Foto ampliada" />`;
   overlay.addEventListener("click", (e) => {
-    if (e.target === overlay || e.target.classList.contains("comissao-lightbox-fechar")) {
+    if (
+      e.target === overlay ||
+      e.target.classList.contains("comissao-lightbox-fechar")
+    ) {
       overlay.remove();
     }
   });
@@ -1047,13 +1303,17 @@ function visualizarFotos(fotos) {
     "Fotos do serviço",
     `<div class="comissao-fotos-modal">
       <div class="comissao-fotos-grid">
-        ${fotos.map((f, i) => `
+        ${fotos
+          .map(
+            (f, i) => `
           <div class="comissao-foto-item">
             <img src="${f}" alt="Foto ${i + 1}" class="comissao-foto-clicavel" data-src="${f}" />
-          </div>`).join("")}
+          </div>`,
+          )
+          .join("")}
       </div>
     </div>`,
-    `<button class="btn-primary" onclick="window.fecharModal()">Fechar</button>`
+    `<button class="btn-primary" onclick="window.fecharModal()">Fechar</button>`,
   );
 }
 
@@ -1063,15 +1323,19 @@ function visualizarFotos(fotos) {
 async function salvarTodosRegistros(silencioso = false) {
   if (!_comissaoAtual || !_modoEdicao || _salvamentoEmAndamento) return;
 
-  const todasLinhas = Array.from(document.querySelectorAll("#tbodyComissao tr[data-linha]"));
-  const linhas = todasLinhas.filter(tr => !tr.dataset.registroId || _linhasAlteradas.has(tr));
+  const todasLinhas = Array.from(
+    document.querySelectorAll("#tbodyComissao tr[data-linha]"),
+  );
+  const linhas = todasLinhas.filter(
+    (tr) => !tr.dataset.registroId || _linhasAlteradas.has(tr),
+  );
   if (!linhas.length) {
     _autoSalvarDirty = false;
     if (silencioso) definirStatusAutoSalvar("salvo");
     else window.mostrarToast?.("Não há alterações para salvar.", "success");
     return;
   }
-  let erroVal  = null;
+  let erroVal = null;
   linhas.forEach((tr, i) => {
     if (erroVal) return;
     const cliente = tr.querySelector('[data-campo="cliente"]')?.value.trim();
@@ -1085,17 +1349,29 @@ async function salvarTodosRegistros(silencioso = false) {
 
   const btn = document.getElementById("btnSalvarComissao");
   _salvamentoEmAndamento = true;
-  if (!silencioso) { btn.disabled = true; btn.textContent = "Salvando..."; }
-  else definirStatusAutoSalvar("salvando");
+  if (!silencioso) {
+    btn.disabled = true;
+    btn.textContent = "Salvando...";
+  } else definirStatusAutoSalvar("salvando");
 
   const promises = [];
   linhas.forEach((tr) => {
-    const dados      = coletarDadosLinha(tr, todasLinhas.indexOf(tr));
+    const dados = coletarDadosLinha(tr, todasLinhas.indexOf(tr));
     const registroId = tr.dataset.registroId;
     if (registroId) {
-      promises.push(atualizarRegistroComissao(_comissaoAtual.id, registroId, dados).then(res => ({ res, tr, tipo: "update" })));
+      promises.push(
+        atualizarRegistroComissao(_comissaoAtual.id, registroId, dados).then(
+          (res) => ({ res, tr, tipo: "update" }),
+        ),
+      );
     } else {
-      promises.push(adicionarRegistroComissao(_comissaoAtual.id, dados).then(res => ({ res, tr, tipo: "create" })));
+      promises.push(
+        adicionarRegistroComissao(_comissaoAtual.id, dados).then((res) => ({
+          res,
+          tr,
+          tipo: "create",
+        })),
+      );
     }
   });
 
@@ -1105,13 +1381,13 @@ async function salvarTodosRegistros(silencioso = false) {
     if (res.sucesso) {
       if (tipo === "create" && res.id) tr.dataset.registroId = res.id;
       _linhasAlteradas.delete(tr);
-    }
-    else erros++;
+    } else erros++;
   });
   _salvamentoEmAndamento = false;
 
   if (!silencioso) {
-    btn.disabled = false; btn.textContent = "Salvar";
+    btn.disabled = false;
+    btn.textContent = "Salvar";
     if (erros === 0) {
       window.mostrarToast?.("Planilha salva com sucesso!", "success");
       carregarRegistros(_comissaoAtual.id);
@@ -1141,7 +1417,10 @@ function iniciarAutoSalvar() {
 }
 
 function pararAutoSalvar() {
-  if (_autoSalvarTimer) { clearInterval(_autoSalvarTimer); _autoSalvarTimer = null; }
+  if (_autoSalvarTimer) {
+    clearInterval(_autoSalvarTimer);
+    _autoSalvarTimer = null;
+  }
 }
 
 function marcarAutoSalvarPendente() {
@@ -1154,29 +1433,30 @@ function definirStatusAutoSalvar(estado, mensagem = "") {
   if (!el) return;
   el.className = "comissao-autosave-status";
   const textos = {
-    "":         "",
-    pendente:   "alterações não salvas",
-    salvando:   "salvando…",
-    salvo:      "salvo ✓",
-    erro:       mensagem || "erro ao salvar"
+    "": "",
+    pendente: "alterações não salvas",
+    salvando: "salvando…",
+    salvo: "salvo ✓",
+    erro: mensagem || "erro ao salvar",
   };
-  if (estado === "salvando") el.classList.add("comissao-autosave-status--salvando");
-  if (estado === "salvo")    el.classList.add("comissao-autosave-status--salvo");
-  if (estado === "erro")     el.classList.add("comissao-autosave-status--erro");
+  if (estado === "salvando")
+    el.classList.add("comissao-autosave-status--salvando");
+  if (estado === "salvo") el.classList.add("comissao-autosave-status--salvo");
+  if (estado === "erro") el.classList.add("comissao-autosave-status--erro");
   el.textContent = textos[estado] ?? "";
 }
 
 function coletarDadosLinha(tr, ordem) {
-  const get = campo => tr.querySelector(`[data-campo="${campo}"]`);
+  const get = (campo) => tr.querySelector(`[data-campo="${campo}"]`);
   return {
-    cliente:   get("cliente")?.value.trim() || "",
+    cliente: get("cliente")?.value.trim() || "",
     descricao: get("descricao")?.value.trim() || "",
     qtdFolhas: parsearNumero(get("qtdFolhas")?.value),
-    valor:     parsearMoeda(get("valor")?.value),
-    data:      get("data")?.value || "",
+    valor: parsearMoeda(get("valor")?.value),
+    data: get("data")?.value || "",
     categoria: get("categoria")?.value || "",
-    fotos:     _fotosPorLinha.get(tr) || [],
-    ordem:     ordem
+    fotos: _fotosPorLinha.get(tr) || [],
+    ordem: ordem,
   };
 }
 
@@ -1184,24 +1464,27 @@ function coletarDadosLinha(tr, ordem) {
 // FILTRO POR PERÍODO
 // ================================================================
 function aplicarFiltro() {
-  const inicio  = document.getElementById("filtroDataInicio")?.value;
-  const fim     = document.getElementById("filtroDataFim")?.value;
+  const inicio = document.getElementById("filtroDataInicio")?.value;
+  const fim = document.getElementById("filtroDataFim")?.value;
   const valorMinStr = document.getElementById("filtroValorMin")?.value;
   const valorMaxStr = document.getElementById("filtroValorMax")?.value;
   const valorMin = valorMinStr ? parsearMoeda(valorMinStr) : null;
   const valorMax = valorMaxStr ? parsearMoeda(valorMaxStr) : null;
 
-  if (!inicio && !fim && valorMin === null && valorMax === null) { limparFiltro(); return; }
+  if (!inicio && !fim && valorMin === null && valorMax === null) {
+    limparFiltro();
+    return;
+  }
 
   const dtInicio = inicio ? new Date(inicio + "T00:00:00") : null;
-  const dtFim    = fim    ? new Date(fim    + "T23:59:59") : null;
+  const dtFim = fim ? new Date(fim + "T23:59:59") : null;
 
-  const filtrados = _registrosTodos.filter(r => {
+  const filtrados = _registrosTodos.filter((r) => {
     if (dtInicio || dtFim) {
       if (!r.data) return false;
       const dt = new Date(r.data + "T00:00:00");
       if (dtInicio && dt < dtInicio) return false;
-      if (dtFim    && dt > dtFim)    return false;
+      if (dtFim && dt > dtFim) return false;
     }
     const valor = Number(r.valor) || 0;
     if (valorMin !== null && valor < valorMin) return false;
@@ -1216,11 +1499,12 @@ function aplicarFiltro() {
   if (filtrados.length === 0) {
     tbody.innerHTML = `<tr><td colspan="9" class="empty-cell">Nenhum registro encontrado para o filtro selecionado.</td></tr>`;
     atualizarContagem(0);
-    document.getElementById("comissaoTotalGeral").textContent = formatarMoeda(0);
+    document.getElementById("comissaoTotalGeral").textContent =
+      formatarMoeda(0);
     return;
   }
 
-  filtrados.forEach(r => adicionarLinha(r));
+  filtrados.forEach((r) => adicionarLinha(r));
   limparSelecaoLinhas();
   atualizarTotalGeral();
   atualizarContagem(filtrados.length);
@@ -1228,14 +1512,15 @@ function aplicarFiltro() {
 
 function limparFiltro() {
   document.getElementById("filtroDataInicio").value = "";
-  document.getElementById("filtroDataFim").value    = "";
-  document.getElementById("filtroValorMin").value   = "";
-  document.getElementById("filtroValorMax").value   = "";
+  document.getElementById("filtroDataFim").value = "";
+  document.getElementById("filtroValorMin").value = "";
+  document.getElementById("filtroValorMax").value = "";
   const tbody = document.getElementById("tbodyComissao");
   _contadorLinhas = 0;
   tbody.innerHTML = "";
-  if (_registrosTodos.length === 0 && _modoEdicao) { adicionarLinhaVazia(); }
-  else _registrosTodos.forEach(r => adicionarLinha(r));
+  if (_registrosTodos.length === 0 && _modoEdicao) {
+    adicionarLinhaVazia();
+  } else _registrosTodos.forEach((r) => adicionarLinha(r));
   limparSelecaoLinhas();
   atualizarTotalGeral();
   atualizarContagem();
@@ -1253,7 +1538,7 @@ async function listarTodosRegistrosParaPDF(comissaoId) {
   do {
     const pagina = await listarRegistrosComissao(comissaoId, {
       limitQtd: 500,
-      cursor
+      cursor,
     });
     if (!pagina.sucesso) return pagina;
 
@@ -1266,11 +1551,17 @@ async function listarTodosRegistrosParaPDF(comissaoId) {
 
 function formatarMesDoPDF(comissao, registros) {
   const criadoEm = comissao.dataCriacao?.toDate?.() || comissao.dataCriacao;
-  const dataRegistro = registros.find(registro => registro.data)?.data;
-  const data = criadoEm instanceof Date
-    ? criadoEm
-    : dataRegistro ? new Date(`${dataRegistro}T12:00:00`) : new Date();
-  const mes = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(data);
+  const dataRegistro = registros.find((registro) => registro.data)?.data;
+  const data =
+    criadoEm instanceof Date
+      ? criadoEm
+      : dataRegistro
+        ? new Date(`${dataRegistro}T12:00:00`)
+        : new Date();
+  const mes = new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(data);
   return mes.charAt(0).toUpperCase() + mes.slice(1);
 }
 
@@ -1296,7 +1587,9 @@ function desenharCabecalhoPDF(doc, { vendedor, mes, etiqueta }) {
 function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
   const servicosComFotos = registros
     .map((registro, indice) => ({ registro, linha: indice + 1 }))
-    .filter(({ registro }) => Array.isArray(registro.fotos) && registro.fotos.length);
+    .filter(
+      ({ registro }) => Array.isArray(registro.fotos) && registro.fotos.length,
+    );
   if (!servicosComFotos.length) return;
 
   const pageW = doc.internal.pageSize.getWidth();
@@ -1308,7 +1601,10 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
   let y = 51;
 
   const cabecalho = () => {
-    desenharCabecalhoPDF(doc, { ...dadosCabecalho, etiqueta: "Fotos dos serviços" });
+    desenharCabecalhoPDF(doc, {
+      ...dadosCabecalho,
+      etiqueta: "Fotos dos serviços",
+    });
   };
 
   doc.addPage();
@@ -1327,7 +1623,7 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
       const alturaCard = alturaBloco - 5;
       doc.setFillColor(255, 255, 255);
       doc.setDrawColor(216, 226, 235);
-      doc.roundedRect(margem, y, pageW - (margem * 2), alturaCard, 4, 4, "FD");
+      doc.roundedRect(margem, y, pageW - margem * 2, alturaCard, 4, 4, "FD");
       doc.setFillColor(62, 116, 163);
       doc.roundedRect(margem, y, 2, alturaCard, 1, 1, "F");
       doc.setDrawColor(216, 226, 235);
@@ -1339,8 +1635,8 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
         const maxAltura = alturaCard - 13;
         const imgLargura = Math.min(larguraFoto, maxAltura * proporcao);
         const imgAltura = imgLargura / proporcao;
-        const xFoto = margem + ((larguraFoto - imgLargura) / 2);
-        const yFoto = y + ((alturaCard - imgAltura) / 2);
+        const xFoto = margem + (larguraFoto - imgLargura) / 2;
+        const yFoto = y + (alturaCard - imgAltura) / 2;
         doc.addImage(foto, "JPEG", xFoto, yFoto, imgLargura, imgAltura);
       } catch {
         doc.setTextColor(120, 120, 120);
@@ -1359,24 +1655,30 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
       doc.text("Resumo do serviço", xResumo, y + 12);
       doc.setTextColor(45, 55, 72);
       doc.setFontSize(10);
-      doc.text(doc.splitTextToSize(titulo, pageW - xResumo - margem), xResumo, y + 22);
+      doc.text(
+        doc.splitTextToSize(titulo, pageW - xResumo - margem),
+        xResumo,
+        y + 22,
+      );
 
       doc.setFillColor(230, 245, 237);
       doc.roundedRect(pageW - margem - 44, y + 12, 36, 12, 5, 5, "F");
       doc.setTextColor(25, 120, 86);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      doc.text(formatarMoeda(registro.valor), pageW - margem - 26, y + 20, { align: "center" });
+      doc.text(formatarMoeda(registro.valor), pageW - margem - 26, y + 20, {
+        align: "center",
+      });
 
       const detalhes = [
         ["Linha:", String(linha)],
         ["Cliente:", registro.cliente || "—"],
         ["Quantidade:", String(registro.qtdFolhas ?? "—")],
         ["Data:", dataFmt],
-        ["Pagamento:", registro.categoria || "—"]
+        ["Pagamento:", registro.categoria || "—"],
       ];
       detalhes.forEach(([rotulo, valor], indice) => {
-        const yDetalhe = y + 38 + (indice * 8);
+        const yDetalhe = y + 38 + indice * 8;
         doc.setTextColor(99, 119, 142);
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.5);
@@ -1396,36 +1698,48 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
 
 async function gerarPDFComissao(id) {
   const res = await buscarComissao(id);
-  if (!res.sucesso) { window.mostrarToast?.("Planilha não encontrada.", "error"); return; }
+  if (!res.sucesso) {
+    window.mostrarToast?.("Planilha não encontrada.", "error");
+    return;
+  }
 
   // Exportação é uma ação explícita: carrega todos os registros somente
   // neste momento, em páginas, para que o PDF saia completo.
   const regs = await listarTodosRegistrosParaPDF(id);
-  if (!regs.sucesso) { window.mostrarToast?.("Erro ao carregar registros.", "error"); return; }
+  if (!regs.sucesso) {
+    window.mostrarToast?.("Erro ao carregar registros.", "error");
+    return;
+  }
 
-  const comissao  = res.dados;
+  const comissao = res.dados;
   const registros = regs.registros || [];
-  const total     = registros.reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const total = registros.reduce((s, r) => s + (Number(r.valor) || 0), 0);
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const pageW = doc.internal.pageSize.getWidth();
   const dadosCabecalho = {
-    vendedor: comissao.criadoPorNome
-      || _nomesCriadoresComissao.get(comissao.criadoPor)
-      || (comissao.criadoPor === _usuario?.uid ? _dadosUsuario?.nome : "")
-      || "—",
-    mes: formatarMesDoPDF(comissao, registros)
+    vendedor:
+      comissao.criadoPorNome ||
+      _nomesCriadoresComissao.get(comissao.criadoPor) ||
+      (comissao.criadoPor === _usuario?.uid ? _dadosUsuario?.nome : "") ||
+      "—",
+    mes: formatarMesDoPDF(comissao, registros),
   };
 
-  desenharCabecalhoPDF(doc, { ...dadosCabecalho, etiqueta: "Relatório de serviços" });
+  desenharCabecalhoPDF(doc, {
+    ...dadosCabecalho,
+    etiqueta: "Relatório de serviços",
+  });
   doc.setTextColor(99, 119, 142);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   doc.text("Resumo geral", 12, 54);
 
   const linhas = registros.map((r, i) => {
-    const dataFmt = r.data ? new Date(r.data + "T00:00:00").toLocaleDateString("pt-BR") : "—";
+    const dataFmt = r.data
+      ? new Date(r.data + "T00:00:00").toLocaleDateString("pt-BR")
+      : "—";
     return [
       i + 1,
       r.cliente || "—",
@@ -1433,27 +1747,47 @@ async function gerarPDFComissao(id) {
       r.qtdFolhas ?? "—",
       formatarMoeda(r.valor),
       dataFmt,
-      r.categoria || "—"
+      r.categoria || "—",
     ];
   });
 
   doc.autoTable({
     startY: 64,
-    head: [["#", "Cliente", "Descrição", "Folhas", "Valor", "Data", "Forma de Pagamento"]],
+    head: [
+      [
+        "#",
+        "Cliente",
+        "Descrição",
+        "Folhas",
+        "Valor",
+        "Data",
+        "Forma de Pagamento",
+      ],
+    ],
     body: linhas,
     foot: [["", "", "", "", "", "TOTAL", formatarMoeda(total)]],
     showFoot: "lastPage",
     theme: "grid",
     margin: { left: 12, right: 12 },
-    headStyles: { fillColor: [31, 71, 107], textColor: 255, fontStyle: "bold", fontSize: 9 },
-    footStyles: { fillColor: [30, 58, 95], textColor: 255, fontStyle: "bold", fontSize: 10 },
+    headStyles: {
+      fillColor: [31, 71, 107],
+      textColor: 255,
+      fontStyle: "bold",
+      fontSize: 9,
+    },
+    footStyles: {
+      fillColor: [30, 58, 95],
+      textColor: 255,
+      fontStyle: "bold",
+      fontSize: 10,
+    },
     styles: { fontSize: 9, cellPadding: 2.5 },
     alternateRowStyles: { fillColor: [249, 250, 251] },
     columnStyles: {
       0: { cellWidth: 10, halign: "center" },
       3: { halign: "center" },
-      4: { halign: "right" }
-    }
+      4: { halign: "right" },
+    },
   });
 
   adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho);
@@ -1473,8 +1807,15 @@ function _marcarSessao(id) {
   _senhaValidadaMap[id] = Date.now() + 30 * 60 * 1000;
 }
 
-function exigirSenha(comissaoId, acaoAutorizada, tituloAcao = "Ação Protegida") {
-  if (_sessaoValida(comissaoId)) { acaoAutorizada(); return; }
+function exigirSenha(
+  comissaoId,
+  acaoAutorizada,
+  tituloAcao = "Ação Protegida",
+) {
+  if (_sessaoValida(comissaoId)) {
+    acaoAutorizada();
+    return;
+  }
 
   window.abrirModal?.(
     `🔒 ${tituloAcao}`,
@@ -1494,7 +1835,7 @@ function exigirSenha(comissaoId, acaoAutorizada, tituloAcao = "Ação Protegida"
       <div id="errSenhaComissao" class="senha-erro" style="display:none"></div>
     </div>`,
     `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button>
-     <button class="btn-primary" id="btnConfirmarSenhaC">Confirmar</button>`
+     <button class="btn-primary" id="btnConfirmarSenhaC">Confirmar</button>`,
   );
 
   const _inpSenhaC = document.getElementById("inputSenhaComissao");
@@ -1509,29 +1850,40 @@ function exigirSenha(comissaoId, acaoAutorizada, tituloAcao = "Ação Protegida"
     const inp = document.getElementById("inputSenhaComissao");
     inp.type = inp.type === "password" ? "text" : "password";
   });
-  document.getElementById("inputSenhaComissao")?.addEventListener("keydown", e => {
-    if (e.key === "Enter") document.getElementById("btnConfirmarSenhaC")?.click();
-  });
-  document.getElementById("btnConfirmarSenhaC")?.addEventListener("click", async () => {
-    const senha  = document.getElementById("inputSenhaComissao")?.value;
-    const erroEl = document.getElementById("errSenhaComissao");
-    const btnOk  = document.getElementById("btnConfirmarSenhaC");
-    erroEl.style.display = "none";
-    if (!senha) { erroEl.textContent = "Informe a senha."; erroEl.style.display = "block"; return; }
-    btnOk.disabled = true; btnOk.textContent = "Verificando...";
-    const res = await verificarSenhaComissao(comissaoId, senha);
-    if (res.sucesso) {
-      _marcarSessao(comissaoId);
-      window.fecharModal?.();
-      acaoAutorizada();
-    } else {
-      erroEl.textContent = res.erro || "Senha incorreta.";
-      erroEl.style.display = "block";
-      btnOk.disabled = false; btnOk.textContent = "Confirmar";
-      document.getElementById("inputSenhaComissao").value = "";
-      document.getElementById("inputSenhaComissao").focus();
-    }
-  });
+  document
+    .getElementById("inputSenhaComissao")
+    ?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter")
+        document.getElementById("btnConfirmarSenhaC")?.click();
+    });
+  document
+    .getElementById("btnConfirmarSenhaC")
+    ?.addEventListener("click", async () => {
+      const senha = document.getElementById("inputSenhaComissao")?.value;
+      const erroEl = document.getElementById("errSenhaComissao");
+      const btnOk = document.getElementById("btnConfirmarSenhaC");
+      erroEl.style.display = "none";
+      if (!senha) {
+        erroEl.textContent = "Informe a senha.";
+        erroEl.style.display = "block";
+        return;
+      }
+      btnOk.disabled = true;
+      btnOk.textContent = "Verificando...";
+      const res = await verificarSenhaComissao(comissaoId, senha);
+      if (res.sucesso) {
+        _marcarSessao(comissaoId);
+        window.fecharModal?.();
+        acaoAutorizada();
+      } else {
+        erroEl.textContent = res.erro || "Senha incorreta.";
+        erroEl.style.display = "block";
+        btnOk.disabled = false;
+        btnOk.textContent = "Confirmar";
+        document.getElementById("inputSenhaComissao").value = "";
+        document.getElementById("inputSenhaComissao").focus();
+      }
+    });
 }
 
 // ================================================================
@@ -1572,39 +1924,62 @@ function abrirModalNovaComissao() {
       <div id="erroNovaComissao" class="senha-erro" style="display:none"></div>
     </div>`,
     `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button>
-     <button class="btn-primary" id="btnCriarComissao">Criar Planilha</button>`
+     <button class="btn-primary" id="btnCriarComissao">Criar Planilha</button>`,
   );
 
   document.getElementById("btnTCS1")?.addEventListener("click", () => {
-    const inp = document.getElementById("comissaoSenha"); inp.type = inp.type === "password" ? "text" : "password";
+    const inp = document.getElementById("comissaoSenha");
+    inp.type = inp.type === "password" ? "text" : "password";
   });
   document.getElementById("btnTCS2")?.addEventListener("click", () => {
-    const inp = document.getElementById("comissaoSenhaConf"); inp.type = inp.type === "password" ? "text" : "password";
+    const inp = document.getElementById("comissaoSenhaConf");
+    inp.type = inp.type === "password" ? "text" : "password";
   });
 
-  document.getElementById("btnCriarComissao")?.addEventListener("click", async () => {
-    const titulo = document.getElementById("comissaoTitulo")?.value.trim();
-    const desc   = document.getElementById("comissaoDescricao")?.value.trim();
-    const senha  = document.getElementById("comissaoSenha")?.value;
-    const conf   = document.getElementById("comissaoSenhaConf")?.value;
-    const erroEl = document.getElementById("erroNovaComissao");
-    const btn    = document.getElementById("btnCriarComissao");
-    erroEl.style.display = "none";
-    if (!titulo) { erroEl.textContent = "Informe o título."; erroEl.style.display = "block"; return; }
-    if (!senha || senha.length < 4) { erroEl.textContent = "Senha mínima de 4 caracteres."; erroEl.style.display = "block"; return; }
-    if (senha !== conf) { erroEl.textContent = "As senhas não conferem."; erroEl.style.display = "block"; return; }
-    btn.disabled = true; btn.textContent = "Criando...";
-    const nomeCriador = _dadosUsuario?.nome || _usuario?.email?.split("@")[0] || "—";
-    const res = await criarComissao({ titulo, descricao: desc, senha, criadoPorNome: nomeCriador }, _usuario.uid);
-    if (res.sucesso) {
-      window.fecharModal?.();
-      window.mostrarToast?.("Planilha criada!", "success");
-      carregarListaComissoes();
-    } else {
-      erroEl.textContent = "Erro: " + res.erro; erroEl.style.display = "block";
-      btn.disabled = false; btn.textContent = "Criar Planilha";
-    }
-  });
+  document
+    .getElementById("btnCriarComissao")
+    ?.addEventListener("click", async () => {
+      const titulo = document.getElementById("comissaoTitulo")?.value.trim();
+      const desc = document.getElementById("comissaoDescricao")?.value.trim();
+      const senha = document.getElementById("comissaoSenha")?.value;
+      const conf = document.getElementById("comissaoSenhaConf")?.value;
+      const erroEl = document.getElementById("erroNovaComissao");
+      const btn = document.getElementById("btnCriarComissao");
+      erroEl.style.display = "none";
+      if (!titulo) {
+        erroEl.textContent = "Informe o título.";
+        erroEl.style.display = "block";
+        return;
+      }
+      if (!senha || senha.length < 4) {
+        erroEl.textContent = "Senha mínima de 4 caracteres.";
+        erroEl.style.display = "block";
+        return;
+      }
+      if (senha !== conf) {
+        erroEl.textContent = "As senhas não conferem.";
+        erroEl.style.display = "block";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Criando...";
+      const nomeCriador =
+        _dadosUsuario?.nome || _usuario?.email?.split("@")[0] || "—";
+      const res = await criarComissao(
+        { titulo, descricao: desc, senha, criadoPorNome: nomeCriador },
+        _usuario.uid,
+      );
+      if (res.sucesso) {
+        window.fecharModal?.();
+        window.mostrarToast?.("Planilha criada!", "success");
+        carregarListaComissoes();
+      } else {
+        erroEl.textContent = "Erro: " + res.erro;
+        erroEl.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Criar Planilha";
+      }
+    });
 }
 
 // ================================================================
@@ -1626,7 +2001,7 @@ function confirmarExcluirPlanilha(id, titulo) {
       <div id="errExcluirPlan" class="senha-erro" style="display:none"></div>
     </div>`,
     `<button class="btn-ghost" onclick="window.fecharModal()">Cancelar</button>
-     <button class="btn-danger-solid" id="btnConfExcluirPlan">Excluir Planilha</button>`
+     <button class="btn-danger-solid" id="btnConfExcluirPlan">Excluir Planilha</button>`,
   );
 
   setTimeout(() => {
@@ -1635,24 +2010,42 @@ function confirmarExcluirPlanilha(id, titulo) {
     inp?.focus();
   }, 100);
 
-  document.getElementById("btnConfExcluirPlan")?.addEventListener("click", async () => {
-    const senha  = document.getElementById("inputSenhaExcluirPlan")?.value;
-    const erroEl = document.getElementById("errExcluirPlan");
-    const btn    = document.getElementById("btnConfExcluirPlan");
-    erroEl.style.display = "none";
-    if (!senha) { erroEl.textContent = "Informe a senha."; erroEl.style.display = "block"; return; }
-    btn.disabled = true; btn.textContent = "Verificando...";
-    const verif = await verificarSenhaComissao(id, senha);
-    if (!verif.sucesso) {
-      erroEl.textContent = verif.erro || "Senha incorreta."; erroEl.style.display = "block";
-      btn.disabled = false; btn.textContent = "Excluir Planilha";
-      document.getElementById("inputSenhaExcluirPlan").value = ""; return;
-    }
-    btn.textContent = "Excluindo...";
-    const res = await excluirComissao(id);
-    if (res.sucesso) { window.fecharModal?.(); window.mostrarToast?.("Planilha excluída.", "success"); carregarListaComissoes(); }
-    else { erroEl.textContent = "Erro: " + res.erro; erroEl.style.display = "block"; btn.disabled = false; btn.textContent = "Excluir Planilha"; }
-  });
+  document
+    .getElementById("btnConfExcluirPlan")
+    ?.addEventListener("click", async () => {
+      const senha = document.getElementById("inputSenhaExcluirPlan")?.value;
+      const erroEl = document.getElementById("errExcluirPlan");
+      const btn = document.getElementById("btnConfExcluirPlan");
+      erroEl.style.display = "none";
+      if (!senha) {
+        erroEl.textContent = "Informe a senha.";
+        erroEl.style.display = "block";
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Verificando...";
+      const verif = await verificarSenhaComissao(id, senha);
+      if (!verif.sucesso) {
+        erroEl.textContent = verif.erro || "Senha incorreta.";
+        erroEl.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Excluir Planilha";
+        document.getElementById("inputSenhaExcluirPlan").value = "";
+        return;
+      }
+      btn.textContent = "Excluindo...";
+      const res = await excluirComissao(id);
+      if (res.sucesso) {
+        window.fecharModal?.();
+        window.mostrarToast?.("Planilha excluída.", "success");
+        carregarListaComissoes();
+      } else {
+        erroEl.textContent = "Erro: " + res.erro;
+        erroEl.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Excluir Planilha";
+      }
+    });
 }
 
 // ================================================================
@@ -1670,41 +2063,55 @@ async function importarArquivoComissao(file) {
   try {
     if (ext === "json") {
       const texto = await file.text();
-      const json  = JSON.parse(texto);
-      const itens = Array.isArray(json) ? json : (Array.isArray(json?.registros) ? json.registros : null);
+      const json = JSON.parse(texto);
+      const itens = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.registros)
+          ? json.registros
+          : null;
       if (!itens) throw new Error("formato-json-invalido");
-      linhas = itens.map(item => ({
-        cliente:   String(item.cliente ?? item.Cliente ?? "").trim(),
-        descricao: String(item.descricao ?? item.Descrição ?? item.Descricao ?? "").trim(),
+      linhas = itens.map((item) => ({
+        cliente: String(item.cliente ?? item.Cliente ?? "").trim(),
+        descricao: String(
+          item.descricao ?? item.Descrição ?? item.Descricao ?? "",
+        ).trim(),
         qtdFolhas: item.qtdFolhas ?? item["Qtd Folhas"] ?? item.folhas ?? "",
-        valor:     parsearMoeda(item.valor ?? item.Valor ?? 0),
-        data:      normalizarDataImport(item.data ?? item.Data),
-        categoria: normalizarCategoria(item.categoria ?? item.Categoria)
+        valor: parsearMoeda(item.valor ?? item.Valor ?? 0),
+        data: normalizarDataImport(item.data ?? item.Data),
+        categoria: normalizarCategoria(item.categoria ?? item.Categoria),
       }));
     } else {
       let linhasRaw = [];
       if (ext === "xlsx" || ext === "xls") {
         if (!window.XLSX) {
-          window.mostrarToast?.("Biblioteca XLSX ainda carregando, tente novamente.", "error");
+          window.mostrarToast?.(
+            "Biblioteca XLSX ainda carregando, tente novamente.",
+            "error",
+          );
           return;
         }
         const buffer = await file.arrayBuffer();
-        const wb     = window.XLSX.read(buffer, { type: "array", cellDates: true });
-        const ws     = wb.Sheets[wb.SheetNames[0]];
-        const dados  = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-        linhasRaw    = dados.map(row => row.map(cel => {
-          if (cel instanceof Date) {
-            return `${cel.getFullYear()}-${String(cel.getMonth()+1).padStart(2,"0")}-${String(cel.getDate()).padStart(2,"0")}`;
-          }
-          return String(cel ?? "").trim();
-        }));
+        const wb = window.XLSX.read(buffer, { type: "array", cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const dados = window.XLSX.utils.sheet_to_json(ws, {
+          header: 1,
+          defval: "",
+        });
+        linhasRaw = dados.map((row) =>
+          row.map((cel) => {
+            if (cel instanceof Date) {
+              return `${cel.getFullYear()}-${String(cel.getMonth() + 1).padStart(2, "0")}-${String(cel.getDate()).padStart(2, "0")}`;
+            }
+            return String(cel ?? "").trim();
+          }),
+        );
       } else {
         const texto = await file.text();
-        const sep   = texto.split("\n")[0].includes(";") ? ";" : ",";
-        linhasRaw   = texto
+        const sep = texto.split("\n")[0].includes(";") ? ";" : ",";
+        linhasRaw = texto
           .split(/\r?\n/)
-          .filter(l => l.trim())
-          .map(l => l.split(sep).map(v => v.trim().replace(/^"|"$/g, "")));
+          .filter((l) => l.trim())
+          .map((l) => l.split(sep).map((v) => v.trim().replace(/^"|"$/g, "")));
       }
 
       if (linhasRaw.length < 2) {
@@ -1712,53 +2119,70 @@ async function importarArquivoComissao(file) {
         return;
       }
 
-      const cabecalho = linhasRaw[0].map(c => String(c).toUpperCase().replace(/\s+/g, " ").trim());
+      const cabecalho = linhasRaw[0].map((c) =>
+        String(c).toUpperCase().replace(/\s+/g, " ").trim(),
+      );
       const col = (...nomes) => {
         for (const n of nomes) {
-          const idx = cabecalho.findIndex(c => c.includes(n));
+          const idx = cabecalho.findIndex((c) => c.includes(n));
           if (idx !== -1) return idx;
         }
         return -1;
       };
 
-      const iCliente   = col("CLIENTE", "NOME");
+      const iCliente = col("CLIENTE", "NOME");
       const iDescricao = col("DESCRIÇÃO", "DESCRICAO", "DESC");
-      const iFolhas    = col("FOLHAS", "QTD");
-      const iValor     = col("VALOR");
-      const iData      = col("DATA");
+      const iFolhas = col("FOLHAS", "QTD");
+      const iValor = col("VALOR");
+      const iData = col("DATA");
       const iCategoria = col("CATEGORIA", "FORMA", "PAGAMENTO");
 
       if (iCliente === -1) {
-        window.mostrarToast?.("Coluna Cliente não encontrada. Verifique o arquivo.", "error");
+        window.mostrarToast?.(
+          "Coluna Cliente não encontrada. Verifique o arquivo.",
+          "error",
+        );
         return;
       }
 
-      linhas = linhasRaw.slice(1)
-        .filter(c => String(c[iCliente] || "").trim())
-        .map(c => ({
-          cliente:   String(c[iCliente] || "").trim(),
-          descricao: iDescricao !== -1 ? String(c[iDescricao] || "").trim() : "",
-          qtdFolhas: iFolhas !== -1 ? (c[iFolhas] || "") : "",
-          valor:     iValor !== -1 ? parsearMoeda(c[iValor]) : 0,
-          data:      iData !== -1 ? normalizarDataImport(c[iData]) : "",
-          categoria: iCategoria !== -1 ? normalizarCategoria(c[iCategoria]) : ""
+      linhas = linhasRaw
+        .slice(1)
+        .filter((c) => String(c[iCliente] || "").trim())
+        .map((c) => ({
+          cliente: String(c[iCliente] || "").trim(),
+          descricao:
+            iDescricao !== -1 ? String(c[iDescricao] || "").trim() : "",
+          qtdFolhas: iFolhas !== -1 ? c[iFolhas] || "" : "",
+          valor: iValor !== -1 ? parsearMoeda(c[iValor]) : 0,
+          data: iData !== -1 ? normalizarDataImport(c[iData]) : "",
+          categoria:
+            iCategoria !== -1 ? normalizarCategoria(c[iCategoria]) : "",
         }));
     }
   } catch (err) {
     console.error("Erro ao importar arquivo:", err);
-    window.mostrarToast?.("Erro ao ler o arquivo. Verifique o formato.", "error");
+    window.mostrarToast?.(
+      "Erro ao ler o arquivo. Verifique o formato.",
+      "error",
+    );
     return;
   }
 
   if (!linhas.length) {
-    window.mostrarToast?.("Nenhum registro válido encontrado no arquivo.", "error");
+    window.mostrarToast?.(
+      "Nenhum registro válido encontrado no arquivo.",
+      "error",
+    );
     return;
   }
 
-  linhas.forEach(dados => adicionarLinha(dados));
+  linhas.forEach((dados) => adicionarLinha(dados));
   atualizarTotalGeral();
   marcarAutoSalvarPendente();
-  window.mostrarToast?.(`${linhas.length} linha(s) importada(s). Confira e clique em Salvar.`, "success");
+  window.mostrarToast?.(
+    `${linhas.length} linha(s) importada(s). Confira e clique em Salvar.`,
+    "success",
+  );
 }
 
 function normalizarDataImport(valor) {
@@ -1768,55 +2192,86 @@ function normalizarDataImport(valor) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
   // DD/MM/YYYY
   const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
   return "";
 }
 
 function normalizarCategoria(valor) {
   const str = String(valor || "").trim();
-  const encontrada = CATEGORIAS.find(c => c.toLowerCase() === str.toLowerCase());
+  const encontrada = CATEGORIAS.find(
+    (c) => c.toLowerCase() === str.toLowerCase(),
+  );
   return encontrada || "";
 }
 
 function atualizarTotalGeral() {
   let total = 0;
-  document.querySelectorAll("#tbodyComissao [data-campo='valor']").forEach(inp => {
-    total += parsearMoeda(inp.value);
-  });
+  document
+    .querySelectorAll("#tbodyComissao [data-campo='valor']")
+    .forEach((inp) => {
+      total += parsearMoeda(inp.value);
+    });
   // modo leitura: somar cell-total de valor
   if (!_modoEdicao) {
     total = 0;
-    _registrosTodos.forEach(r => total += Number(r.valor) || 0);
+    _registrosTodos.forEach((r) => (total += Number(r.valor) || 0));
   }
-  document.getElementById("comissaoTotalGeral").textContent = formatarMoeda(total);
+  document.getElementById("comissaoTotalGeral").textContent =
+    formatarMoeda(total);
 }
 
 function renumerarLinhas() {
-  document.querySelectorAll("#tbodyComissao tr[data-linha]").forEach((tr, i) => {
-    const num = tr.querySelector(".item-num");
-    if (num) num.textContent = i + 1;
-  });
+  document
+    .querySelectorAll("#tbodyComissao tr[data-linha]")
+    .forEach((tr, i) => {
+      const num = tr.querySelector(".item-num");
+      if (num) num.textContent = i + 1;
+    });
 }
 
 function atualizarContagem(qtd = null) {
   const el = document.getElementById("comissaoContagem");
   if (!el) return;
-  const n = qtd ?? document.querySelectorAll("#tbodyComissao tr[data-linha]").length;
+  const n =
+    qtd ?? document.querySelectorAll("#tbodyComissao tr[data-linha]").length;
   el.textContent = `${n} registro${n !== 1 ? "s" : ""}`;
 }
 
 function escHtml(str) {
-  return String(str ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
-function parsearNumero(valor) { return parseFloat(String(valor || "0").replace(",", ".")) || 0; }
+function parsearNumero(valor) {
+  return parseFloat(String(valor || "0").replace(",", ".")) || 0;
+}
 function parsearMoeda(valor) {
   if (typeof valor !== "string") return Number(valor) || 0;
-  return parseFloat(valor.replace(/[R$\s]/g,"").replace(/\./g,"").replace(",",".")) || 0;
+  return (
+    parseFloat(
+      valor
+        .replace(/[R$\s]/g, "")
+        .replace(/\./g, "")
+        .replace(",", "."),
+    ) || 0
+  );
 }
 function formatarCampoMoeda(valor) {
-  return new Intl.NumberFormat("pt-BR", { style:"currency", currency:"BRL" }).format(Number(valor)||0);
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Number(valor) || 0);
 }
 function slugCategoria(cat) {
-  const map = { "Dinheiro":"dinheiro","Débito":"debito","Crédito":"credito","Pix celular":"pix","Pix maquininha":"pix","Convênio":"convenio" };
+  const map = {
+    Dinheiro: "dinheiro",
+    Débito: "debito",
+    Crédito: "credito",
+    "Pix celular": "pix",
+    "Pix maquininha": "pix",
+    Convênio: "convenio",
+  };
   return map[cat] || "default";
 }

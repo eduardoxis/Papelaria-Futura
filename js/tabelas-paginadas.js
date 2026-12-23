@@ -1,4 +1,4 @@
-import { prepararDetalhesRegistro } from './registros-detalhes.js';
+import { prepararDetalhesRegistro } from "./registros-detalhes.js";
 // Paginação dos registros já necessários aos cálculos, edição e impressão.
 // As consultas paginadas do banco continuam sendo responsabilidade de cada módulo.
 const TAMANHO = 30;
@@ -56,13 +56,23 @@ export function iniciarPaginacaoTabelas() {
     candidatos.forEach((corpo) => {
       if (corpo.closest(".pdv-previa,.papel,[data-paginacao-ignorar]")) return;
       const tabela = corpo.closest("table");
-      const editavel = tabela?.querySelector('input:not([type="checkbox"]),textarea,select');
+      const editavel = tabela?.querySelector(
+        'input:not([type="checkbox"]),textarea,select',
+      );
       if (editavel) {
-        tabela.removeAttribute('data-pf-registros');
-        tabela.removeAttribute('data-pf-cartoes');
-        tabela.querySelectorAll('[data-pf-abrir]').forEach(botao=>botao.remove());
-        const titulos=[...tabela.querySelectorAll('thead tr:last-child th')].map(th=>th.textContent.trim());
-        for(const linha of corpo.children)[...linha.children].forEach((td,i)=>{if(titulos[i]&&td.colSpan===1)td.dataset.pfColuna=titulos[i];});
+        tabela.removeAttribute("data-pf-registros");
+        tabela.removeAttribute("data-pf-cartoes");
+        tabela
+          .querySelectorAll("[data-pf-abrir]")
+          .forEach((botao) => botao.remove());
+        const titulos = [
+          ...tabela.querySelectorAll("thead tr:last-child th"),
+        ].map((th) => th.textContent.trim());
+        for (const linha of corpo.children)
+          [...linha.children].forEach((td, i) => {
+            if (titulos[i] && td.colSpan === 1)
+              td.dataset.pfColuna = titulos[i];
+          });
       }
       if (tabela && !editavel) {
         tabela.dataset.pfRegistros = "";
@@ -79,7 +89,8 @@ export function iniciarPaginacaoTabelas() {
               td.dataset.pfColuna = titulos[i];
           });
       }
-      if(tabela?.hasAttribute('data-pf-registros')) prepararDetalhesRegistro(tabela,corpo);
+      if (tabela?.hasAttribute("data-pf-registros"))
+        prepararDetalhesRegistro(tabela, corpo);
       if (corpo.hasAttribute("data-paginacao-remota")) return;
       const remoto = remotos.find(
         ([s, b]) => corpo.matches(s) && document.querySelector(b),
@@ -121,7 +132,10 @@ export function iniciarPaginacaoTabelas() {
       if (!estado) {
         // A tela pode informar de qual página partir ao recriar a tabela.
         const inicial = Number(paginaLocal);
-        estado = { pagina: Number.isSafeInteger(inicial) && inicial > 0 ? inicial - 1 : 0 };
+        estado = {
+          pagina:
+            Number.isSafeInteger(inicial) && inicial > 0 ? inicial - 1 : 0,
+        };
       } else if (estado.pendente) {
         estado.pagina =
           linhas.length > estado.linhas.length

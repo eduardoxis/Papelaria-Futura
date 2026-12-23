@@ -201,7 +201,9 @@ async function atualizar() {
     $("vcVendedor").innerHTML =
       '<option value="">Todos os vendedores</option>' +
       [...ids]
-        .sort(([idA,a],[idB,b]) => String(a||idA).localeCompare(String(b||idB),'pt-BR'))
+        .sort(([idA, a], [idB, b]) =>
+          String(a || idA).localeCompare(String(b || idB), "pt-BR"),
+        )
         .map(([id, n]) => `<option value="${esc(id)}">${esc(n || id)}</option>`)
         .join("") +
       '<option value="__sem_vendedor__">Vendedor não identificado</option>';

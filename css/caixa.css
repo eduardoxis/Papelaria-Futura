@@ -26,7 +26,9 @@
   display: inline-block;
 }
 
-.caixa-status-sep { color: var(--gray-300); }
+.caixa-status-sep {
+  color: var(--gray-300);
+}
 
 .caixa-header-acoes {
   display: flex;
@@ -40,18 +42,25 @@
   gap: var(--space-2);
   padding: 9px var(--space-5);
   background: var(--white);
-  color: #B91C1C;
+  color: #b91c1c;
   font-size: var(--text-sm);
   font-weight: 600;
-  border: 1.5px solid #FECACA;
+  border: 1.5px solid #fecaca;
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: background var(--duration-fast) ease;
 }
-.btn-danger-outline:hover { background: #FEF2F2; }
-.btn-danger-outline svg { width: 16px; height: 16px; }
+.btn-danger-outline:hover {
+  background: #fef2f2;
+}
+.btn-danger-outline svg {
+  width: 16px;
+  height: 16px;
+}
 
-.caixa-status-dot--fechado { background: var(--gray-400) !important; }
+.caixa-status-dot--fechado {
+  background: var(--gray-400) !important;
+}
 
 /* ── Relatório de Fechamento de Caixa — abas ─────────────────── */
 .caixa-relatorio-tabs {
@@ -99,7 +108,7 @@
 }
 
 #caixaRelatorioConteudo th {
-  background: var(--gray-50, #F9FAFB);
+  background: var(--gray-50, #f9fafb);
   font-weight: 600;
 }
 
@@ -112,7 +121,6 @@
   white-space: nowrap;
 }
 
-
 .caixa-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -120,7 +128,8 @@
   align-items: start;
 }
 
-.caixa-col-esq, .caixa-col-dir {
+.caixa-col-esq,
+.caixa-col-dir {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -141,16 +150,19 @@
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.caixa-card-header-row .caixa-card-title { margin: 0; }
+.caixa-card-header-row .caixa-card-title {
+  margin: 0;
+}
 
 /* ---- Terminal ---- */
-.caixa-terminal-card { }
+.caixa-terminal-card {
+}
 
 .caixa-terminal-input {
   width: 100%;
   box-sizing: border-box;
   background: var(--blue-950);
-  color: #E5EDFF;
+  color: #e5edff;
   border: 1px solid var(--blue-800);
   border-radius: 10px;
   padding: 14px 16px;
@@ -158,7 +170,9 @@
   font-size: var(--text-base);
   letter-spacing: 0.02em;
 }
-.caixa-terminal-input::placeholder { color: #6E82C4; }
+.caixa-terminal-input::placeholder {
+  color: #6e82c4;
+}
 .caixa-terminal-input:focus {
   outline: none;
   border-color: var(--blue-400);
@@ -195,14 +209,19 @@
   border-radius: 10px;
   background: var(--white);
   cursor: pointer;
-  transition: border-color .15s, background .15s, transform .1s;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.1s;
   font-family: var(--font-body);
 }
 .caixa-atalho-card:hover {
   border-color: var(--blue-300);
   background: var(--blue-050);
 }
-.caixa-atalho-card:active { transform: scale(0.98); }
+.caixa-atalho-card:active {
+  transform: scale(0.98);
+}
 
 .caixa-atalho-tecla {
   display: inline-flex;
@@ -232,14 +251,22 @@
 
 .caixa-atalho-card--finalizar {
   grid-column: 1 / -1;
-  background: #ECFDF5;
-  border-color: #A7F3D0;
+  background: #ecfdf5;
+  border-color: #a7f3d0;
 }
-.caixa-atalho-card--finalizar:hover { background: #D1FAE5; }
-.caixa-atalho-card--finalizar .caixa-atalho-tecla { background: var(--color-success); color: #fff; }
+.caixa-atalho-card--finalizar:hover {
+  background: #d1fae5;
+}
+.caixa-atalho-card--finalizar .caixa-atalho-tecla {
+  background: var(--color-success);
+  color: #fff;
+}
 
 /* ---- Itens da venda ---- */
-.caixa-itens-card .table-wrap { max-height: 360px; overflow-y: auto; }
+.caixa-itens-card .table-wrap {
+  max-height: 360px;
+  overflow-y: auto;
+}
 
 .caixa-preco-editar {
   border: 1px dashed var(--gray-300);
@@ -285,7 +312,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--gold-dark);
-  background: #FEF3C7;
+  background: #fef3c7;
   border-radius: 5px;
   padding: 1px 6px;
   margin-left: 6px;
@@ -300,7 +327,10 @@
   padding: 4px;
   border-radius: 6px;
 }
-.caixa-item-remover:hover { color: var(--color-danger); background: #FEE2E2; }
+.caixa-item-remover:hover {
+  color: var(--color-danger);
+  background: #fee2e2;
+}
 
 /* ---- Resumo ---- */
 .caixa-resumo-linha {
@@ -311,9 +341,16 @@
   font-size: var(--text-sm);
   color: var(--gray-600);
 }
-.caixa-resumo-linha strong { color: var(--gray-800); font-weight: 600; }
-.caixa-valor-neg { color: var(--color-danger) !important; }
-.caixa-valor-pos { color: var(--color-success) !important; }
+.caixa-resumo-linha strong {
+  color: var(--gray-800);
+  font-weight: 600;
+}
+.caixa-valor-neg {
+  color: var(--color-danger) !important;
+}
+.caixa-valor-pos {
+  color: var(--color-success) !important;
+}
 
 .caixa-resumo-total {
   display: flex;
@@ -380,7 +417,7 @@
 .caixa-troco-display {
   padding: 10px 12px;
   border-radius: 8px;
-  background: #ECFDF5;
+  background: #ecfdf5;
   color: #047857;
   font-weight: 700;
   font-size: var(--text-base);
@@ -395,7 +432,9 @@
   background: var(--color-success);
   border-color: var(--color-success);
 }
-.caixa-btn-finalizar:hover { background: #0D9668; }
+.caixa-btn-finalizar:hover {
+  background: #0d9668;
+}
 
 /* ---- Modal: selecionar vendedor ---- */
 .caixa-vendedor-lista {
@@ -418,7 +457,10 @@
   background: var(--white);
   text-align: left;
 }
-.caixa-vendedor-opcao:hover { border-color: var(--blue-300); background: var(--blue-050); }
+.caixa-vendedor-opcao:hover {
+  border-color: var(--blue-300);
+  background: var(--blue-050);
+}
 .caixa-vendedor-opcao--ativo {
   border-color: var(--blue-500);
   background: var(--blue-050);
@@ -439,11 +481,24 @@
   flex-shrink: 0;
 }
 
-.caixa-vendedor-nome { font-weight: 600; color: var(--gray-900); font-size: var(--text-sm); }
-.caixa-vendedor-role { font-size: 11px; color: var(--gray-500); }
+.caixa-vendedor-nome {
+  font-weight: 600;
+  color: var(--gray-900);
+  font-size: var(--text-sm);
+}
+.caixa-vendedor-role {
+  font-size: 11px;
+  color: var(--gray-500);
+}
 
 /* ---- Modal: lista de itens (editar/excluir/desconto) ---- */
-.caixa-lista-itens-modal { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.caixa-lista-itens-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
 .caixa-lista-item-linha {
   display: flex;
   align-items: center;
@@ -453,10 +508,14 @@
   border: 1px solid var(--gray-200);
   border-radius: 8px;
 }
-.caixa-lista-item-linha button { flex-shrink: 0; }
+.caixa-lista-item-linha button {
+  flex-shrink: 0;
+}
 
 @media (max-width: 1100px) {
-  .caixa-grid { grid-template-columns: 1fr; }
+  .caixa-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ── Overlay de senha para lançar comissão (independente do modal) ── */
@@ -477,7 +536,7 @@
   padding: var(--space-5);
   width: 100%;
   max-width: 360px;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
 
 .caixa-senha-caixa h4 {
@@ -496,10 +555,10 @@
 }
 
 .caixa-senha-erro {
-  color: #991B1B;
+  color: #991b1b;
   font-size: var(--text-xs);
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
   border-radius: 8px;
   padding: 8px 10px;
   margin-top: var(--space-2);

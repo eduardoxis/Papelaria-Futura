@@ -23,10 +23,7 @@ const cfgUrl = url(
 const api = await import(
   url(
     ler("os-db.js")
-      .replaceAll(
-        "./operacoes-banco.js",
-        sdkUrl,
-      )
+      .replaceAll("./operacoes-banco.js", sdkUrl)
       .replaceAll("./firebase-config.js", cfgUrl)
       .replaceAll("./os-core.js", coreUrl),
   )
@@ -87,8 +84,16 @@ assert.deepEqual(
     .map((o) => o.id),
   ["a", "b", "x"],
 );
-const pararEntrega = api.observarFilaOs({admin:true,entrega:true},()=>{},e=>assert.fail(e.message));
-assert.ok(estado.ouvintes.at(-1).q.filtros.some(f=>f.campo==='status'&&f.valor==='pronto'));
+const pararEntrega = api.observarFilaOs(
+  { admin: true, entrega: true },
+  () => {},
+  (e) => assert.fail(e.message),
+);
+assert.ok(
+  estado.ouvintes
+    .at(-1)
+    .q.filtros.some((f) => f.campo === "status" && f.valor === "pronto"),
+);
 pararEntrega();
 const indice = core.erroConsultaOs({
   code: "failed-precondition",

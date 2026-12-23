@@ -22,7 +22,10 @@ function _marcarSessao() {
  * @param {Function} acaoAutorizada - função a executar após validação
  * @param {string}   tituloAcao     - texto descritivo para o modal (ex: "Editar Cotação")
  */
-export function exigirSenhaCotacao(acaoAutorizada, tituloAcao = "Ação Protegida") {
+export function exigirSenhaCotacao(
+  acaoAutorizada,
+  tituloAcao = "Ação Protegida",
+) {
   if (_sessaoValida()) {
     acaoAutorizada();
     return;
@@ -59,7 +62,7 @@ export function exigirSenhaCotacao(acaoAutorizada, tituloAcao = "Ação Protegid
       <div id="errSenhaCotacao" class="senha-erro" style="display:none"></div>
     </div>`,
     `<button class="btn-ghost" id="btnCancelarSenha">Cancelar</button>
-     <button class="btn-primary" id="btnConfirmarSenha">Confirmar</button>`
+     <button class="btn-primary" id="btnConfirmarSenha">Confirmar</button>`,
   );
 
   // Focar no input
@@ -70,55 +73,70 @@ export function exigirSenhaCotacao(acaoAutorizada, tituloAcao = "Ação Protegid
     const input = document.getElementById("inputSenhaCotacao");
     const isPass = input.type === "password";
     input.type = isPass ? "text" : "password";
-    document.getElementById("iconSenhaVis").style.display = isPass ? "" : "none";
-    document.getElementById("iconSenhaHid").style.display = isPass ? "none" : "";
+    document.getElementById("iconSenhaVis").style.display = isPass
+      ? ""
+      : "none";
+    document.getElementById("iconSenhaHid").style.display = isPass
+      ? "none"
+      : "";
   });
 
   // Enter confirma
-  document.getElementById("inputSenhaCotacao")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") document.getElementById("btnConfirmarSenha")?.click();
-  });
+  document
+    .getElementById("inputSenhaCotacao")
+    ?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter")
+        document.getElementById("btnConfirmarSenha")?.click();
+    });
 
   document.getElementById("btnCancelarSenha")?.addEventListener("click", () => {
     window.fecharModal?.();
   });
 
-  document.getElementById("btnConfirmarSenha")?.addEventListener("click", async () => {
-    const senha   = (document.getElementById("inputSenhaCotacao")?.value || "").trim();
-    const erroEl  = document.getElementById("errSenhaCotacao");
-    const btnConf = document.getElementById("btnConfirmarSenha");
+  document
+    .getElementById("btnConfirmarSenha")
+    ?.addEventListener("click", async () => {
+      const senha = (
+        document.getElementById("inputSenhaCotacao")?.value || ""
+      ).trim();
+      const erroEl = document.getElementById("errSenhaCotacao");
+      const btnConf = document.getElementById("btnConfirmarSenha");
 
-    erroEl.style.display = "none";
+      erroEl.style.display = "none";
 
-    if (!senha) {
-      erroEl.textContent = "Informe a senha.";
-      erroEl.style.display = "block";
-      return;
-    }
+      if (!senha) {
+        erroEl.textContent = "Informe a senha.";
+        erroEl.style.display = "block";
+        return;
+      }
 
-    btnConf.disabled     = true;
-    btnConf.textContent  = "Verificando...";
+      btnConf.disabled = true;
+      btnConf.textContent = "Verificando...";
 
-    const resultado = await verificarSenhaCotacao(senha);
+      const resultado = await verificarSenhaCotacao(senha);
 
-    if (resultado.sucesso) {
-      _marcarSessao();
-      window.fecharModal?.();
-      acaoAutorizada();
-    } else if (resultado.semSenha) {
-      // Senha ainda não configurada — permite passar (admin ainda não configurou)
-      window.fecharModal?.();
-      window.mostrarToast?.("Atenção: nenhuma senha foi configurada. Configure em Administração → Senha Cotação.", "warning", 6000);
-      acaoAutorizada();
-    } else {
-      erroEl.textContent   = resultado.erro || "Senha incorreta.";
-      erroEl.style.display = "block";
-      btnConf.disabled     = false;
-      btnConf.textContent  = "Confirmar";
-      document.getElementById("inputSenhaCotacao").value = "";
-      document.getElementById("inputSenhaCotacao").focus();
-    }
-  });
+      if (resultado.sucesso) {
+        _marcarSessao();
+        window.fecharModal?.();
+        acaoAutorizada();
+      } else if (resultado.semSenha) {
+        // Senha ainda não configurada — permite passar (admin ainda não configurou)
+        window.fecharModal?.();
+        window.mostrarToast?.(
+          "Atenção: nenhuma senha foi configurada. Configure em Administração → Senha Cotação.",
+          "warning",
+          6000,
+        );
+        acaoAutorizada();
+      } else {
+        erroEl.textContent = resultado.erro || "Senha incorreta.";
+        erroEl.style.display = "block";
+        btnConf.disabled = false;
+        btnConf.textContent = "Confirmar";
+        document.getElementById("inputSenhaCotacao").value = "";
+        document.getElementById("inputSenhaCotacao").focus();
+      }
+    });
 }
 
 function escHtmlLocal(str) {

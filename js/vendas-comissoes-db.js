@@ -1,4 +1,8 @@
-import {salvarVendaPdv,prepararAjustePdv,gravarAjustePdv} from './pdv-db.js';
+import {
+  salvarVendaPdv,
+  prepararAjustePdv,
+  gravarAjustePdv,
+} from "./pdv-db.js";
 import {
   collection,
   doc,
@@ -50,7 +54,7 @@ function registroVenda(id, v, bps, regra, retroativa = false) {
   };
 }
 export async function salvarVendaComComissao(venda, id) {
-  if(venda.sessaoId) return salvarVendaPdv(venda,id);
+  if (venda.sessaoId) return salvarVendaPdv(venda, id);
   const vendaRef = ref("pf_vendas", id);
   return runTransaction(db, async (tx) => {
     const [existente, config, base] = await Promise.all([
@@ -285,7 +289,15 @@ export async function ajustarVenda(
         atualizadoPor: autor,
       });
     }
-    gravarAjustePdv(tx,sessaoPdv,anterior,{...nova,id},cs.exists()?cs.data():null,auditoria.id,motivo.trim());
+    gravarAjustePdv(
+      tx,
+      sessaoPdv,
+      anterior,
+      { ...nova, id },
+      cs.exists() ? cs.data() : null,
+      auditoria.id,
+      motivo.trim(),
+    );
     tx.set(auditoria, {
       tipo: "ajuste-venda",
       vendaId: id,

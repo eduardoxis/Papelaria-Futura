@@ -17,7 +17,8 @@ import {
 } from "./operacoes-banco.js";
 import { db, auth } from "./firebase-config.js";
 import { executarFirebaseComLimite } from "./firebase-limites.js";
-const runTransaction = (banco, acao, opcoes) => executarFirebaseComLimite(() => transacaoFirestore(banco, acao, opcoes));
+const runTransaction = (banco, acao, opcoes) =>
+  executarFirebaseComLimite(() => transacaoFirestore(banco, acao, opcoes));
 import {
   COL_COM,
   centavos,
@@ -48,7 +49,12 @@ const uid = () => {
 const ref = (c, id) => doc(db, c, id);
 const stamp = () => serverTimestamp();
 export async function configuracaoPdv() {
-  return memorizarResumo('configuracao-pdv','config',lerConfiguracaoPdv,300000);
+  return memorizarResumo(
+    "configuracao-pdv",
+    "config",
+    lerConfiguracaoPdv,
+    300000,
+  );
 }
 async function lerConfiguracaoPdv() {
   const s = await getDoc(ref("config", "pdv"));
@@ -87,28 +93,43 @@ export async function sessaoAtual() {
   uid();
   // Consulta o caixa compartilhado no servidor, sem confundir cache,
   // falha de leitura ou um controle antigo ausente com caixa fechado.
-  const sessoes = await executarFirebaseComLimite(() => getDocsFromServer(
-    query(
-      collection(db, "pf_caixa_sessoes"),
-      where("status", "==", "aberto"),
-      limit(2),
+  const sessoes = await executarFirebaseComLimite(() =>
+    getDocsFromServer(
+      query(
+        collection(db, "pf_caixa_sessoes"),
+        where("status", "==", "aberto"),
+        limit(2),
+      ),
     ),
-  ));
-  if (sessoes.size > 1 && sessoes.docs[0].data().caixaNumero === sessoes.docs[1].data().caixaNumero)
+  );
+  if (
+    sessoes.size > 1 &&
+    sessoes.docs[0].data().caixaNumero === sessoes.docs[1].data().caixaNumero
+  )
     throw Error(
       "Há mais de uma sessão aberta para o mesmo caixa. Peça ao administrador para conferir as sessões antes de continuar.",
     );
-  const ss = sessoes.docs.find(d=>d.data().operadorAberturaUid===uid()) || sessoes.docs.find(d=>d.data().caixaNumero==="CX-01") || sessoes.docs[0];
+  const ss =
+    sessoes.docs.find((d) => d.data().operadorAberturaUid === uid()) ||
+    sessoes.docs.find((d) => d.data().caixaNumero === "CX-01") ||
+    sessoes.docs[0];
   return ss
     ? { ...ss.data(), id: ss.id, legado: ss.data().versaoPdv !== 2 }
     : null;
 }
 export function acompanharCaixa(numero, sessaoId, aoMudar, aoErro) {
-  let anterior=sessaoId || null;
-  return onSnapshot(ref(COL_PDV.controle, numero || "CX-01"), snapshot=>{
-    const atual=snapshot.exists()?snapshot.data().sessaoId || null:null;
-    if(atual!==anterior){anterior=atual;aoMudar();}
-  },aoErro);
+  let anterior = sessaoId || null;
+  return onSnapshot(
+    ref(COL_PDV.controle, numero || "CX-01"),
+    (snapshot) => {
+      const atual = snapshot.exists() ? snapshot.data().sessaoId || null : null;
+      if (atual !== anterior) {
+        anterior = atual;
+        aoMudar();
+      }
+    },
+    aoErro,
+  );
 }
 export async function abrirSessaoPdv({ numero = "CX-01", inicial = 0, nome }) {
   const id = doc(collection(db, "pf_caixa_sessoes")).id,
@@ -160,10 +181,7 @@ export async function salvarVendaPdv(venda, id) {
       tx.get(ref("config", "pdv")),
     ]);
     if (ex.exists()) return vr;
-    if (
-      !snap.exists() ||
-      snap.data().status !== "aberto"
-    )
+    if (!snap.exists() || snap.data().status !== "aberto")
       throw Error("Abra um caixa autorizado antes de concluir a venda.");
     const s = snap.data(),
       total = centavos(venda.total),
@@ -351,10 +369,7 @@ export async function confirmarFechamento(id, revisao, contado, nome) {
         tx.get(ref("config", "pdv")),
       ]);
       if (f.exists()) return id;
-      if (
-        !s.exists() ||
-        s.data().status !== "aberto"
-      )
+      if (!s.exists() || s.data().status !== "aberto")
         throw Error("Sessão fechada ou não autorizada.");
       const sessao = s.data();
       if (sessao.revisao !== revisao)
@@ -393,7 +408,9 @@ export async function confirmarFechamento(id, revisao, contado, nome) {
         sessaoId: null,
         operadorUid: autor,
       });
-      tx.set(ref(COL_PDV.operadores, sessao.operadorAberturaUid), { sessaoId: null });
+      tx.set(ref(COL_PDV.operadores, sessao.operadorAberturaUid), {
+        sessaoId: null,
+      });
       return id;
     });
   } catch (erro) {
@@ -408,17 +425,20 @@ export async function buscarFechamento(id) {
   return { ...f.data(), id: f.id };
 }
 export async function listarNumerosCaixas() {
-  const numeros=[];
-  let cursor=null,mais=true;
-  while(mais){
-    const filtros=[limit(100)];
-    if(cursor)filtros.push(startAfter(cursor));
-    const snap=await getDocs(query(collection(db,COL_PDV.controle),...filtros));
-    numeros.push(...snap.docs.map(d=>d.id));
-    cursor=snap.docs.at(-1);
-    mais=snap.size===100;
+  const numeros = [];
+  let cursor = null,
+    mais = true;
+  while (mais) {
+    const filtros = [limit(100)];
+    if (cursor) filtros.push(startAfter(cursor));
+    const snap = await getDocs(
+      query(collection(db, COL_PDV.controle), ...filtros),
+    );
+    numeros.push(...snap.docs.map((d) => d.id));
+    cursor = snap.docs.at(-1);
+    mais = snap.size === 100;
   }
-  return numeros.sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  return numeros.sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
 }
 export async function buscarVenda(id) {
   const f = await getDoc(ref("pf_vendas", id));

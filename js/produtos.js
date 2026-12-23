@@ -2,9 +2,20 @@
 // produtos.js — Módulo Produtos / Estoque — Papelaria Futura
 // ============================================================
 import {
-  collection, doc, addDoc, getDoc, getDocs,
-  updateDoc, deleteDoc, query, orderBy, limit,
-  serverTimestamp, Timestamp, where, writeBatch
+  collection,
+  doc,
+  addDoc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  orderBy,
+  limit,
+  serverTimestamp,
+  Timestamp,
+  where,
+  writeBatch,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { formatarMoeda, formatarData, exportarExcel } from "./database.js";
@@ -17,54 +28,78 @@ const COL_HIST = "pf_estoque_historico";
 const COL_CUSTO_HIST = "pf_custo_historico";
 
 // Grava uma linha no histórico de movimentações de estoque
-async function gravarMovimentacao({ produtoId, nomeProduto, tipo, qtdAntes, qtdDepois, motivo, operador }) {
+async function gravarMovimentacao({
+  produtoId,
+  nomeProduto,
+  tipo,
+  qtdAntes,
+  qtdDepois,
+  motivo,
+  operador,
+}) {
   try {
     await addDoc(collection(db, COL_HIST), {
-      produtoId, nomeProduto,
-      tipo,            // "entrada" | "saida" | "inventario" | "venda" | "importacao"
-      qtdAntes:  qtdAntes  ?? 0,
+      produtoId,
+      nomeProduto,
+      tipo, // "entrada" | "saida" | "inventario" | "venda" | "importacao"
+      qtdAntes: qtdAntes ?? 0,
       qtdDepois: qtdDepois ?? 0,
-      delta:    (qtdDepois ?? 0) - (qtdAntes ?? 0),
-      motivo:    motivo   || "",
-      operador:  operador || "—",
-      criadoEm:  serverTimestamp()
+      delta: (qtdDepois ?? 0) - (qtdAntes ?? 0),
+      motivo: motivo || "",
+      operador: operador || "—",
+      criadoEm: serverTimestamp(),
     });
-  } catch (err) { console.error("Erro ao gravar movimentação:", err); }
+  } catch (err) {
+    console.error("Erro ao gravar movimentação:", err);
+  }
 }
 
 // ── Histórico de preço de custo ──────────────────────────────
-async function gravarHistoricoCusto({ produtoId, nomeProduto, custoAntes, custoDepois, precoVenda, motivo, operador }) {
+async function gravarHistoricoCusto({
+  produtoId,
+  nomeProduto,
+  custoAntes,
+  custoDepois,
+  precoVenda,
+  motivo,
+  operador,
+}) {
   try {
     await addDoc(collection(db, COL_CUSTO_HIST), {
-      produtoId, nomeProduto,
-      custoAntes:  custoAntes  ?? 0,
+      produtoId,
+      nomeProduto,
+      custoAntes: custoAntes ?? 0,
       custoDepois: custoDepois ?? 0,
-      precoVenda:  precoVenda  ?? 0,
-      motivo:      motivo || "Alteração manual",
-      operador:    operador || "—",
-      criadoEm:    serverTimestamp()
+      precoVenda: precoVenda ?? 0,
+      motivo: motivo || "Alteração manual",
+      operador: operador || "—",
+      criadoEm: serverTimestamp(),
     });
-  } catch (err) { console.error("Erro ao gravar histórico de custo:", err); }
+  } catch (err) {
+    console.error("Erro ao gravar histórico de custo:", err);
+  }
 }
 
 // ── Margem de lucro ───────────────────────────────────────────
 function calcularMargem(preco, custo) {
-  const p = preco || 0, c = custo || 0;
+  const p = preco || 0,
+    c = custo || 0;
   const margemReais = p - c;
   const margemPct = p > 0 ? (margemReais / p) * 100 : 0;
   return { margemReais, margemPct };
 }
 
 function corMargem(pct) {
-  if (pct < 10)  return { cor: "#991B1B", bg: "#FEE2E2" }; // vermelho — margem apertada/negativa
-  if (pct < 30)  return { cor: "#92400E", bg: "#FEF3C7" }; // amarelo — atenção
-  return { cor: "#065F46", bg: "#D1FAE5" };                 // verde — saudável
+  if (pct < 10) return { cor: "#991B1B", bg: "#FEE2E2" }; // vermelho — margem apertada/negativa
+  if (pct < 30) return { cor: "#92400E", bg: "#FEF3C7" }; // amarelo — atenção
+  return { cor: "#065F46", bg: "#D1FAE5" }; // verde — saudável
 }
 
 // ── Código de barras (EAN-13 de uso interno, prefixo 2xx) ─────
 function calcularDigitoVerificadorEAN13(doze) {
   let soma = 0;
-  for (let i = 0; i < 12; i++) soma += parseInt(doze[i], 10) * (i % 2 === 0 ? 1 : 3);
+  for (let i = 0; i < 12; i++)
+    soma += parseInt(doze[i], 10) * (i % 2 === 0 ? 1 : 3);
   const resto = soma % 10;
   return resto === 0 ? 0 : 10 - resto;
 }
@@ -72,7 +107,8 @@ function calcularDigitoVerificadorEAN13(doze) {
 function gerarCodigoEAN13(seed) {
   const str = String(seed || "") + Date.now() + Math.random();
   let hash = 0;
-  for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  for (let i = 0; i < str.length; i++)
+    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
   const onze = String(hash).padStart(11, "0").slice(-11);
   const doze = "2" + onze; // prefixo 2 = faixa reservada para uso interno (não-GS1)
   const dv = calcularDigitoVerificadorEAN13(doze);
@@ -98,10 +134,16 @@ function redimensionarImagem(file, maxLado = 200, qualidade = 0.82) {
       img.onerror = () => reject(new Error("Arquivo não é uma imagem válida"));
       img.onload = () => {
         let { width, height } = img;
-        if (width > height && width > maxLado) { height = Math.round(height * (maxLado / width)); width = maxLado; }
-        else if (height > maxLado) { width = Math.round(width * (maxLado / height)); height = maxLado; }
+        if (width > height && width > maxLado) {
+          height = Math.round(height * (maxLado / width));
+          width = maxLado;
+        } else if (height > maxLado) {
+          width = Math.round(width * (maxLado / height));
+          height = maxLado;
+        }
         const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
+        canvas.width = width;
+        canvas.height = height;
         canvas.getContext("2d").drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL("image/jpeg", qualidade));
       };
@@ -127,12 +169,16 @@ function ligarUploadFoto(fotoExistente) {
   _fotoAtual = fotoExistente || null;
   renderFotoPreview(_fotoAtual);
 
-  document.getElementById("btnEscolherFoto").onclick = () => document.getElementById("mProdFotoInput").click();
+  document.getElementById("btnEscolherFoto").onclick = () =>
+    document.getElementById("mProdFotoInput").click();
   document.getElementById("mProdFotoInput").onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) { window.mostrarToast("Selecione um arquivo de imagem.", "error"); return; }
+    if (!file.type.startsWith("image/")) {
+      window.mostrarToast("Selecione um arquivo de imagem.", "error");
+      return;
+    }
     try {
       _fotoAtual = await redimensionarImagem(file);
       renderFotoPreview(_fotoAtual);
@@ -153,11 +199,15 @@ function statusValidade(val) {
   const d = val?.toDate?.() || new Date(val);
   if (isNaN(d)) return { label: "Sem validade", cor: "#6B7280", bg: "#F3F4F6" };
   d.setHours(0, 0, 0, 0);
-  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
   const dias = Math.round((d - hoje) / 86400000);
-  if (dias < 0)   return { label: "Vencido",          cor: "#991B1B", bg: "#FEE2E2", dias };
-  if (dias <= 7)  return { label: `Vence em ${dias}d`, cor: "#991B1B", bg: "#FEE2E2", dias };
-  if (dias <= 30) return { label: `Vence em ${dias}d`, cor: "#92400E", bg: "#FEF3C7", dias };
+  if (dias < 0)
+    return { label: "Vencido", cor: "#991B1B", bg: "#FEE2E2", dias };
+  if (dias <= 7)
+    return { label: `Vence em ${dias}d`, cor: "#991B1B", bg: "#FEE2E2", dias };
+  if (dias <= 30)
+    return { label: `Vence em ${dias}d`, cor: "#92400E", bg: "#FEF3C7", dias };
   return { label: "Em dia", cor: "#065F46", bg: "#D1FAE5", dias };
 }
 
@@ -169,26 +219,39 @@ export function iniciarProdutos(usuario, dadosUsuario) {
     if (e.detail.page === "estoque") carregarProdutosPage();
   });
 
-  document.getElementById("btnNovoProduto")?.addEventListener("click", abrirModalNovoProduto);
-  document.getElementById("btnGerenciarMarcas")?.addEventListener("click", abrirGerenciadorMarcas);
+  document
+    .getElementById("btnNovoProduto")
+    ?.addEventListener("click", abrirModalNovoProduto);
+  document
+    .getElementById("btnGerenciarMarcas")
+    ?.addEventListener("click", abrirGerenciadorMarcas);
 
-  document.getElementById("btnBuscarProdutos")?.addEventListener("click", () => {
-    const t = document.getElementById("filtroBuscaProdutos").value.trim();
-    const c = document.getElementById("filtroCatProdutos").value;
-    carregarListaProdutos(t, c);
-  });
+  document
+    .getElementById("btnBuscarProdutos")
+    ?.addEventListener("click", () => {
+      const t = document.getElementById("filtroBuscaProdutos").value.trim();
+      const c = document.getElementById("filtroCatProdutos").value;
+      carregarListaProdutos(t, c);
+    });
 
-  document.getElementById("btnLimparBuscaProdutos")?.addEventListener("click", () => {
-    document.getElementById("filtroBuscaProdutos").value = "";
-    document.getElementById("filtroCatProdutos").value = "todos";
-    carregarListaProdutos();
-  });
+  document
+    .getElementById("btnLimparBuscaProdutos")
+    ?.addEventListener("click", () => {
+      document.getElementById("filtroBuscaProdutos").value = "";
+      document.getElementById("filtroCatProdutos").value = "todos";
+      carregarListaProdutos();
+    });
 
-  document.getElementById("filtroBuscaProdutos")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      carregarListaProdutos(e.target.value.trim(), document.getElementById("filtroCatProdutos").value);
-    }
-  });
+  document
+    .getElementById("filtroBuscaProdutos")
+    ?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        carregarListaProdutos(
+          e.target.value.trim(),
+          document.getElementById("filtroCatProdutos").value,
+        );
+      }
+    });
 
   document.getElementById("tbodyProdutos")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-action]");
@@ -202,56 +265,90 @@ export function iniciarProdutos(usuario, dadosUsuario) {
     if (action === "codigo-barras") abrirModalCodigoBarras(id);
   });
 
-  document.getElementById("btnExportarProdutos")?.addEventListener("click", exportarProdutos);
+  document
+    .getElementById("btnExportarProdutos")
+    ?.addEventListener("click", exportarProdutos);
 
-  document.getElementById("btnExcluirTodosProdutos")?.addEventListener("click", confirmarExcluirTodosProdutos);
+  document
+    .getElementById("btnExcluirTodosProdutos")
+    ?.addEventListener("click", confirmarExcluirTodosProdutos);
 
-  document.getElementById("btnProdPaginaAnterior")?.addEventListener("click", () => {
-    if (_paginaAtual > 1) { _paginaAtual--; renderPaginaProdutos(); }
-  });
-  document.getElementById("btnProdPaginaProxima")?.addEventListener("click", () => {
-    const totalPaginas = Math.max(1, Math.ceil(_produtosFiltrados.length / ITENS_POR_PAGINA));
-    if (_paginaAtual < totalPaginas) { _paginaAtual++; renderPaginaProdutos(); }
-  });
+  document
+    .getElementById("btnProdPaginaAnterior")
+    ?.addEventListener("click", () => {
+      if (_paginaAtual > 1) {
+        _paginaAtual--;
+        renderPaginaProdutos();
+      }
+    });
+  document
+    .getElementById("btnProdPaginaProxima")
+    ?.addEventListener("click", () => {
+      const totalPaginas = Math.max(
+        1,
+        Math.ceil(_produtosFiltrados.length / ITENS_POR_PAGINA),
+      );
+      if (_paginaAtual < totalPaginas) {
+        _paginaAtual++;
+        renderPaginaProdutos();
+      }
+    });
 
-  document.getElementById("btnHistoricoGeralEstoque")?.addEventListener("click", abrirHistoricoGeralEstoque);
+  document
+    .getElementById("btnHistoricoGeralEstoque")
+    ?.addEventListener("click", abrirHistoricoGeralEstoque);
 
-  document.getElementById("btnImportarProdutos")?.addEventListener("click", () => {
-    document.getElementById("inputImportarProdutos")?.click();
-  });
-  document.getElementById("inputImportarProdutos")?.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (file) importarProdutos(file);
-  });
+  document
+    .getElementById("btnImportarProdutos")
+    ?.addEventListener("click", () => {
+      document.getElementById("inputImportarProdutos")?.click();
+    });
+  document
+    .getElementById("inputImportarProdutos")
+    ?.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (file) importarProdutos(file);
+    });
 }
 
 const paginasProdutos = criarPaginador();
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 async function carregarProdutosPage() {
   await Promise.all([carregarListaProdutos(), carregarMarcas()]);
-  const alvo = document.getElementById('tbodyProdutos');
-  if (!document.getElementById('btnResumoEstoque')) {
-    const botao = document.createElement('button');
-    botao.id = 'btnResumoEstoque'; botao.className = 'btn-secondary';
-    botao.textContent = 'Calcular indicadores completos do estoque';
+  const alvo = document.getElementById("tbodyProdutos");
+  if (!document.getElementById("btnResumoEstoque")) {
+    const botao = document.createElement("button");
+    botao.id = "btnResumoEstoque";
+    botao.className = "btn-secondary";
+    botao.textContent = "Calcular indicadores completos do estoque";
     botao.onclick = atualizarIndicadoresProdutos;
-    alvo.closest('table').parentElement.before(botao);
-    for (const id of ['indTotalProdutos','indTotalEstoque','indValorInventario','indAbaixoMinimo']) {
-      const el = document.getElementById(id); if(el) el.textContent = '—';
+    alvo.closest("table").parentElement.before(botao);
+    for (const id of [
+      "indTotalProdutos",
+      "indTotalEstoque",
+      "indValorInventario",
+      "indAbaixoMinimo",
+    ]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "—";
     }
   }
 }
 
 async function carregarMarcas() {
   try {
-    const snap = await getDocs(query(collection(db, COL_MARCAS), orderBy("nome")));
-    _marcas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const snap = await getDocs(
+      query(collection(db, COL_MARCAS), orderBy("nome")),
+    );
+    _marcas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   } catch (err) {
     console.error("Erro ao carregar marcas:", err);
     _marcas = [];
   }
-  window.dispatchEvent(new CustomEvent("marcasAtualizadas", { detail: _marcas }));
+  window.dispatchEvent(
+    new CustomEvent("marcasAtualizadas", { detail: _marcas }),
+  );
   return _marcas;
 }
 
@@ -259,7 +356,7 @@ function campoMarcaHtml(idLista, valor = "") {
   return `<div>
     <label class="field-label">Marca</label>
     <input type="text" id="mProdMarca" class="field-input--plain" value="${escHtml(valor)}" list="${idLista}" placeholder="Selecione ou digite uma marca" autocomplete="off" />
-    <datalist id="${idLista}">${_marcas.map(m => `<option value="${escHtml(m.nome)}"></option>`).join("")}</datalist>
+    <datalist id="${idLista}">${_marcas.map((m) => `<option value="${escHtml(m.nome)}"></option>`).join("")}</datalist>
   </div>`;
 }
 
@@ -278,86 +375,143 @@ async function abrirGerenciadorMarcas() {
         <span style="font-size:12px;color:var(--gray-500)">Aceita uma lista de nomes ou objetos com o campo <code>nome</code>.</span>
       </div>
       <div id="listaMarcasGerenciar" style="margin-top:14px;max-height:320px;overflow:auto">
-        ${_marcas.length ? _marcas.map(m => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--gray-100)"><span style="flex:1">${escHtml(m.nome)}</span><button class="btn-ghost btnEditarMarca" data-id="${m.id}" data-nome="${escHtml(m.nome)}" type="button">Editar</button><button class="btn-ghost btnExcluirMarca" data-id="${m.id}" type="button" style="color:#B91C1C">Excluir</button></div>`).join("") : `<p class="empty-cell">Nenhuma marca cadastrada.</p>`}
+        ${_marcas.length ? _marcas.map((m) => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--gray-100)"><span style="flex:1">${escHtml(m.nome)}</span><button class="btn-ghost btnEditarMarca" data-id="${m.id}" data-nome="${escHtml(m.nome)}" type="button">Editar</button><button class="btn-ghost btnExcluirMarca" data-id="${m.id}" type="button" style="color:#B91C1C">Excluir</button></div>`).join("") : `<p class="empty-cell">Nenhuma marca cadastrada.</p>`}
       </div>
     </div>`;
   const ligarEventos = () => {
-    document.getElementById("btnAdicionarMarca")?.addEventListener("click", async () => {
-      const input = document.getElementById("inputNovaMarca");
-      const nome = input?.value.trim();
-      if (!nome) return;
-      if (_marcas.some(m => m.nome.toLowerCase() === nome.toLowerCase())) {
-        window.mostrarToast?.("Essa marca já está cadastrada.", "warning");
-        return;
-      }
-      await addDoc(collection(db, COL_MARCAS), { nome, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
-      await carregarMarcas();
-      atualizarModalMarcas(render, ligarEventos);
-    });
-    document.getElementById("btnImportarMarcasJson")?.addEventListener("click", () => {
-      document.getElementById("inputImportarMarcasJson")?.click();
-    });
-    document.getElementById("inputImportarMarcasJson")?.addEventListener("change", async (e) => {
-      const arquivo = e.target.files?.[0];
-      e.target.value = "";
-      if (!arquivo) return;
-      let bruto;
-      try { bruto = JSON.parse(await arquivo.text()); }
-      catch { window.mostrarToast?.("Arquivo JSON inválido.", "error"); return; }
-      const lista = Array.isArray(bruto) ? bruto : bruto?.marcas;
-      if (!Array.isArray(lista)) { window.mostrarToast?.("Use uma lista de marcas no JSON.", "error"); return; }
-      const existentes = new Set(_marcas.map(m => m.nome.toLocaleLowerCase("pt-BR")));
-      const candidatos = new Map();
-      lista
-        .map(item => typeof item === "string" ? item : item?.nome)
-        .map(nome => String(nome || "").trim())
-        .forEach(nome => {
-          const chave = nome.toLocaleLowerCase("pt-BR");
-          if (nome && !existentes.has(chave) && !candidatos.has(chave)) candidatos.set(chave, nome);
-        });
-      const nomes = [...candidatos.values()];
-      if (!nomes.length) { window.mostrarToast?.("Nenhuma marca nova foi encontrada.", "warning"); return; }
-      const btn = document.getElementById("btnImportarMarcasJson");
-      btn.disabled = true; btn.textContent = "Importando...";
-      try {
-        // O Firestore aceita até 500 operações por lote.
-        for (let inicio = 0; inicio < nomes.length; inicio += 450) {
-          const lote = writeBatch(db);
-          nomes.slice(inicio, inicio + 450).forEach(nome => {
-            lote.set(doc(collection(db, COL_MARCAS)), { nome, criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
-          });
-          await lote.commit();
+    document
+      .getElementById("btnAdicionarMarca")
+      ?.addEventListener("click", async () => {
+        const input = document.getElementById("inputNovaMarca");
+        const nome = input?.value.trim();
+        if (!nome) return;
+        if (_marcas.some((m) => m.nome.toLowerCase() === nome.toLowerCase())) {
+          window.mostrarToast?.("Essa marca já está cadastrada.", "warning");
+          return;
         }
+        await addDoc(collection(db, COL_MARCAS), {
+          nome,
+          criadoEm: serverTimestamp(),
+          atualizadoEm: serverTimestamp(),
+        });
         await carregarMarcas();
         atualizarModalMarcas(render, ligarEventos);
-        window.mostrarToast?.(`${nomes.length} marca(s) importada(s).`, "success");
-      } catch (erro) {
-        console.error(erro);
-        window.mostrarToast?.("Não foi possível importar as marcas.", "error");
-        btn.disabled = false; btn.textContent = "Importar JSON";
-      }
-    });
-    document.querySelectorAll(".btnEditarMarca").forEach(btn => btn.addEventListener("click", async () => {
-      const nome = prompt("Nome da marca:", btn.dataset.nome || "");
-      if (nome === null || !nome.trim()) return;
-      await updateDoc(doc(db, COL_MARCAS, btn.dataset.id), { nome: nome.trim(), atualizadoEm: serverTimestamp() });
-      await carregarMarcas();
-      atualizarModalMarcas(render, ligarEventos);
-    }));
-    document.querySelectorAll(".btnExcluirMarca").forEach(btn => btn.addEventListener("click", async () => {
-      if (!confirm("Remover esta marca da lista de sugestões? Produtos já cadastrados não serão alterados.")) return;
-      await deleteDoc(doc(db, COL_MARCAS, btn.dataset.id));
-      await carregarMarcas();
-      atualizarModalMarcas(render, ligarEventos);
-    }));
+      });
+    document
+      .getElementById("btnImportarMarcasJson")
+      ?.addEventListener("click", () => {
+        document.getElementById("inputImportarMarcasJson")?.click();
+      });
+    document
+      .getElementById("inputImportarMarcasJson")
+      ?.addEventListener("change", async (e) => {
+        const arquivo = e.target.files?.[0];
+        e.target.value = "";
+        if (!arquivo) return;
+        let bruto;
+        try {
+          bruto = JSON.parse(await arquivo.text());
+        } catch {
+          window.mostrarToast?.("Arquivo JSON inválido.", "error");
+          return;
+        }
+        const lista = Array.isArray(bruto) ? bruto : bruto?.marcas;
+        if (!Array.isArray(lista)) {
+          window.mostrarToast?.("Use uma lista de marcas no JSON.", "error");
+          return;
+        }
+        const existentes = new Set(
+          _marcas.map((m) => m.nome.toLocaleLowerCase("pt-BR")),
+        );
+        const candidatos = new Map();
+        lista
+          .map((item) => (typeof item === "string" ? item : item?.nome))
+          .map((nome) => String(nome || "").trim())
+          .forEach((nome) => {
+            const chave = nome.toLocaleLowerCase("pt-BR");
+            if (nome && !existentes.has(chave) && !candidatos.has(chave))
+              candidatos.set(chave, nome);
+          });
+        const nomes = [...candidatos.values()];
+        if (!nomes.length) {
+          window.mostrarToast?.(
+            "Nenhuma marca nova foi encontrada.",
+            "warning",
+          );
+          return;
+        }
+        const btn = document.getElementById("btnImportarMarcasJson");
+        btn.disabled = true;
+        btn.textContent = "Importando...";
+        try {
+          // O Firestore aceita até 500 operações por lote.
+          for (let inicio = 0; inicio < nomes.length; inicio += 450) {
+            const lote = writeBatch(db);
+            nomes.slice(inicio, inicio + 450).forEach((nome) => {
+              lote.set(doc(collection(db, COL_MARCAS)), {
+                nome,
+                criadoEm: serverTimestamp(),
+                atualizadoEm: serverTimestamp(),
+              });
+            });
+            await lote.commit();
+          }
+          await carregarMarcas();
+          atualizarModalMarcas(render, ligarEventos);
+          window.mostrarToast?.(
+            `${nomes.length} marca(s) importada(s).`,
+            "success",
+          );
+        } catch (erro) {
+          console.error(erro);
+          window.mostrarToast?.(
+            "Não foi possível importar as marcas.",
+            "error",
+          );
+          btn.disabled = false;
+          btn.textContent = "Importar JSON";
+        }
+      });
+    document.querySelectorAll(".btnEditarMarca").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const nome = prompt("Nome da marca:", btn.dataset.nome || "");
+        if (nome === null || !nome.trim()) return;
+        await updateDoc(doc(db, COL_MARCAS, btn.dataset.id), {
+          nome: nome.trim(),
+          atualizadoEm: serverTimestamp(),
+        });
+        await carregarMarcas();
+        atualizarModalMarcas(render, ligarEventos);
+      }),
+    );
+    document.querySelectorAll(".btnExcluirMarca").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        if (
+          !confirm(
+            "Remover esta marca da lista de sugestões? Produtos já cadastrados não serão alterados.",
+          )
+        )
+          return;
+        await deleteDoc(doc(db, COL_MARCAS, btn.dataset.id));
+        await carregarMarcas();
+        atualizarModalMarcas(render, ligarEventos);
+      }),
+    );
   };
-  window.abrirModal("Gerenciar marcas", render(), `<button class="btn-ghost" onclick="window.fecharModal()">Fechar</button>`);
+  window.abrirModal(
+    "Gerenciar marcas",
+    render(),
+    `<button class="btn-ghost" onclick="window.fecharModal()">Fechar</button>`,
+  );
   ligarEventos();
 }
 
 function atualizarModalMarcas(render, ligarEventos) {
   const conteudo = document.querySelector(".modal-body");
-  if (!conteudo) { window.fecharModal?.(); return; }
+  if (!conteudo) {
+    window.fecharModal?.();
+    return;
+  }
   conteudo.innerHTML = render();
   ligarEventos();
 }
@@ -365,20 +519,31 @@ function atualizarModalMarcas(render, ligarEventos) {
 async function atualizarIndicadoresProdutos() {
   try {
     const snap = await getDocs(collection(db, COL));
-    let totalProdutos = 0, totalEstoque = 0, valorInventario = 0, abaixoMinimo = 0;
-    snap.forEach(d => {
+    let totalProdutos = 0,
+      totalEstoque = 0,
+      valorInventario = 0,
+      abaixoMinimo = 0;
+    snap.forEach((d) => {
       const p = d.data();
       totalProdutos++;
       totalEstoque += p.estoque || 0;
       valorInventario += (p.preco || 0) * (p.estoque || 0);
-      if ((p.estoqueMinimo || 0) > 0 && (p.estoque || 0) <= (p.estoqueMinimo || 0)) abaixoMinimo++;
+      if (
+        (p.estoqueMinimo || 0) > 0 &&
+        (p.estoque || 0) <= (p.estoqueMinimo || 0)
+      )
+        abaixoMinimo++;
     });
-    const el = id => document.getElementById(id);
-    if (el("indTotalProdutos"))   el("indTotalProdutos").textContent   = totalProdutos;
-    if (el("indTotalEstoque"))    el("indTotalEstoque").textContent    = totalEstoque;
-    if (el("indValorInventario")) el("indValorInventario").textContent = formatarMoeda(valorInventario);
-    if (el("indAbaixoMinimo"))    el("indAbaixoMinimo").textContent    = abaixoMinimo;
-  } catch (err) { console.error(err); }
+    const el = (id) => document.getElementById(id);
+    if (el("indTotalProdutos"))
+      el("indTotalProdutos").textContent = totalProdutos;
+    if (el("indTotalEstoque")) el("indTotalEstoque").textContent = totalEstoque;
+    if (el("indValorInventario"))
+      el("indValorInventario").textContent = formatarMoeda(valorInventario);
+    if (el("indAbaixoMinimo")) el("indAbaixoMinimo").textContent = abaixoMinimo;
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 let consultaListaProdutos = 0;
@@ -387,14 +552,25 @@ async function carregarListaProdutos(busca = "", categoria = "todos") {
   const tbody = document.getElementById("tbodyProdutos");
   if (!tbody) return;
   const revisao = ++consultaListaProdutos;
-  const concluirLoading = startListLoading(tbody.closest(".table-wrap"), "Carregando produtos");
+  const concluirLoading = startListLoading(
+    tbody.closest(".table-wrap"),
+    "Carregando produtos",
+  );
   document.getElementById("prodPaginacao").hidden = true;
 
   try {
     const t = busca.toLowerCase();
-    const consulta = query(collection(db, COL),orderBy('nome'));
-    const estado = await paginasProdutos.iniciar(consulta, p => (categoria === 'todos' || p.categoria === categoria) && (!t || p.nome?.toLowerCase().includes(t) || p.codigo?.toLowerCase().includes(t)));
-    if (revisao === consultaListaProdutos) mostrarPaginaProdutos(estado, busca, categoria);
+    const consulta = query(collection(db, COL), orderBy("nome"));
+    const estado = await paginasProdutos.iniciar(
+      consulta,
+      (p) =>
+        (categoria === "todos" || p.categoria === categoria) &&
+        (!t ||
+          p.nome?.toLowerCase().includes(t) ||
+          p.codigo?.toLowerCase().includes(t)),
+    );
+    if (revisao === consultaListaProdutos)
+      mostrarPaginaProdutos(estado, busca, categoria);
   } catch (err) {
     if (revisao !== consultaListaProdutos) return;
     console.error(err);
@@ -404,24 +580,33 @@ async function carregarListaProdutos(busca = "", categoria = "todos") {
   }
 }
 
-function mostrarPaginaProdutos(estado, busca = '', categoria = 'todos') {
-  _produtosFiltrados = estado.itens; _paginaAtual = 1;
+function mostrarPaginaProdutos(estado, busca = "", categoria = "todos") {
+  _produtosFiltrados = estado.itens;
+  _paginaAtual = 1;
   renderPaginaProdutos();
-  document.getElementById('prodPaginacao').hidden = true;
-  montarPaginacao(document.getElementById('tbodyProdutos'), estado, async delta => {
-    if (!delta) return carregarListaProdutos(busca, categoria);
-    const revisao = consultaListaProdutos;
-    const tabela = document.getElementById("tabelaProdutos").closest(".table-wrap");
-    const concluirLoading = delta > 0 ? startListLoading(tabela, "Carregando produtos") : null;
-    try {
-      const pagina = await paginasProdutos.mover(delta);
-      if (revisao === consultaListaProdutos) mostrarPaginaProdutos(pagina, busca, categoria);
-    } catch (erro) {
-      if (revisao === consultaListaProdutos) throw erro;
-    } finally {
-      await concluirLoading?.();
-    }
-  });
+  document.getElementById("prodPaginacao").hidden = true;
+  montarPaginacao(
+    document.getElementById("tbodyProdutos"),
+    estado,
+    async (delta) => {
+      if (!delta) return carregarListaProdutos(busca, categoria);
+      const revisao = consultaListaProdutos;
+      const tabela = document
+        .getElementById("tabelaProdutos")
+        .closest(".table-wrap");
+      const concluirLoading =
+        delta > 0 ? startListLoading(tabela, "Carregando produtos") : null;
+      try {
+        const pagina = await paginasProdutos.mover(delta);
+        if (revisao === consultaListaProdutos)
+          mostrarPaginaProdutos(pagina, busca, categoria);
+      } catch (erro) {
+        if (revisao === consultaListaProdutos) throw erro;
+      } finally {
+        await concluirLoading?.();
+      }
+    },
+  );
 }
 
 // Renderiza apenas a página atual (fatia de até ITENS_POR_PAGINA produtos),
@@ -453,11 +638,12 @@ function renderPaginaProdutos() {
   paginacao.hidden = false;
   document.getElementById("prodPaginacaoInfo").textContent =
     `Mostrando ${inicio + 1}–${fim} de ${total} produto(s)`;
-  document.getElementById("prodPaginacaoPagina").textContent = `Página ${_paginaAtual} de ${totalPaginas}`;
+  document.getElementById("prodPaginacaoPagina").textContent =
+    `Página ${_paginaAtual} de ${totalPaginas}`;
   const btnAnterior = document.getElementById("btnProdPaginaAnterior");
-  const btnProxima  = document.getElementById("btnProdPaginaProxima");
+  const btnProxima = document.getElementById("btnProdPaginaProxima");
   btnAnterior.disabled = _paginaAtual <= 1;
-  btnProxima.disabled  = _paginaAtual >= totalPaginas;
+  btnProxima.disabled = _paginaAtual >= totalPaginas;
 }
 
 function linhaProdutoHtml(p) {
@@ -470,9 +656,10 @@ function linhaProdutoHtml(p) {
   const sv = statusValidade(p.dataValidade);
   const { margemReais, margemPct } = calcularMargem(p.preco, p.precoCusto);
   const cm = corMargem(margemPct);
-  const margemHtml = (p.precoCusto || 0) > 0
-    ? `<span title="${formatarMoeda(margemReais)} por unidade" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:var(--text-xs);font-weight:600;white-space:nowrap;background:${cm.bg};color:${cm.cor}">${margemPct.toFixed(0)}%</span>`
-    : `<span style="color:var(--gray-400);font-size:var(--text-xs)">—</span>`;
+  const margemHtml =
+    (p.precoCusto || 0) > 0
+      ? `<span title="${formatarMoeda(margemReais)} por unidade" style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:var(--text-xs);font-weight:600;white-space:nowrap;background:${cm.bg};color:${cm.cor}">${margemPct.toFixed(0)}%</span>`
+      : `<span style="color:var(--gray-400);font-size:var(--text-xs)">—</span>`;
 
   return `<tr>
     <td><span style="font-size:0.7rem;color:var(--gray-400);font-family:monospace">${escHtml(p.codigo || "—")}</span></td>
@@ -613,11 +800,14 @@ function abrirModalNovoProduto() {
     <button class="btn-primary" id="btnSalvarProduto">Salvar Produto</button>`;
 
   window.abrirModal("Novo Produto", body, footer);
-  document.getElementById("btnCancelarModalProd").onclick = () => window.fecharModal();
+  document.getElementById("btnCancelarModalProd").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnSalvarProduto").onclick = salvarNovoProduto;
   document.getElementById("btnGerarCodBarras").onclick = () => {
-    const nomeAtual = document.getElementById("mProdNome").value.trim() || "produto";
-    document.getElementById("mProdCodBarras").value = gerarCodigoEAN13(nomeAtual);
+    const nomeAtual =
+      document.getElementById("mProdNome").value.trim() || "produto";
+    document.getElementById("mProdCodBarras").value =
+      gerarCodigoEAN13(nomeAtual);
   };
   document.getElementById("mProdNome").focus();
   ligarUploadFoto(null);
@@ -625,41 +815,58 @@ function abrirModalNovoProduto() {
 
 async function salvarNovoProduto() {
   const nome = document.getElementById("mProdNome").value.trim();
-  if (!nome) { window.mostrarToast("Informe o nome do produto.", "error"); return; }
+  if (!nome) {
+    window.mostrarToast("Informe o nome do produto.", "error");
+    return;
+  }
 
   const preco = parseFloat(document.getElementById("mProdPreco").value);
-  if (!preco || preco < 0) { window.mostrarToast("Informe um preço de venda válido.", "error"); return; }
+  if (!preco || preco < 0) {
+    window.mostrarToast("Informe um preço de venda válido.", "error");
+    return;
+  }
 
   const btn = document.getElementById("btnSalvarProduto");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
-    const precoCusto = parseFloat(document.getElementById("mProdCusto").value) || 0;
+    const precoCusto =
+      parseFloat(document.getElementById("mProdCusto").value) || 0;
     const novoRef = await addDoc(collection(db, COL), {
       nome,
-      foto:          _fotoAtual || null,
-      codigo:        document.getElementById("mProdCodigo").value.trim(),
-      codigoBarras:  document.getElementById("mProdCodBarras").value.trim(),
-      categoria:     document.getElementById("mProdCategoria").value.trim(),
-      marca:         document.getElementById("mProdMarca").value.trim(),
+      foto: _fotoAtual || null,
+      codigo: document.getElementById("mProdCodigo").value.trim(),
+      codigoBarras: document.getElementById("mProdCodBarras").value.trim(),
+      categoria: document.getElementById("mProdCategoria").value.trim(),
+      marca: document.getElementById("mProdMarca").value.trim(),
       preco,
       precoCusto,
-      unidade:       document.getElementById("mProdUnidade").value,
-      estoque:       parseInt(document.getElementById("mProdEstoque").value) || 0,
-      estoqueMinimo: parseInt(document.getElementById("mProdEstoqueMin").value) || 0,
-      dataValidade:  document.getElementById("mProdValidade").value
-        ? Timestamp.fromDate(new Date(document.getElementById("mProdValidade").value + "T00:00:00"))
+      unidade: document.getElementById("mProdUnidade").value,
+      estoque: parseInt(document.getElementById("mProdEstoque").value) || 0,
+      estoqueMinimo:
+        parseInt(document.getElementById("mProdEstoqueMin").value) || 0,
+      dataValidade: document.getElementById("mProdValidade").value
+        ? Timestamp.fromDate(
+            new Date(
+              document.getElementById("mProdValidade").value + "T00:00:00",
+            ),
+          )
         : null,
-      observacoes:   document.getElementById("mProdObs").value.trim(),
-      criadoPor:     _usuario?.uid || null,
+      observacoes: document.getElementById("mProdObs").value.trim(),
+      criadoPor: _usuario?.uid || null,
       criadoPorNome: _dadosUsuario?.nome || "—",
-      criadoEm:      serverTimestamp()
+      criadoEm: serverTimestamp(),
     });
     if (precoCusto > 0) {
       gravarHistoricoCusto({
-        produtoId: novoRef.id, nomeProduto: nome,
-        custoAntes: 0, custoDepois: precoCusto, precoVenda: preco,
-        motivo: "Cadastro do produto", operador: _dadosUsuario?.nome || "—"
+        produtoId: novoRef.id,
+        nomeProduto: nome,
+        custoAntes: 0,
+        custoDepois: precoCusto,
+        precoVenda: preco,
+        motivo: "Cadastro do produto",
+        operador: _dadosUsuario?.nome || "—",
       });
     }
     window.fecharModal();
@@ -669,14 +876,18 @@ async function salvarNovoProduto() {
   } catch (err) {
     console.error(err);
     window.mostrarToast("Erro ao salvar produto.", "error");
-    btn.disabled = false; btn.textContent = "Salvar Produto";
+    btn.disabled = false;
+    btn.textContent = "Salvar Produto";
   }
 }
 
 async function abrirModalEditarProduto(id) {
   try {
     const snap = await getDoc(doc(db, COL, id));
-    if (!snap.exists()) { window.mostrarToast("Produto não encontrado.", "error"); return; }
+    if (!snap.exists()) {
+      window.mostrarToast("Produto não encontrado.", "error");
+      return;
+    }
     const p = snap.data();
 
     const body = `
@@ -725,7 +936,7 @@ async function abrirModalEditarProduto(id) {
           <div>
             <label class="field-label">Unidade</label>
             <select id="mProdUnidade" class="field-input--plain" autocomplete="off">
-              ${["un","kg","g","L","ml","cx","pct","dz"].map(u => `<option value="${u}" ${p.unidade===u?"selected":""}>${u}</option>`).join("")}
+              ${["un", "kg", "g", "L", "ml", "cx", "pct", "dz"].map((u) => `<option value="${u}" ${p.unidade === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
           </div>
         </div>
@@ -761,28 +972,42 @@ async function abrirModalEditarProduto(id) {
       <button class="btn-primary" id="btnSalvarEditProduto">Salvar Alterações</button>`;
 
     window.abrirModal("Editar Produto", body, footer);
-    document.getElementById("btnCancelarModalProd").onclick = () => window.fecharModal();
-    document.getElementById("btnSalvarEditProduto").onclick = () => salvarEdicaoProduto(id);
+    document.getElementById("btnCancelarModalProd").onclick = () =>
+      window.fecharModal();
+    document.getElementById("btnSalvarEditProduto").onclick = () =>
+      salvarEdicaoProduto(id);
     document.getElementById("btnGerarCodBarras").onclick = () => {
-      document.getElementById("mProdCodBarras").value = gerarCodigoEAN13(p.nome || id);
+      document.getElementById("mProdCodBarras").value = gerarCodigoEAN13(
+        p.nome || id,
+      );
     };
     ligarUploadFoto(p.foto || null);
 
     const atualizarMargemInfo = () => {
-      const preco = parseFloat(document.getElementById("mProdPreco").value) || 0;
-      const custo = parseFloat(document.getElementById("mProdCusto").value) || 0;
+      const preco =
+        parseFloat(document.getElementById("mProdPreco").value) || 0;
+      const custo =
+        parseFloat(document.getElementById("mProdCusto").value) || 0;
       const { margemReais, margemPct } = calcularMargem(preco, custo);
       const info = document.getElementById("prodMargemInfo");
       if (!info) return;
-      const texto = custo > 0
-        ? `Margem atual: <strong style="color:${corMargem(margemPct).cor}">${formatarMoeda(margemReais)} (${margemPct.toFixed(1)}%)</strong>`
-        : `Informe o preço de custo para calcular a margem.`;
+      const texto =
+        custo > 0
+          ? `Margem atual: <strong style="color:${corMargem(margemPct).cor}">${formatarMoeda(margemReais)} (${margemPct.toFixed(1)}%)</strong>`
+          : `Informe o preço de custo para calcular a margem.`;
       info.innerHTML = `${texto} · <a href="#" id="lnkHistCusto" style="color:var(--blue-600)">Ver histórico de custo</a>`;
-      document.getElementById("lnkHistCusto").onclick = (e) => { e.preventDefault(); abrirHistoricoCusto(id); };
+      document.getElementById("lnkHistCusto").onclick = (e) => {
+        e.preventDefault();
+        abrirHistoricoCusto(id);
+      };
     };
     atualizarMargemInfo();
-    document.getElementById("mProdPreco").addEventListener("input", atualizarMargemInfo);
-    document.getElementById("mProdCusto").addEventListener("input", atualizarMargemInfo);
+    document
+      .getElementById("mProdPreco")
+      .addEventListener("input", atualizarMargemInfo);
+    document
+      .getElementById("mProdCusto")
+      .addEventListener("input", atualizarMargemInfo);
   } catch (err) {
     console.error(err);
     window.mostrarToast("Erro ao carregar produto.", "error");
@@ -791,40 +1016,57 @@ async function abrirModalEditarProduto(id) {
 
 async function salvarEdicaoProduto(id) {
   const nome = document.getElementById("mProdNome").value.trim();
-  if (!nome) { window.mostrarToast("Informe o nome.", "error"); return; }
+  if (!nome) {
+    window.mostrarToast("Informe o nome.", "error");
+    return;
+  }
 
   const btn = document.getElementById("btnSalvarEditProduto");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
-    const novoCusto = parseFloat(document.getElementById("mProdCusto").value) || 0;
-    const novoPreco = parseFloat(document.getElementById("mProdPreco").value) || 0;
+    const novoCusto =
+      parseFloat(document.getElementById("mProdCusto").value) || 0;
+    const novoPreco =
+      parseFloat(document.getElementById("mProdPreco").value) || 0;
 
     const snapAntes = await getDoc(doc(db, COL, id));
-    const custoAntes = snapAntes.exists() ? (snapAntes.data().precoCusto || 0) : 0;
+    const custoAntes = snapAntes.exists()
+      ? snapAntes.data().precoCusto || 0
+      : 0;
 
     await updateDoc(doc(db, COL, id), {
       nome,
-      foto:          _fotoAtual || null,
-      codigo:        document.getElementById("mProdCodigo").value.trim(),
-      codigoBarras:  document.getElementById("mProdCodBarras").value.trim(),
-      categoria:     document.getElementById("mProdCategoria").value.trim(),
-      marca:         document.getElementById("mProdMarca").value.trim(),
-      preco:         novoPreco,
-      precoCusto:    novoCusto,
-      unidade:       document.getElementById("mProdUnidade").value,
-      estoqueMinimo: parseInt(document.getElementById("mProdEstoqueMin").value) || 0,
-      dataValidade:  document.getElementById("mProdValidade").value
-        ? Timestamp.fromDate(new Date(document.getElementById("mProdValidade").value + "T00:00:00"))
+      foto: _fotoAtual || null,
+      codigo: document.getElementById("mProdCodigo").value.trim(),
+      codigoBarras: document.getElementById("mProdCodBarras").value.trim(),
+      categoria: document.getElementById("mProdCategoria").value.trim(),
+      marca: document.getElementById("mProdMarca").value.trim(),
+      preco: novoPreco,
+      precoCusto: novoCusto,
+      unidade: document.getElementById("mProdUnidade").value,
+      estoqueMinimo:
+        parseInt(document.getElementById("mProdEstoqueMin").value) || 0,
+      dataValidade: document.getElementById("mProdValidade").value
+        ? Timestamp.fromDate(
+            new Date(
+              document.getElementById("mProdValidade").value + "T00:00:00",
+            ),
+          )
         : null,
-      observacoes:   document.getElementById("mProdObs").value.trim()
+      observacoes: document.getElementById("mProdObs").value.trim(),
     });
 
     if (Math.abs(novoCusto - custoAntes) >= 0.01) {
       gravarHistoricoCusto({
-        produtoId: id, nomeProduto: nome,
-        custoAntes, custoDepois: novoCusto, precoVenda: novoPreco,
-        motivo: "Edição de produto", operador: _dadosUsuario?.nome || "—"
+        produtoId: id,
+        nomeProduto: nome,
+        custoAntes,
+        custoDepois: novoCusto,
+        precoVenda: novoPreco,
+        motivo: "Edição de produto",
+        operador: _dadosUsuario?.nome || "—",
       });
     }
 
@@ -835,7 +1077,8 @@ async function salvarEdicaoProduto(id) {
   } catch (err) {
     console.error(err);
     window.mostrarToast("Erro ao salvar.", "error");
-    btn.disabled = false; btn.textContent = "Salvar Alterações";
+    btn.disabled = false;
+    btn.textContent = "Salvar Alterações";
   }
 }
 
@@ -872,8 +1115,10 @@ async function abrirModalAjusteEstoque(id) {
       <button class="btn-primary" id="btnConfirmarAjuste">Confirmar Ajuste</button>`;
 
     window.abrirModal("Ajuste de Estoque", body, footer);
-    document.getElementById("btnCancelarModalProd").onclick = () => window.fecharModal();
-    document.getElementById("btnConfirmarAjuste").onclick = () => confirmarAjusteEstoque(id, p.estoque || 0);
+    document.getElementById("btnCancelarModalProd").onclick = () =>
+      window.fecharModal();
+    document.getElementById("btnConfirmarAjuste").onclick = () =>
+      confirmarAjusteEstoque(id, p.estoque || 0);
     document.getElementById("mAjusteQtd").focus();
   } catch (err) {
     window.mostrarToast("Erro ao abrir ajuste.", "error");
@@ -882,22 +1127,26 @@ async function abrirModalAjusteEstoque(id) {
 
 async function confirmarAjusteEstoque(id, estoqueAtual) {
   const tipo = document.getElementById("mAjusteTipo").value;
-  const qtd  = parseInt(document.getElementById("mAjusteQtd").value);
+  const qtd = parseInt(document.getElementById("mAjusteQtd").value);
   const motivo = document.getElementById("mAjusteMotivo").value.trim();
 
-  if (!qtd || qtd < 0) { window.mostrarToast("Informe uma quantidade válida.", "error"); return; }
+  if (!qtd || qtd < 0) {
+    window.mostrarToast("Informe uma quantidade válida.", "error");
+    return;
+  }
 
   let novoEstoque;
-  if (tipo === "entrada")    novoEstoque = estoqueAtual + qtd;
+  if (tipo === "entrada") novoEstoque = estoqueAtual + qtd;
   else if (tipo === "saida") novoEstoque = Math.max(0, estoqueAtual - qtd);
-  else                       novoEstoque = qtd; // inventário
+  else novoEstoque = qtd; // inventário
 
   const btn = document.getElementById("btnConfirmarAjuste");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     const snap = await getDoc(doc(db, COL, id));
-    const nomeProduto = snap.exists() ? (snap.data().nome || "—") : "—";
+    const nomeProduto = snap.exists() ? snap.data().nome || "—" : "—";
 
     await updateDoc(doc(db, COL, id), { estoque: novoEstoque });
 
@@ -907,8 +1156,14 @@ async function confirmarAjusteEstoque(id, estoqueAtual) {
       tipo,
       qtdAntes: estoqueAtual,
       qtdDepois: novoEstoque,
-      motivo: motivo || (tipo === "entrada" ? "Entrada manual" : tipo === "saida" ? "Saída manual" : "Inventário"),
-      operador: _dadosUsuario?.nome || "—"
+      motivo:
+        motivo ||
+        (tipo === "entrada"
+          ? "Entrada manual"
+          : tipo === "saida"
+            ? "Saída manual"
+            : "Inventário"),
+      operador: _dadosUsuario?.nome || "—",
     });
 
     window.fecharModal();
@@ -918,7 +1173,8 @@ async function confirmarAjusteEstoque(id, estoqueAtual) {
   } catch (err) {
     console.error(err);
     window.mostrarToast("Erro ao ajustar estoque.", "error");
-    btn.disabled = false; btn.textContent = "Confirmar Ajuste";
+    btn.disabled = false;
+    btn.textContent = "Confirmar Ajuste";
   }
 }
 
@@ -929,43 +1185,69 @@ const paginasHistGeral = criarPaginador();
 let estadoHistGeral;
 async function abrirHistoricoEstoque(id, estado = null) {
   const snap = await getDoc(doc(db, COL, id)).catch(() => null);
-  const nomeProd = snap?.exists() ? (snap.data().nome || "—") : "—";
+  const nomeProd = snap?.exists() ? snap.data().nome || "—" : "—";
 
-  window.abrirModal(`Histórico — ${nomeProd}`,
+  window.abrirModal(
+    `Histórico — ${nomeProd}`,
     `<p class="loading-cell" style="padding:20px">Carregando movimentações...</p>`,
-    `<button class="btn-ghost" id="btnFechHistEst">Fechar</button>`);
-  document.getElementById("btnFechHistEst").onclick = () => window.fecharModal();
+    `<button class="btn-ghost" id="btnFechHistEst">Fechar</button>`,
+  );
+  document.getElementById("btnFechHistEst").onclick = () =>
+    window.fecharModal();
 
   try {
-    if(!estado) estado = await paginasHistEstoque.iniciar(query(collection(db,COL_HIST),where('produtoId','==',id),orderBy('criadoEm','desc')));
-    const histSnap = {empty:!estado.itens.length,docs:estado.itens.map(m => ({id:m.id,data:()=>m}))};
+    if (!estado)
+      estado = await paginasHistEstoque.iniciar(
+        query(
+          collection(db, COL_HIST),
+          where("produtoId", "==", id),
+          orderBy("criadoEm", "desc"),
+        ),
+      );
+    const histSnap = {
+      empty: !estado.itens.length,
+      docs: estado.itens.map((m) => ({ id: m.id, data: () => m })),
+    };
 
     if (histSnap.empty) {
-      window.abrirModal(`Histórico — ${nomeProd}`,
+      window.abrirModal(
+        `Histórico — ${nomeProd}`,
         `<p class="empty-cell">Nenhuma movimentação registrada para este produto.</p>`,
-        `<button class="btn-ghost" id="btnFechHistEst2">Fechar</button>`);
-      document.getElementById("btnFechHistEst2").onclick = () => window.fecharModal();
+        `<button class="btn-ghost" id="btnFechHistEst2">Fechar</button>`,
+      );
+      document.getElementById("btnFechHistEst2").onclick = () =>
+        window.fecharModal();
       return;
     }
 
     const LABELS = {
-      entrada:    { txt: "Entrada",    cor: "#065F46", bg: "#D1FAE5" },
-      saida:      { txt: "Saída",      cor: "#991B1B", bg: "#FEE2E2" },
+      entrada: { txt: "Entrada", cor: "#065F46", bg: "#D1FAE5" },
+      saida: { txt: "Saída", cor: "#991B1B", bg: "#FEE2E2" },
       inventario: { txt: "Inventário", cor: "#1D4ED8", bg: "#DBEAFE" },
-      venda:      { txt: "Venda",      cor: "#92400E", bg: "#FEF3C7" },
+      venda: { txt: "Venda", cor: "#92400E", bg: "#FEF3C7" },
       importacao: { txt: "Importação", cor: "#5B21B6", bg: "#EDE9FE" },
     };
 
-    const linhas = histSnap.docs.map(d => {
-      const m = d.data();
-      const dt = m.criadoEm?.toDate?.() || new Date();
-      const l = LABELS[m.tipo] || { txt: m.tipo, cor: "#374151", bg: "#F3F4F6" };
-      const delta = m.delta ?? (m.qtdDepois - m.qtdAntes);
-      const sinal = delta > 0 ? `+${delta}` : `${delta}`;
-      const corDelta = delta > 0 ? "var(--color-success)" : delta < 0 ? "var(--color-danger)" : "var(--gray-400)";
-      return `<tr>
+    const linhas = histSnap.docs
+      .map((d) => {
+        const m = d.data();
+        const dt = m.criadoEm?.toDate?.() || new Date();
+        const l = LABELS[m.tipo] || {
+          txt: m.tipo,
+          cor: "#374151",
+          bg: "#F3F4F6",
+        };
+        const delta = m.delta ?? m.qtdDepois - m.qtdAntes;
+        const sinal = delta > 0 ? `+${delta}` : `${delta}`;
+        const corDelta =
+          delta > 0
+            ? "var(--color-success)"
+            : delta < 0
+              ? "var(--color-danger)"
+              : "var(--gray-400)";
+        return `<tr>
         <td style="font-size:var(--text-xs);color:var(--gray-400);white-space:nowrap">
-          ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+          ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
         </td>
         <td>
           <span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:9999px;background:${l.bg};color:${l.cor}">${l.txt}</span>
@@ -976,7 +1258,8 @@ async function abrirHistoricoEstoque(id, estado = null) {
         <td style="font-size:var(--text-xs);color:var(--gray-500)">${escHtml(m.motivo || "—")}</td>
         <td style="font-size:var(--text-xs);color:var(--gray-400)">${escHtml(m.operador || "—")}</td>
       </tr>`;
-    }).join("");
+      })
+      .join("");
 
     const body = `
       <div class="table-wrap" style="max-height:440px;overflow:auto">
@@ -992,36 +1275,60 @@ async function abrirHistoricoEstoque(id, estado = null) {
         </table>
       </div>`;
 
-    window.abrirModal(`Histórico — ${nomeProd}`, body,
+    window.abrirModal(
+      `Histórico — ${nomeProd}`,
+      body,
       `<button class="btn-ghost" id="btnExportHistEst">
          <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
          Exportar Excel
        </button>
-       <button class="btn-ghost" id="btnFechHistEst3">Fechar</button>`);
-    document.getElementById("btnFechHistEst3").onclick = () => window.fecharModal();
-    montarPaginacao(document.getElementById('modalBody'),estado,async delta => abrirHistoricoEstoque(id,delta ? await paginasHistEstoque.mover(delta) : null));
-    document.getElementById('btnExportHistEst').textContent = 'Exportar página Excel';
+       <button class="btn-ghost" id="btnFechHistEst3">Fechar</button>`,
+    );
+    document.getElementById("btnFechHistEst3").onclick = () =>
+      window.fecharModal();
+    montarPaginacao(
+      document.getElementById("modalBody"),
+      estado,
+      async (delta) =>
+        abrirHistoricoEstoque(
+          id,
+          delta ? await paginasHistEstoque.mover(delta) : null,
+        ),
+    );
+    document.getElementById("btnExportHistEst").textContent =
+      "Exportar página Excel";
     document.getElementById("btnExportHistEst").onclick = () => {
-      const cabAlhas = [["Data/Hora","Tipo","Delta","Antes","Depois","Motivo","Operador"]];
-      const rows = histSnap.docs.map(d => {
+      const cabAlhas = [
+        ["Data/Hora", "Tipo", "Delta", "Antes", "Depois", "Motivo", "Operador"],
+      ];
+      const rows = histSnap.docs.map((d) => {
         const m = d.data();
         const dt = m.criadoEm?.toDate?.() || new Date();
-        const delta = m.delta ?? (m.qtdDepois - m.qtdAntes);
+        const delta = m.delta ?? m.qtdDepois - m.qtdAntes;
         return [
-          `${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`,
-          LABELS[m.tipo]?.txt || m.tipo, delta >= 0 ? `+${delta}` : `${delta}`,
-          m.qtdAntes ?? "", m.qtdDepois ?? "", m.motivo || "", m.operador || ""
+          `${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+          LABELS[m.tipo]?.txt || m.tipo,
+          delta >= 0 ? `+${delta}` : `${delta}`,
+          m.qtdAntes ?? "",
+          m.qtdDepois ?? "",
+          m.motivo || "",
+          m.operador || "",
         ];
       });
-      exportarExcel(`historico_${nomeProd.replace(/\s+/g,"_")}_${new Date().toISOString().split("T")[0]}.xlsx`,
-        [...cabAlhas, ...rows]);
+      exportarExcel(
+        `historico_${nomeProd.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`,
+        [...cabAlhas, ...rows],
+      );
     };
   } catch (err) {
     console.error(err);
-    window.abrirModal(`Histórico — ${nomeProd}`,
+    window.abrirModal(
+      `Histórico — ${nomeProd}`,
       `<p class="empty-cell">Erro ao carregar histórico.</p>`,
-      `<button class="btn-ghost" id="btnFechHistEst4">Fechar</button>`);
-    document.getElementById("btnFechHistEst4").onclick = () => window.fecharModal();
+      `<button class="btn-ghost" id="btnFechHistEst4">Fechar</button>`,
+    );
+    document.getElementById("btnFechHistEst4").onclick = () =>
+      window.fecharModal();
   }
 }
 
@@ -1031,14 +1338,27 @@ async function abrirHistoricoCusto(id, estado = null) {
   const p = snap?.exists() ? snap.data() : null;
   const nomeProd = p?.nome || "—";
 
-  window.abrirModal(`Histórico de Custo — ${nomeProd}`,
+  window.abrirModal(
+    `Histórico de Custo — ${nomeProd}`,
     `<p class="loading-cell" style="padding:20px">Carregando histórico...</p>`,
-    `<button class="btn-ghost" id="btnFechHistCusto">Fechar</button>`);
-  document.getElementById("btnFechHistCusto").onclick = () => window.fecharModal();
+    `<button class="btn-ghost" id="btnFechHistCusto">Fechar</button>`,
+  );
+  document.getElementById("btnFechHistCusto").onclick = () =>
+    window.fecharModal();
 
   try {
-    if(!estado) estado = await paginasHistCusto.iniciar(query(collection(db,COL_CUSTO_HIST),where('produtoId','==',id),orderBy('criadoEm','desc')));
-    const histSnap = {empty:!estado.itens.length,docs:estado.itens.map(m => ({id:m.id,data:()=>m}))};
+    if (!estado)
+      estado = await paginasHistCusto.iniciar(
+        query(
+          collection(db, COL_CUSTO_HIST),
+          where("produtoId", "==", id),
+          orderBy("criadoEm", "desc"),
+        ),
+      );
+    const histSnap = {
+      empty: !estado.itens.length,
+      docs: estado.itens.map((m) => ({ id: m.id, data: () => m })),
+    };
 
     const { margemReais, margemPct } = calcularMargem(p?.preco, p?.precoCusto);
     const cm = corMargem(margemPct);
@@ -1059,24 +1379,41 @@ async function abrirHistoricoCusto(id, estado = null) {
       </div>`;
 
     if (histSnap.empty) {
-      window.abrirModal(`Histórico de Custo — ${nomeProd}`,
+      window.abrirModal(
+        `Histórico de Custo — ${nomeProd}`,
         `${resumoAtual}<p class="empty-cell">Nenhuma alteração de custo registrada ainda.</p>`,
-        `<button class="btn-ghost" id="btnFechHistCusto2">Fechar</button>`);
-      document.getElementById("btnFechHistCusto2").onclick = () => window.fecharModal();
+        `<button class="btn-ghost" id="btnFechHistCusto2">Fechar</button>`,
+      );
+      document.getElementById("btnFechHistCusto2").onclick = () =>
+        window.fecharModal();
       return;
     }
 
-    const linhas = histSnap.docs.map(d => {
-      const h = d.data();
-      const dt = h.criadoEm?.toDate?.() || new Date();
-      const { margemPct: mpEpoca } = calcularMargem(h.precoVenda, h.custoDepois);
-      const cmEpoca = corMargem(mpEpoca);
-      const delta = (h.custoDepois || 0) - (h.custoAntes || 0);
-      const corDelta = delta > 0 ? "var(--color-danger)" : delta < 0 ? "var(--color-success)" : "var(--gray-400)";
-      const sinal = delta > 0 ? `+${formatarMoeda(delta)}` : delta < 0 ? `-${formatarMoeda(Math.abs(delta))}` : formatarMoeda(0);
-      return `<tr>
+    const linhas = histSnap.docs
+      .map((d) => {
+        const h = d.data();
+        const dt = h.criadoEm?.toDate?.() || new Date();
+        const { margemPct: mpEpoca } = calcularMargem(
+          h.precoVenda,
+          h.custoDepois,
+        );
+        const cmEpoca = corMargem(mpEpoca);
+        const delta = (h.custoDepois || 0) - (h.custoAntes || 0);
+        const corDelta =
+          delta > 0
+            ? "var(--color-danger)"
+            : delta < 0
+              ? "var(--color-success)"
+              : "var(--gray-400)";
+        const sinal =
+          delta > 0
+            ? `+${formatarMoeda(delta)}`
+            : delta < 0
+              ? `-${formatarMoeda(Math.abs(delta))}`
+              : formatarMoeda(0);
+        return `<tr>
         <td style="font-size:var(--text-xs);color:var(--gray-400);white-space:nowrap">
-          ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+          ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
         </td>
         <td style="text-align:center;color:var(--gray-500)">${formatarMoeda(h.custoAntes || 0)}</td>
         <td style="text-align:center;font-weight:700">${formatarMoeda(h.custoDepois || 0)}</td>
@@ -1085,7 +1422,8 @@ async function abrirHistoricoCusto(id, estado = null) {
         <td style="font-size:var(--text-xs);color:var(--gray-500)">${escHtml(h.motivo || "—")}</td>
         <td style="font-size:var(--text-xs);color:var(--gray-400)">${escHtml(h.operador || "—")}</td>
       </tr>`;
-    }).join("");
+      })
+      .join("");
 
     const body = `
       ${resumoAtual}
@@ -1102,16 +1440,31 @@ async function abrirHistoricoCusto(id, estado = null) {
         </table>
       </div>`;
 
-    window.abrirModal(`Histórico de Custo — ${nomeProd}`, body,
-      `<button class="btn-ghost" id="btnFechHistCusto3">Fechar</button>`);
-    document.getElementById("btnFechHistCusto3").onclick = () => window.fecharModal();
-    montarPaginacao(document.getElementById('modalBody'),estado,async delta => abrirHistoricoCusto(id,delta ? await paginasHistCusto.mover(delta) : null));
+    window.abrirModal(
+      `Histórico de Custo — ${nomeProd}`,
+      body,
+      `<button class="btn-ghost" id="btnFechHistCusto3">Fechar</button>`,
+    );
+    document.getElementById("btnFechHistCusto3").onclick = () =>
+      window.fecharModal();
+    montarPaginacao(
+      document.getElementById("modalBody"),
+      estado,
+      async (delta) =>
+        abrirHistoricoCusto(
+          id,
+          delta ? await paginasHistCusto.mover(delta) : null,
+        ),
+    );
   } catch (err) {
     console.error(err);
-    window.abrirModal(`Histórico de Custo — ${nomeProd}`,
+    window.abrirModal(
+      `Histórico de Custo — ${nomeProd}`,
       `<p class="empty-cell">Erro ao carregar histórico. Se for a primeira vez, o Firestore pode pedir um índice (veja o console / F12).</p>`,
-      `<button class="btn-ghost" id="btnFechHistCusto4">Fechar</button>`);
-    document.getElementById("btnFechHistCusto4").onclick = () => window.fecharModal();
+      `<button class="btn-ghost" id="btnFechHistCusto4">Fechar</button>`,
+    );
+    document.getElementById("btnFechHistCusto4").onclick = () =>
+      window.fecharModal();
   }
 }
 
@@ -1120,7 +1473,10 @@ async function abrirModalCodigoBarras(id) {
   try {
     const ref = doc(db, COL, id);
     const snap = await getDoc(ref);
-    if (!snap.exists()) { window.mostrarToast("Produto não encontrado.", "error"); return; }
+    if (!snap.exists()) {
+      window.mostrarToast("Produto não encontrado.", "error");
+      return;
+    }
     let p = snap.data();
 
     let codigo = (p.codigoBarras || "").trim();
@@ -1130,7 +1486,9 @@ async function abrirModalCodigoBarras(id) {
       try {
         await updateDoc(ref, { codigoBarras: codigo });
         foiGerado = true;
-      } catch (err) { console.error("Erro ao salvar código gerado:", err); }
+      } catch (err) {
+        console.error("Erro ao salvar código gerado:", err);
+      }
     }
 
     const body = `
@@ -1143,18 +1501,28 @@ async function abrirModalCodigoBarras(id) {
         <span style="font-size:var(--text-sm);color:var(--blue-600);font-weight:700">${formatarMoeda(p.preco || 0)}</span>
       </div>`;
 
-    window.abrirModal("Código de Barras", body,
+    window.abrirModal(
+      "Código de Barras",
+      body,
       `<button class="btn-ghost" id="btnFechCodBarras">Fechar</button>
-       <button class="btn-primary" id="btnImprimirCodBarras">Imprimir Etiqueta</button>`);
+       <button class="btn-primary" id="btnImprimirCodBarras">Imprimir Etiqueta</button>`,
+    );
 
-    document.getElementById("btnFechCodBarras").onclick = () => window.fecharModal();
+    document.getElementById("btnFechCodBarras").onclick = () =>
+      window.fecharModal();
 
     setTimeout(() => {
       try {
-        window.JsBarcode("#svgCodBarras", codigo, { format: "EAN13", height: 60, fontSize: 14, margin: 6 });
+        window.JsBarcode("#svgCodBarras", codigo, {
+          format: "EAN13",
+          height: 60,
+          fontSize: 14,
+          margin: 6,
+        });
       } catch (err) {
         console.error("Erro ao gerar código de barras visual:", err);
-        document.getElementById("codBarrasWrap").innerHTML = `<span style="font-family:monospace">${escHtml(codigo)}</span>`;
+        document.getElementById("codBarrasWrap").innerHTML =
+          `<span style="font-family:monospace">${escHtml(codigo)}</span>`;
       }
     }, 30);
 
@@ -1169,7 +1537,10 @@ async function abrirModalCodigoBarras(id) {
 
 function imprimirCodigoBarras(nome, preco, codigo) {
   const win = window.open("", "_blank", "width=420,height=320");
-  if (!win) { window.mostrarToast("Permita pop-ups para imprimir a etiqueta.", "error"); return; }
+  if (!win) {
+    window.mostrarToast("Permita pop-ups para imprimir a etiqueta.", "error");
+    return;
+  }
   win.document.write(`
     <!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiqueta — ${nome}</title>
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
@@ -1193,56 +1564,79 @@ function imprimirCodigoBarras(nome, preco, codigo) {
   win.document.close();
 }
 
-
 const LABELS_HIST = {
-  entrada:    { txt: "Entrada",    cor: "#065F46", bg: "#D1FAE5" },
-  saida:      { txt: "Saída",      cor: "#991B1B", bg: "#FEE2E2" },
+  entrada: { txt: "Entrada", cor: "#065F46", bg: "#D1FAE5" },
+  saida: { txt: "Saída", cor: "#991B1B", bg: "#FEE2E2" },
   inventario: { txt: "Inventário", cor: "#1D4ED8", bg: "#DBEAFE" },
-  venda:      { txt: "Venda",      cor: "#92400E", bg: "#FEF3C7" },
+  venda: { txt: "Venda", cor: "#92400E", bg: "#FEF3C7" },
   importacao: { txt: "Importação", cor: "#5B21B6", bg: "#EDE9FE" },
 };
 
 let _histGeralDocs = [];
 
 async function abrirHistoricoGeralEstoque(estado = null) {
-  window.abrirModal("Histórico do Estoque (Log Geral)",
+  window.abrirModal(
+    "Histórico do Estoque (Log Geral)",
     `<p class="loading-cell" style="padding:20px">Carregando movimentações...</p>`,
-    `<button class="btn-ghost" id="btnFechHistGeral0">Fechar</button>`);
-  document.getElementById("btnFechHistGeral0").onclick = () => window.fecharModal();
+    `<button class="btn-ghost" id="btnFechHistGeral0">Fechar</button>`,
+  );
+  document.getElementById("btnFechHistGeral0").onclick = () =>
+    window.fecharModal();
 
   try {
-    if(!estado?.itens) estado = await paginasHistGeral.iniciar(query(collection(db,COL_HIST),orderBy('criadoEm','desc')));
+    if (!estado?.itens)
+      estado = await paginasHistGeral.iniciar(
+        query(collection(db, COL_HIST), orderBy("criadoEm", "desc")),
+      );
     estadoHistGeral = estado;
     _histGeralDocs = estado.itens;
     renderHistoricoGeralModal();
   } catch (err) {
     console.error(err);
-    window.abrirModal("Histórico do Estoque (Log Geral)",
+    window.abrirModal(
+      "Histórico do Estoque (Log Geral)",
       `<p class="empty-cell">Erro ao carregar histórico.</p>`,
-      `<button class="btn-ghost" id="btnFechHistGeralErr">Fechar</button>`);
-    document.getElementById("btnFechHistGeralErr").onclick = () => window.fecharModal();
+      `<button class="btn-ghost" id="btnFechHistGeralErr">Fechar</button>`,
+    );
+    document.getElementById("btnFechHistGeralErr").onclick = () =>
+      window.fecharModal();
   }
 }
 
 function renderHistoricoGeralModal(filtroTipo = "todos", filtroBusca = "") {
   const busca = filtroBusca.trim().toUpperCase();
-  const docs = _histGeralDocs.filter(m => {
+  const docs = _histGeralDocs.filter((m) => {
     if (filtroTipo !== "todos" && m.tipo !== filtroTipo) return false;
-    if (busca && !(m.nomeProduto || "").toUpperCase().includes(busca) && !(m.operador || "").toUpperCase().includes(busca)) return false;
+    if (
+      busca &&
+      !(m.nomeProduto || "").toUpperCase().includes(busca) &&
+      !(m.operador || "").toUpperCase().includes(busca)
+    )
+      return false;
     return true;
   });
 
   const linhasHtml = !docs.length
     ? `<tr><td colspan="7" class="empty-cell">Nenhuma movimentação encontrada.</td></tr>`
-    : docs.map(m => {
-        const dt = m.criadoEm?.toDate?.() || new Date();
-        const l = LABELS_HIST[m.tipo] || { txt: m.tipo, cor: "#374151", bg: "#F3F4F6" };
-        const delta = m.delta ?? ((m.qtdDepois ?? 0) - (m.qtdAntes ?? 0));
-        const sinal = delta > 0 ? `+${delta}` : `${delta}`;
-        const corDelta = delta > 0 ? "var(--color-success)" : delta < 0 ? "var(--color-danger)" : "var(--gray-400)";
-        return `<tr>
+    : docs
+        .map((m) => {
+          const dt = m.criadoEm?.toDate?.() || new Date();
+          const l = LABELS_HIST[m.tipo] || {
+            txt: m.tipo,
+            cor: "#374151",
+            bg: "#F3F4F6",
+          };
+          const delta = m.delta ?? (m.qtdDepois ?? 0) - (m.qtdAntes ?? 0);
+          const sinal = delta > 0 ? `+${delta}` : `${delta}`;
+          const corDelta =
+            delta > 0
+              ? "var(--color-success)"
+              : delta < 0
+                ? "var(--color-danger)"
+                : "var(--gray-400)";
+          return `<tr>
           <td style="font-size:var(--text-xs);color:var(--gray-400);white-space:nowrap">
-            ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+            ${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
           </td>
           <td style="font-weight:600;color:var(--gray-800)">${escHtml(m.nomeProduto || "—")}</td>
           <td><span style="font-size:0.7rem;font-weight:700;padding:2px 8px;border-radius:9999px;background:${l.bg};color:${l.cor}">${l.txt}</span></td>
@@ -1251,19 +1645,20 @@ function renderHistoricoGeralModal(filtroTipo = "todos", filtroBusca = "") {
           <td style="font-size:var(--text-xs);color:var(--gray-500)">${escHtml(m.motivo || "—")}</td>
           <td style="font-size:var(--text-xs);color:var(--gray-400)">${escHtml(m.operador || "—")}</td>
         </tr>`;
-      }).join("");
+        })
+        .join("");
 
   const body = `
     <div style="display:flex;flex-direction:column;gap:var(--space-3)">
       <div class="filter-bar" style="margin:0">
         <input type="text" id="mHistGeralBusca" class="field-input--plain" placeholder="Buscar por produto ou operador..." style="flex:1" value="${escHtml(filtroBusca)}" autocomplete="off" />
         <select id="mHistGeralTipo" class="field-input--plain" style="min-width:160px" autocomplete="off">
-          <option value="todos" ${filtroTipo==="todos"?"selected":""}>Todos os tipos</option>
-          <option value="entrada" ${filtroTipo==="entrada"?"selected":""}>Entrada</option>
-          <option value="saida" ${filtroTipo==="saida"?"selected":""}>Saída</option>
-          <option value="inventario" ${filtroTipo==="inventario"?"selected":""}>Inventário</option>
-          <option value="venda" ${filtroTipo==="venda"?"selected":""}>Venda</option>
-          <option value="importacao" ${filtroTipo==="importacao"?"selected":""}>Importação</option>
+          <option value="todos" ${filtroTipo === "todos" ? "selected" : ""}>Todos os tipos</option>
+          <option value="entrada" ${filtroTipo === "entrada" ? "selected" : ""}>Entrada</option>
+          <option value="saida" ${filtroTipo === "saida" ? "selected" : ""}>Saída</option>
+          <option value="inventario" ${filtroTipo === "inventario" ? "selected" : ""}>Inventário</option>
+          <option value="venda" ${filtroTipo === "venda" ? "selected" : ""}>Venda</option>
+          <option value="importacao" ${filtroTipo === "importacao" ? "selected" : ""}>Importação</option>
         </select>
       </div>
       <p style="font-size:var(--text-xs);color:var(--gray-400);margin:0">Mostrando ${docs.length} de ${_histGeralDocs.length} movimentações desta página. Os filtros abaixo atuam na página carregada.</p>
@@ -1281,43 +1676,81 @@ function renderHistoricoGeralModal(filtroTipo = "todos", filtroBusca = "") {
       </div>
     </div>`;
 
-  window.abrirModal("Histórico do Estoque (Log Geral)", body,
+  window.abrirModal(
+    "Histórico do Estoque (Log Geral)",
+    body,
     `<button class="btn-ghost" id="btnExportHistGeral">
        <svg viewBox="0 0 20 20" fill="currentColor" width="14" height="14"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
        Exportar Excel
      </button>
-     <button class="btn-ghost" id="btnFechHistGeral">Fechar</button>`);
+     <button class="btn-ghost" id="btnFechHistGeral">Fechar</button>`,
+  );
 
-  document.getElementById("btnFechHistGeral").onclick = () => window.fecharModal();
-  montarPaginacao(document.getElementById('modalBody'),estadoHistGeral,async delta => abrirHistoricoGeralEstoque(delta ? await paginasHistGeral.mover(delta) : null));
-  document.getElementById('btnExportHistGeral').textContent = 'Exportar página Excel';
+  document.getElementById("btnFechHistGeral").onclick = () =>
+    window.fecharModal();
+  montarPaginacao(
+    document.getElementById("modalBody"),
+    estadoHistGeral,
+    async (delta) =>
+      abrirHistoricoGeralEstoque(
+        delta ? await paginasHistGeral.mover(delta) : null,
+      ),
+  );
+  document.getElementById("btnExportHistGeral").textContent =
+    "Exportar página Excel";
 
   document.getElementById("mHistGeralBusca").addEventListener("input", (e) => {
-    renderHistoricoGeralModal(document.getElementById("mHistGeralTipo").value, e.target.value);
+    renderHistoricoGeralModal(
+      document.getElementById("mHistGeralTipo").value,
+      e.target.value,
+    );
     // Mantém foco e cursor no campo de busca após o re-render
     setTimeout(() => {
       const inp = document.getElementById("mHistGeralBusca");
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
     }, 0);
   });
   document.getElementById("mHistGeralTipo").addEventListener("change", (e) => {
-    renderHistoricoGeralModal(e.target.value, document.getElementById("mHistGeralBusca").value);
+    renderHistoricoGeralModal(
+      e.target.value,
+      document.getElementById("mHistGeralBusca").value,
+    );
   });
 
   document.getElementById("btnExportHistGeral").onclick = () => {
-    const cabecalho = [["Data/Hora","Produto","Tipo","Delta","Antes","Depois","Motivo","Operador"]];
-    const rows = docs.map(m => {
+    const cabecalho = [
+      [
+        "Data/Hora",
+        "Produto",
+        "Tipo",
+        "Delta",
+        "Antes",
+        "Depois",
+        "Motivo",
+        "Operador",
+      ],
+    ];
+    const rows = docs.map((m) => {
       const dt = m.criadoEm?.toDate?.() || new Date();
-      const delta = m.delta ?? ((m.qtdDepois ?? 0) - (m.qtdAntes ?? 0));
+      const delta = m.delta ?? (m.qtdDepois ?? 0) - (m.qtdAntes ?? 0);
       return [
-        `${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`,
-        m.nomeProduto || "", LABELS_HIST[m.tipo]?.txt || m.tipo,
+        `${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+        m.nomeProduto || "",
+        LABELS_HIST[m.tipo]?.txt || m.tipo,
         delta >= 0 ? `+${delta}` : `${delta}`,
-        m.qtdAntes ?? "", m.qtdDepois ?? "", m.motivo || "", m.operador || ""
+        m.qtdAntes ?? "",
+        m.qtdDepois ?? "",
+        m.motivo || "",
+        m.operador || "",
       ];
     });
-    exportarExcel(`historico_estoque_geral_${new Date().toISOString().split("T")[0]}.xlsx`,
-      [...cabecalho, ...rows]);
+    exportarExcel(
+      `historico_estoque_geral_${new Date().toISOString().split("T")[0]}.xlsx`,
+      [...cabecalho, ...rows],
+    );
   };
 }
 
@@ -1327,13 +1760,16 @@ function confirmarExcluirProduto(id) {
     <button class="btn-ghost" id="btnCancelarModalProd">Cancelar</button>
     <button class="btn-danger" id="btnConfirmarExcluirProd">Excluir Produto</button>`;
   window.abrirModal("Excluir Produto", body, footer);
-  document.getElementById("btnCancelarModalProd").onclick = () => window.fecharModal();
-  document.getElementById("btnConfirmarExcluirProd").onclick = () => excluirProduto(id);
+  document.getElementById("btnCancelarModalProd").onclick = () =>
+    window.fecharModal();
+  document.getElementById("btnConfirmarExcluirProd").onclick = () =>
+    excluirProduto(id);
 }
 
 async function excluirProduto(id) {
   const btn = document.getElementById("btnConfirmarExcluirProd");
-  btn.disabled = true; btn.textContent = "Excluindo...";
+  btn.disabled = true;
+  btn.textContent = "Excluindo...";
   try {
     await deleteDoc(doc(db, COL, id));
     window.fecharModal();
@@ -1342,19 +1778,47 @@ async function excluirProduto(id) {
     atualizarIndicadoresProdutos();
   } catch (err) {
     window.mostrarToast("Erro ao excluir.", "error");
-    btn.disabled = false; btn.textContent = "Excluir Produto";
+    btn.disabled = false;
+    btn.textContent = "Excluir Produto";
   }
 }
 
 async function exportarProdutos() {
   try {
     const snap = await getDocs(query(collection(db, COL), orderBy("nome")));
-    const linhas = [["Nome","Código","Código de Barras","Categoria","Preço Venda","Preço Custo","Estoque","Unidade","Estoque Mínimo","Data Validade"]];
-    snap.forEach(d => {
+    const linhas = [
+      [
+        "Nome",
+        "Código",
+        "Código de Barras",
+        "Categoria",
+        "Preço Venda",
+        "Preço Custo",
+        "Estoque",
+        "Unidade",
+        "Estoque Mínimo",
+        "Data Validade",
+      ],
+    ];
+    snap.forEach((d) => {
       const p = d.data();
-      linhas.push([p.nome||"", p.codigo||"", p.codigoBarras||"", p.categoria||"", p.preco||0, p.precoCusto||0, p.estoque||0, p.unidade||"un", p.estoqueMinimo||0, formatarData(p.dataValidade)]);
+      linhas.push([
+        p.nome || "",
+        p.codigo || "",
+        p.codigoBarras || "",
+        p.categoria || "",
+        p.preco || 0,
+        p.precoCusto || 0,
+        p.estoque || 0,
+        p.unidade || "un",
+        p.estoqueMinimo || 0,
+        formatarData(p.dataValidade),
+      ]);
     });
-    const ok = exportarExcel(`produtos_${new Date().toISOString().split("T")[0]}.xlsx`, linhas);
+    const ok = exportarExcel(
+      `produtos_${new Date().toISOString().split("T")[0]}.xlsx`,
+      linhas,
+    );
     if (ok) window.mostrarToast("Produtos exportados!", "success");
   } catch (err) {
     console.error(err);
@@ -1366,35 +1830,75 @@ async function exportarProdutos() {
 async function lerArquivoTabular(file) {
   const ext = file.name.split(".").pop().toLowerCase();
   if (ext === "xlsx" || ext === "xls") {
-    if (!window.XLSX) { window.mostrarToast("Biblioteca XLSX ainda carregando.", "error"); return null; }
+    if (!window.XLSX) {
+      window.mostrarToast("Biblioteca XLSX ainda carregando.", "error");
+      return null;
+    }
     const buf = await file.arrayBuffer();
-    const wb  = window.XLSX.read(buf, { type: "array", cellDates: true });
-    const ws  = wb.Sheets[wb.SheetNames[0]];
-    return window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }).map(r => r.map(c => {
-      if (c instanceof Date) return `${String(c.getDate()).padStart(2,"0")}/${String(c.getMonth()+1).padStart(2,"0")}/${c.getFullYear()}`;
-      return String(c ?? "").trim();
-    }));
+    const wb = window.XLSX.read(buf, { type: "array", cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    return window.XLSX.utils
+      .sheet_to_json(ws, { header: 1, defval: "" })
+      .map((r) =>
+        r.map((c) => {
+          if (c instanceof Date)
+            return `${String(c.getDate()).padStart(2, "0")}/${String(c.getMonth() + 1).padStart(2, "0")}/${c.getFullYear()}`;
+          return String(c ?? "").trim();
+        }),
+      );
   }
   const texto = await file.text();
   const sep = texto.split("\n")[0].includes(";") ? ";" : ",";
-  return texto.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(sep).map(v => v.trim().replace(/^"|"$/g, "")));
+  return texto
+    .split(/\r?\n/)
+    .filter((l) => l.trim())
+    .map((l) => l.split(sep).map((v) => v.trim().replace(/^"|"$/g, "")));
 }
 
 async function importarProdutos(file) {
   let linhasRaw;
-  try { linhasRaw = await lerArquivoTabular(file); }
-  catch (err) { console.error(err); window.mostrarToast("Erro ao ler arquivo.", "error"); return; }
-  if (!linhasRaw || linhasRaw.length < 2) { window.mostrarToast("Arquivo vazio ou inválido.", "error"); return; }
+  try {
+    linhasRaw = await lerArquivoTabular(file);
+  } catch (err) {
+    console.error(err);
+    window.mostrarToast("Erro ao ler arquivo.", "error");
+    return;
+  }
+  if (!linhasRaw || linhasRaw.length < 2) {
+    window.mostrarToast("Arquivo vazio ou inválido.", "error");
+    return;
+  }
 
-  const cab = linhasRaw[0].map(c => String(c).toUpperCase().replace(/\s+/g, " ").trim());
-  const col = (...ns) => { for (const n of ns) { const i = cab.findIndex(c => c.includes(n)); if (i !== -1) return i; } return -1; };
-  const iNome = col("NOME"), iCodigo = col("CÓDIGO", "CODIGO INTERNO", "CODIGO"), iCodBarras = col("CÓDIGO DE BARRAS","CODIGO DE BARRAS","BARRAS"),
-        iCategoria = col("CATEGORIA"), iPreco = col("PREÇO VENDA","PRECO VENDA","PREÇO","PRECO"), iPrecoCusto = col("PREÇO CUSTO","PRECO CUSTO","CUSTO"),
-        iEstoque = col("ESTOQUE"), iUnidade = col("UNIDADE"), iEstMin = col("ESTOQUE MÍNIMO","ESTOQUE MINIMO","MÍNIMO","MINIMO"), iValidade = col("VALIDADE");
+  const cab = linhasRaw[0].map((c) =>
+    String(c).toUpperCase().replace(/\s+/g, " ").trim(),
+  );
+  const col = (...ns) => {
+    for (const n of ns) {
+      const i = cab.findIndex((c) => c.includes(n));
+      if (i !== -1) return i;
+    }
+    return -1;
+  };
+  const iNome = col("NOME"),
+    iCodigo = col("CÓDIGO", "CODIGO INTERNO", "CODIGO"),
+    iCodBarras = col("CÓDIGO DE BARRAS", "CODIGO DE BARRAS", "BARRAS"),
+    iCategoria = col("CATEGORIA"),
+    iPreco = col("PREÇO VENDA", "PRECO VENDA", "PREÇO", "PRECO"),
+    iPrecoCusto = col("PREÇO CUSTO", "PRECO CUSTO", "CUSTO"),
+    iEstoque = col("ESTOQUE"),
+    iUnidade = col("UNIDADE"),
+    iEstMin = col("ESTOQUE MÍNIMO", "ESTOQUE MINIMO", "MÍNIMO", "MINIMO"),
+    iValidade = col("VALIDADE");
 
-  if (iNome === -1) { window.mostrarToast("Coluna NOME não encontrada na planilha.", "error"); return; }
-  const dados = linhasRaw.slice(1).filter(r => String(r[iNome] || "").trim());
-  if (!dados.length) { window.mostrarToast("Nenhum produto encontrado no arquivo.", "error"); return; }
+  if (iNome === -1) {
+    window.mostrarToast("Coluna NOME não encontrada na planilha.", "error");
+    return;
+  }
+  const dados = linhasRaw.slice(1).filter((r) => String(r[iNome] || "").trim());
+  if (!dados.length) {
+    window.mostrarToast("Nenhum produto encontrado no arquivo.", "error");
+    return;
+  }
 
   const body = `<div style="margin-bottom:var(--space-4)">
     <p style="font-size:var(--text-sm);color:var(--gray-600);margin-bottom:var(--space-3)">
@@ -1404,22 +1908,31 @@ async function importarProdutos(file) {
         <thead style="position:sticky;top:0;background:#F8FAFC">
           <tr><th style="padding:8px 12px;text-align:left">Nome</th><th style="padding:8px 12px;text-align:right">Preço</th><th style="padding:8px 12px;text-align:right">Estoque</th></tr>
         </thead><tbody>
-          ${dados.map(r => `<tr style="border-bottom:1px solid var(--gray-100)">
-            <td style="padding:7px 12px">${escHtml(String(r[iNome]||"").trim())}</td>
-            <td style="padding:7px 12px;text-align:right">${formatarMoeda(parseFloat((r[iPreco]||"0").toString().replace(",", ".")) || 0)}</td>
-            <td style="padding:7px 12px;text-align:right">${iEstoque!==-1 ? (r[iEstoque]||0) : "—"}</td>
-          </tr>`).join("")}
+          ${dados
+            .map(
+              (r) => `<tr style="border-bottom:1px solid var(--gray-100)">
+            <td style="padding:7px 12px">${escHtml(String(r[iNome] || "").trim())}</td>
+            <td style="padding:7px 12px;text-align:right">${formatarMoeda(parseFloat((r[iPreco] || "0").toString().replace(",", ".")) || 0)}</td>
+            <td style="padding:7px 12px;text-align:right">${iEstoque !== -1 ? r[iEstoque] || 0 : "—"}</td>
+          </tr>`,
+            )
+            .join("")}
         </tbody>
       </table>
     </div></div>`;
 
-  window.abrirModal("Importar Produtos — Prévia", body,
+  window.abrirModal(
+    "Importar Produtos — Prévia",
+    body,
     `<button class="btn-ghost" id="btnCancImportProd">Cancelar</button>
-     <button class="btn-primary" id="btnConfImportProd">Importar ${dados.length} produto(s)</button>`);
-  document.getElementById("btnCancImportProd").onclick = () => window.fecharModal();
+     <button class="btn-primary" id="btnConfImportProd">Importar ${dados.length} produto(s)</button>`,
+  );
+  document.getElementById("btnCancImportProd").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnConfImportProd").onclick = async () => {
     const btn = document.getElementById("btnConfImportProd");
-    btn.disabled = true; btn.textContent = "Preparando...";
+    btn.disabled = true;
+    btn.textContent = "Preparando...";
 
     let existSnap;
     try {
@@ -1430,32 +1943,52 @@ async function importarProdutos(file) {
         err?.code === "permission-denied"
           ? "Permissão negada pelo Firestore. Verifique as regras de segurança para a coleção pf_produtos."
           : "Erro ao verificar produtos existentes: " + (err?.message || err),
-        "error"
+        "error",
       );
-      btn.disabled = false; btn.textContent = `Importar ${dados.length} produto(s)`;
+      btn.disabled = false;
+      btn.textContent = `Importar ${dados.length} produto(s)`;
       return;
     }
-    const existentes = new Set(); existSnap.forEach(d => existentes.add((d.data().nome||"").toUpperCase().trim()));
+    const existentes = new Set();
+    existSnap.forEach((d) =>
+      existentes.add((d.data().nome || "").toUpperCase().trim()),
+    );
 
     // Monta a lista de itens válidos primeiro (sem tocar no Firestore ainda)
     const itens = [];
     let ign = 0;
     for (const r of dados) {
       const nome = String(r[iNome] || "").trim();
-      if (!nome || existentes.has(nome.toUpperCase())) { ign++; continue; }
+      if (!nome || existentes.has(nome.toUpperCase())) {
+        ign++;
+        continue;
+      }
       existentes.add(nome.toUpperCase()); // evita duplicar dentro do próprio arquivo importado
-      const estoqueImport = iEstoque!==-1 ? (parseInt(r[iEstoque]) || 0) : 0;
+      const estoqueImport = iEstoque !== -1 ? parseInt(r[iEstoque]) || 0 : 0;
       itens.push({
         nome,
-        codigo: iCodigo!==-1 ? String(r[iCodigo]||"").trim() : "",
-        codigoBarras: iCodBarras!==-1 ? String(r[iCodBarras]||"").trim() : "",
-        categoria: iCategoria!==-1 ? String(r[iCategoria]||"").trim() : "",
-        preco: iPreco!==-1 ? (parseFloat(String(r[iPreco]||"0").replace(",", ".")) || 0) : 0,
-        precoCusto: iPrecoCusto!==-1 ? (parseFloat(String(r[iPrecoCusto]||"0").replace(",", ".")) || 0) : 0,
+        codigo: iCodigo !== -1 ? String(r[iCodigo] || "").trim() : "",
+        codigoBarras:
+          iCodBarras !== -1 ? String(r[iCodBarras] || "").trim() : "",
+        categoria: iCategoria !== -1 ? String(r[iCategoria] || "").trim() : "",
+        preco:
+          iPreco !== -1
+            ? parseFloat(String(r[iPreco] || "0").replace(",", ".")) || 0
+            : 0,
+        precoCusto:
+          iPrecoCusto !== -1
+            ? parseFloat(String(r[iPrecoCusto] || "0").replace(",", ".")) || 0
+            : 0,
         estoque: estoqueImport,
-        unidade: iUnidade!==-1 ? (String(r[iUnidade]||"un").trim() || "un") : "un",
-        estoqueMinimo: iEstMin!==-1 ? (parseInt(r[iEstMin]) || 0) : 0,
-        dataValidade: iValidade!==-1 && r[iValidade] ? Timestamp.fromDate(parseDataImportProd(String(r[iValidade])) || new Date()) : null,
+        unidade:
+          iUnidade !== -1 ? String(r[iUnidade] || "un").trim() || "un" : "un",
+        estoqueMinimo: iEstMin !== -1 ? parseInt(r[iEstMin]) || 0 : 0,
+        dataValidade:
+          iValidade !== -1 && r[iValidade]
+            ? Timestamp.fromDate(
+                parseDataImportProd(String(r[iValidade])) || new Date(),
+              )
+            : null,
       });
     }
 
@@ -1463,7 +1996,8 @@ async function importarProdutos(file) {
     // Cada produto pode gerar até 2 gravações (produto + movimentação de estoque),
     // então usamos no máximo 200 produtos por lote para nunca estourar o limite.
     const TAM_LOTE = 200;
-    let imp = 0, erros = 0;
+    let imp = 0,
+      erros = 0;
     const total = itens.length;
 
     for (let inicio = 0; inicio < itens.length; inicio += TAM_LOTE) {
@@ -1485,7 +2019,7 @@ async function importarProdutos(file) {
           dataValidade: item.dataValidade,
           criadoPor: _usuario?.uid || null,
           criadoPorNome: _dadosUsuario?.nome || "—",
-          criadoEm: serverTimestamp()
+          criadoEm: serverTimestamp(),
         });
         if (item.estoque > 0) {
           const histRef = doc(collection(db, COL_HIST));
@@ -1498,7 +2032,7 @@ async function importarProdutos(file) {
             delta: item.estoque,
             motivo: "Importação de planilha",
             operador: _dadosUsuario?.nome || "—",
-            criadoEm: serverTimestamp()
+            criadoEm: serverTimestamp(),
           });
         }
       }
@@ -1514,11 +2048,14 @@ async function importarProdutos(file) {
       const feito = Math.min(inicio + TAM_LOTE, total);
       if (btn) btn.textContent = `Importando... (${feito}/${total})`;
       // Cede o controle ao navegador entre lotes para a UI não travar
-      await new Promise(res => setTimeout(res, 0));
+      await new Promise((res) => setTimeout(res, 0));
     }
 
     window.fecharModal();
-    window.mostrarToast(`Importação: ${imp} importado(s), ${ign} ignorado(s)${erros?`, ${erros} erro(s)`:""}`, imp>0?"success":"error");
+    window.mostrarToast(
+      `Importação: ${imp} importado(s), ${ign} ignorado(s)${erros ? `, ${erros} erro(s)` : ""}`,
+      imp > 0 ? "success" : "error",
+    );
     carregarProdutosPage();
   };
 }
@@ -1526,8 +2063,10 @@ async function importarProdutos(file) {
 function parseDataImportProd(v) {
   if (!v) return null;
   const m1 = v.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (m1) return new Date(parseInt(m1[3]), parseInt(m1[2]) - 1, parseInt(m1[1]));
-  const d = new Date(v); return isNaN(d) ? null : d;
+  if (m1)
+    return new Date(parseInt(m1[3]), parseInt(m1[2]) - 1, parseInt(m1[1]));
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
 }
 
 // ── Excluir TODOS os produtos (reset do estoque) ────────────────
@@ -1553,7 +2092,8 @@ function confirmarExcluirTodosProdutos() {
     <button class="btn-danger" id="btnConfirmarExclusaoTotal" disabled>Excluir Todos os Produtos</button>`;
 
   window.abrirModal("Excluir Todos os Produtos", body, footer);
-  document.getElementById("btnCancelarModalProd").onclick = () => window.fecharModal();
+  document.getElementById("btnCancelarModalProd").onclick = () =>
+    window.fecharModal();
 
   const input = document.getElementById("mConfirmaExclusaoTotal");
   const btnOk = document.getElementById("btnConfirmarExclusaoTotal");
@@ -1575,15 +2115,22 @@ async function executarExclusaoTodosProdutos() {
     let totalApagado = 0;
     for (const colecao of [COL, COL_HIST, COL_CUSTO_HIST]) {
       totalApagado += await excluirColecaoEmLotes(colecao, (n) => {
-        if (progresso) progresso.textContent = `Apagando... (${totalApagado + n} registros já removidos)`;
+        if (progresso)
+          progresso.textContent = `Apagando... (${totalApagado + n} registros já removidos)`;
       });
     }
     window.fecharModal();
-    window.mostrarToast(`Estoque limpo! ${totalApagado} registro(s) excluído(s).`, "success");
+    window.mostrarToast(
+      `Estoque limpo! ${totalApagado} registro(s) excluído(s).`,
+      "success",
+    );
     carregarProdutosPage();
   } catch (err) {
     console.error("Erro ao excluir todos os produtos:", err);
-    window.mostrarToast("Erro ao excluir. Verifique suas permissões e tente novamente.", "error");
+    window.mostrarToast(
+      "Erro ao excluir. Verifique suas permissões e tente novamente.",
+      "error",
+    );
     btn.disabled = false;
     btn.textContent = "Excluir Todos os Produtos";
   }
@@ -1597,7 +2144,7 @@ async function excluirColecaoEmLotes(nomeColecao, onProgresso) {
     const snap = await getDocs(query(collection(db, nomeColecao), limit(450)));
     if (snap.empty) break;
     const batch = writeBatch(db);
-    snap.docs.forEach(d => batch.delete(d.ref));
+    snap.docs.forEach((d) => batch.delete(d.ref));
     await batch.commit();
     apagados += snap.docs.length;
     onProgresso?.(apagados);

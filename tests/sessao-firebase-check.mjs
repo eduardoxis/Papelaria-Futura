@@ -53,10 +53,7 @@ const fonte = fs
     "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
     authAdaptado,
   )
-  .replaceAll(
-    "./operacoes-banco.js",
-    dbSdk,
-  )
+  .replaceAll("./operacoes-banco.js", dbSdk)
   .replaceAll(
     "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
     appSdk,

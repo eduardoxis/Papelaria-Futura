@@ -1,45 +1,263 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Preview das animações — Papelaria Futura</title>
-  <link rel="stylesheet" href="../css/animations.css">
-  <style>
-    :root{font-family:Inter,system-ui,"Segoe UI",sans-serif;color:#18243b;background:#f1f5f9}
-    *{box-sizing:border-box}body{margin:0;padding:32px}
-    main{max-width:850px;margin:0 auto}.topo{margin-bottom:24px}.topo h1{margin:0 0 8px;font-size:26px}.topo p{margin:0;color:#64748b}
-    .preview{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{min-height:220px;border:1px solid #dbe4f0;border-radius:18px;background:#fff;padding:24px;box-shadow:0 8px 24px #0b2e6b0d}
-    .card h2{margin:0 0 18px;font-size:16px}.sidebar{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;padding:14px 18px;border-radius:14px;background:#061747;color:white}
-    .sidebar-logo-icon{width:48px;height:48px;overflow:hidden;border-radius:12px}.sidebar-logo-icon img{width:100%;height:100%;object-fit:cover}
-    .brand{display:grid;gap:3px;font-weight:700}.brand small{color:#9ecbff;text-transform:uppercase;letter-spacing:.12em;font-size:11px}
-    .mobile{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,#063780,#075ac4);color:#fff}
-    .mobile-hero-logo-icon{width:52px;height:52px;overflow:hidden;border:1px solid #ffffff55;border-radius:14px}.mobile-hero-logo-icon img{width:100%;height:100%;object-fit:cover}
-    .acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.acoes button{border:1px solid #cbd5e1;border-radius:10px;padding:10px 15px;background:#fff;color:#12356e;font:600 14px inherit;cursor:pointer;transition:transform .18s,box-shadow .18s,background .18s}.acoes button:hover{transform:translateY(-2px);box-shadow:0 5px 14px #12356e1c;background:#f8fbff}.acoes .primario{background:#073ba7;color:#fff;border-color:#073ba7}
-    .status{margin-top:14px;color:#52647f;font-size:13px}.reduced [data-logo]{animation:none!important;transition:none!important}
-    @media(max-width:650px){body{padding:20px}.preview{grid-template-columns:1fr}.topo h1{font-size:22px}}
-    @media(prefers-reduced-motion:reduce){.acoes button{transition:none}}
-  </style>
-</head>
-<body>
-  <main id="demo">
-    <header class="topo"><h1>Preview das animações</h1><p>A logo se movimenta automaticamente a cada dois minutos. Use os controles para testar agora.</p></header>
-    <section class="preview" aria-label="Demonstração das logos">
-      <article class="card"><h2>Logo do menu lateral</h2><div class="sidebar"><span class="sidebar-logo-icon"><img data-logo src="../img/logo.png" alt="Logo Papelaria Futura"></span><span class="brand">Papelaria Futura<small>Centro</small></span></div></article>
-      <article class="card"><h2>Logo da tela mobile</h2><div class="mobile"><span class="mobile-hero-logo-icon"><img data-logo src="../img/logo.png" alt="Logo Papelaria Futura"></span><span class="brand">Papelaria Futura<small>Centro</small></span></div></article>
-    </section>
-    <div class="acoes"><button class="primario" id="play">Reproduzir agora</button><button id="hover">Testar efeito de hover</button><button id="reduced">Simular movimento reduzido</button></div>
-    <p class="status" id="status" role="status" aria-live="polite">Próxima animação automática em 02:00.</p>
-  </main>
-  <script>
-    const logos=[...document.querySelectorAll('[data-logo]')],status=document.getElementById('status'),root=document.getElementById('demo');
-    let restante=120,hoverAtivo=false,reduzido=false;
-    function pular(){if(reduzido||matchMedia('(prefers-reduced-motion: reduce)').matches)return;logos.forEach(logo=>{logo.classList.remove('pf-logo-pulo');void logo.offsetWidth;logo.classList.add('pf-logo-pulo')});}
-    function formatar(seg){return String(Math.floor(seg/60)).padStart(2,'0')+':'+String(seg%60).padStart(2,'0')}
-    setInterval(()=>{if(document.hidden)return;if(--restante<=0){pular();restante=120}status.textContent='Próxima animação automática em '+formatar(restante)+'.'},1000);
-    document.getElementById('play').addEventListener('click',()=>{pular();status.textContent=reduzido?'Movimento reduzido está ativo. Desative para reproduzir.':'Animação reproduzida.'});
-    document.getElementById('hover').addEventListener('click',()=>{hoverAtivo=!hoverAtivo;logos.forEach(logo=>logo.style.transform=hoverAtivo?'scale(1.08)':'' )});
-    document.getElementById('reduced').addEventListener('click',e=>{reduzido=!reduzido;root.classList.toggle('reduced',reduzido);e.currentTarget.textContent=reduzido?'Desativar movimento reduzido':'Simular movimento reduzido';status.textContent=reduzido?'Animações desativadas nesta demonstração.':'Movimento restaurado.'});
-  </script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Preview das animações — Papelaria Futura</title>
+    <link rel="stylesheet" href="../css/animations.css" />
+    <style>
+      :root {
+        font-family: Inter, system-ui, "Segoe UI", sans-serif;
+        color: #18243b;
+        background: #f1f5f9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px;
+      }
+      main {
+        max-width: 850px;
+        margin: 0 auto;
+      }
+      .topo {
+        margin-bottom: 24px;
+      }
+      .topo h1 {
+        margin: 0 0 8px;
+        font-size: 26px;
+      }
+      .topo p {
+        margin: 0;
+        color: #64748b;
+      }
+      .preview {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      .card {
+        min-height: 220px;
+        border: 1px solid #dbe4f0;
+        border-radius: 18px;
+        background: #fff;
+        padding: 24px;
+        box-shadow: 0 8px 24px #0b2e6b0d;
+      }
+      .card h2 {
+        margin: 0 0 18px;
+        font-size: 16px;
+      }
+      .sidebar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: max-content;
+        max-width: 100%;
+        padding: 14px 18px;
+        border-radius: 14px;
+        background: #061747;
+        color: white;
+      }
+      .sidebar-logo-icon {
+        width: 48px;
+        height: 48px;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      .sidebar-logo-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .brand {
+        display: grid;
+        gap: 3px;
+        font-weight: 700;
+      }
+      .brand small {
+        color: #9ecbff;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 11px;
+      }
+      .mobile {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: max-content;
+        max-width: 100%;
+        padding: 14px 18px;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #063780, #075ac4);
+        color: #fff;
+      }
+      .mobile-hero-logo-icon {
+        width: 52px;
+        height: 52px;
+        overflow: hidden;
+        border: 1px solid #ffffff55;
+        border-radius: 14px;
+      }
+      .mobile-hero-logo-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .acoes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 22px;
+      }
+      .acoes button {
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 10px 15px;
+        background: #fff;
+        color: #12356e;
+        font: 600 14px inherit;
+        cursor: pointer;
+        transition:
+          transform 0.18s,
+          box-shadow 0.18s,
+          background 0.18s;
+      }
+      .acoes button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 14px #12356e1c;
+        background: #f8fbff;
+      }
+      .acoes .primario {
+        background: #073ba7;
+        color: #fff;
+        border-color: #073ba7;
+      }
+      .status {
+        margin-top: 14px;
+        color: #52647f;
+        font-size: 13px;
+      }
+      .reduced [data-logo] {
+        animation: none !important;
+        transition: none !important;
+      }
+      @media (max-width: 650px) {
+        body {
+          padding: 20px;
+        }
+        .preview {
+          grid-template-columns: 1fr;
+        }
+        .topo h1 {
+          font-size: 22px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .acoes button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="demo">
+      <header class="topo">
+        <h1>Preview das animações</h1>
+        <p>
+          A logo se movimenta automaticamente a cada dois minutos. Use os
+          controles para testar agora.
+        </p>
+      </header>
+      <section class="preview" aria-label="Demonstração das logos">
+        <article class="card">
+          <h2>Logo do menu lateral</h2>
+          <div class="sidebar">
+            <span class="sidebar-logo-icon"
+              ><img
+                data-logo
+                src="../img/logo.png"
+                alt="Logo Papelaria Futura" /></span
+            ><span class="brand">Papelaria Futura<small>Centro</small></span>
+          </div>
+        </article>
+        <article class="card">
+          <h2>Logo da tela mobile</h2>
+          <div class="mobile">
+            <span class="mobile-hero-logo-icon"
+              ><img
+                data-logo
+                src="../img/logo.png"
+                alt="Logo Papelaria Futura" /></span
+            ><span class="brand">Papelaria Futura<small>Centro</small></span>
+          </div>
+        </article>
+      </section>
+      <div class="acoes">
+        <button class="primario" id="play">Reproduzir agora</button
+        ><button id="hover">Testar efeito de hover</button
+        ><button id="reduced">Simular movimento reduzido</button>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite">
+        Próxima animação automática em 02:00.
+      </p>
+    </main>
+    <script>
+      const logos = [...document.querySelectorAll("[data-logo]")],
+        status = document.getElementById("status"),
+        root = document.getElementById("demo");
+      let restante = 120,
+        hoverAtivo = false,
+        reduzido = false;
+      function pular() {
+        if (reduzido || matchMedia("(prefers-reduced-motion: reduce)").matches)
+          return;
+        logos.forEach((logo) => {
+          logo.classList.remove("pf-logo-pulo");
+          void logo.offsetWidth;
+          logo.classList.add("pf-logo-pulo");
+        });
+      }
+      function formatar(seg) {
+        return (
+          String(Math.floor(seg / 60)).padStart(2, "0") +
+          ":" +
+          String(seg % 60).padStart(2, "0")
+        );
+      }
+      setInterval(() => {
+        if (document.hidden) return;
+        if (--restante <= 0) {
+          pular();
+          restante = 120;
+        }
+        status.textContent =
+          "Próxima animação automática em " + formatar(restante) + ".";
+      }, 1000);
+      document.getElementById("play").addEventListener("click", () => {
+        pular();
+        status.textContent = reduzido
+          ? "Movimento reduzido está ativo. Desative para reproduzir."
+          : "Animação reproduzida.";
+      });
+      document.getElementById("hover").addEventListener("click", () => {
+        hoverAtivo = !hoverAtivo;
+        logos.forEach(
+          (logo) => (logo.style.transform = hoverAtivo ? "scale(1.08)" : ""),
+        );
+      });
+      document.getElementById("reduced").addEventListener("click", (e) => {
+        reduzido = !reduzido;
+        root.classList.toggle("reduced", reduzido);
+        e.currentTarget.textContent = reduzido
+          ? "Desativar movimento reduzido"
+          : "Simular movimento reduzido";
+        status.textContent = reduzido
+          ? "Animações desativadas nesta demonstração."
+          : "Movimento restaurado.";
+      });
+    </script>
+  </body>
 </html>

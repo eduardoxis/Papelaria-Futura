@@ -15,9 +15,14 @@ const servidor = http.createServer((req, res) => {
     "Content-Type",
     p.endsWith(".css") ? "text/css" : "text/javascript",
   );
-  if(p==='/js/vendas-comissoes-db.js')return res.end("window.__cadastros=0;window.__observacoes=0;window.__historicos=[];\nexport async function carregarCadastros(){window.__cadastros++;return {usuarios:[{id:'bruno',nome:'Bruno',roles:['vendedor']},{id:'ana',nome:'Ana',roles:['vendedor']}],configs:new Map([['ex',{nome:'Ex-colaborador',percentualBps:500}]]),base:{excluirFrete:true}};}\nexport function observarPeriodo(p,fn){window.__observacoes++;fn({vendas:[{id:'v1',vendedorId:'ana',vendedorNome:'Ana',total:10,pago:true},{id:'v2',vendedorId:'bruno',vendedorNome:'Bruno',total:20,pago:true},{id:'v3',total:5,pago:true},{id:'v4',vendedorId:'ex',vendedorNome:'Ex-colaborador',total:30,pago:true}],registros:[]});return ()=>{};}\nexport async function consultarHistorico(...args){window.__historicos.push(args);return {itens:[],cursor:null};}\nexport async function salvarPercentual(){}export async function salvarBase(){}export async function gerarRetroativa(){}export async function novoLotePagamento(){}export async function registrarPagamento(){}export async function ajustarVenda(){}export async function listarPendentes(){}");
-  if(p==='/js/auth.js')return res.end('export const temCargo=(p,c)=>(p?.roles||[]).includes(c);');
-  if(p==='/js/index.js')return res.end('export const escHtml=v=>String(v??"");');
+  if (p === "/js/vendas-comissoes-db.js")
+    return res.end(
+      "window.__cadastros=0;window.__observacoes=0;window.__historicos=[];\nexport async function carregarCadastros(){window.__cadastros++;return {usuarios:[{id:'bruno',nome:'Bruno',roles:['vendedor']},{id:'ana',nome:'Ana',roles:['vendedor']}],configs:new Map([['ex',{nome:'Ex-colaborador',percentualBps:500}]]),base:{excluirFrete:true}};}\nexport function observarPeriodo(p,fn){window.__observacoes++;fn({vendas:[{id:'v1',vendedorId:'ana',vendedorNome:'Ana',total:10,pago:true},{id:'v2',vendedorId:'bruno',vendedorNome:'Bruno',total:20,pago:true},{id:'v3',total:5,pago:true},{id:'v4',vendedorId:'ex',vendedorNome:'Ex-colaborador',total:30,pago:true}],registros:[]});return ()=>{};}\nexport async function consultarHistorico(...args){window.__historicos.push(args);return {itens:[],cursor:null};}\nexport async function salvarPercentual(){}export async function salvarBase(){}export async function gerarRetroativa(){}export async function novoLotePagamento(){}export async function registrarPagamento(){}export async function ajustarVenda(){}export async function listarPendentes(){}",
+    );
+  if (p === "/js/auth.js")
+    return res.end("export const temCargo=(p,c)=>(p?.roles||[]).includes(c);");
+  if (p === "/js/index.js")
+    return res.end('export const escHtml=v=>String(v??"");');
   if (p === "/fixture") {
     res.setHeader("Content-Type", "text/html");
     return res.end(
@@ -99,7 +104,10 @@ try {
     url: "http://127.0.0.1:" + servidor.address().port + "/fixture",
   });
   await pausa(300);
-  const resultado=await comando('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
+  const resultado = await comando("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression: `(async()=>{
 const checar=(v,m)=>{if(!v)throw Error(m);};const esperar=async f=>{for(let i=0;i<100;i++){if(f())return;await new Promise(r=>setTimeout(r,20));}throw Error('Tempo esgotado');};
 const {iniciarVendasComissoes,abrirPainelComissoes}=await import('/js/vendas-comissoes.js');
 iniciarVendasComissoes({uid:'admin'},{roles:['admin']});await abrirPainelComissoes();
@@ -117,9 +125,14 @@ mudar('__sem_vendedor__');checar(linhas().length===1&&linhas()[0].textContent.in
 mudar('');checar(linhas().length===4,'Todos deve restaurar os vendedores');
 mudar('bruno');document.getElementById('vcAtualizar').click();await esperar(()=>window.__observacoes===2);checar(select.value==='bruno'&&linhas().length===1,'Atualizar deve preservar seleção');
 return {selecao:true,totaisFiltrados:true,pagamentosFiltrados:true,semNovasLeiturasAoSelecionar:true};
-})()`});
-if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
-console.log('OK VENDEDOR/SELEÇÃO: '+JSON.stringify(resultado.result.value));
+})()`,
+  });
+  if (resultado.exceptionDetails)
+    throw Error(
+      resultado.exceptionDetails.exception?.description ||
+        resultado.exceptionDetails.text,
+    );
+  console.log("OK VENDEDOR/SELEÇÃO: " + JSON.stringify(resultado.result.value));
 } finally {
   if (ws?.readyState === 1) {
     await Promise.race([comando("Browser.close").catch(() => {}), pausa(1000)]);

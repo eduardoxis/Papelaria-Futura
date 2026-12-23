@@ -116,7 +116,15 @@ globalThis.fetch = async (recurso) => {
 try {
   const resultados = [];
   for (const modelo of ["original", "fw3", "avenida"]) {
-    for (const caso of ["zero", "real", "percentual", "longo", "item-real", "item-percentual", "item-longo"]) {
+    for (const caso of [
+      "zero",
+      "real",
+      "percentual",
+      "longo",
+      "item-real",
+      "item-percentual",
+      "item-longo",
+    ]) {
       const itens = Array.from(
         { length: caso.endsWith("longo") ? 55 : 2 },
         (_, i) => ({
@@ -133,11 +141,19 @@ try {
           entrega: "IMEDIATA",
         }),
       );
-      if(caso.startsWith("item-")) itens.forEach((item,i)=>{if(i%2===0)item.descontoItem={tipo:caso==="item-real"?"real":"percentual",valor:10,base:"unitario"};});
+      if (caso.startsWith("item-"))
+        itens.forEach((item, i) => {
+          if (i % 2 === 0)
+            item.descontoItem = {
+              tipo: caso === "item-real" ? "real" : "percentual",
+              valor: 10,
+              base: "unitario",
+            };
+        });
       const desconto =
         caso === "real"
           ? { tipo: "real", valor: 12.34 }
-          : (caso === "zero" || caso.startsWith("item-"))
+          : caso === "zero" || caso.startsWith("item-")
             ? { tipo: "real", valor: 0 }
             : { tipo: "percentual", valor: 10 };
       const totais = calcularTotaisOrcamento(itens, desconto);
@@ -174,13 +190,17 @@ try {
         assert.match(textos, /SUBTOTAL/i);
         assert.ok(textos.includes(moeda(totais.descontoCentavos)));
         if (desconto.tipo === "percentual") assert.ok(textos.includes("10%"));
-      } else if(caso.startsWith("item-")) {
-        assert.match(textos,/DESC/i);
+      } else if (caso.startsWith("item-")) {
+        assert.match(textos, /DESC/i);
         assert.ok(textos.includes(moeda(caso === "item-real" ? 1000 : 250)));
         const linha = gerado.tabelas[0][0];
-        const colunaUnitario = modelo === "original" ? 5 : modelo === "fw3" ? 4 : 3;
+        const colunaUnitario =
+          modelo === "original" ? 5 : modelo === "fw3" ? 4 : 3;
         const celula = String(linha[colunaUnitario]).replace(/\s/g, "");
-        assert.ok(celula.includes(moeda(caso === "item-real" ? 1500 : 2250)),"PDF deve mostrar preço unitário líquido");
+        assert.ok(
+          celula.includes(moeda(caso === "item-real" ? 1500 : 2250)),
+          "PDF deve mostrar preço unitário líquido",
+        );
       } else
         assert.doesNotMatch(
           textos,
@@ -192,7 +212,7 @@ try {
       const ultimaPagina = gerado.doc.internal.getNumberOfPages();
       const links = Array.from(
         gerado.doc.internal.getPageInfo(ultimaPagina).pageContext.annotations,
-        anotacao => anotacao.options?.url,
+        (anotacao) => anotacao.options?.url,
       );
       if (modelo === "original") {
         assert.ok(gerado.textos.includes("Desenvolvido por @eduardo_xis"));
@@ -204,7 +224,10 @@ try {
         ]);
         if (ultimaPagina > 1) {
           assert.deepEqual(
-            Array.from(gerado.doc.internal.getPageInfo(1).pageContext.annotations, a => a.options?.url),
+            Array.from(
+              gerado.doc.internal.getPageInfo(1).pageContext.annotations,
+              (a) => a.options?.url,
+            ),
             ["https://wa.me/5561999184452"],
           );
         }

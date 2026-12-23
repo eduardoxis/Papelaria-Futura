@@ -6,20 +6,30 @@
 // ============================================================
 
 import {
-  collection, doc, addDoc, getDoc, getDocs, setDoc,
-  updateDoc, query, where, orderBy, limit,
-  serverTimestamp, Timestamp
+  collection,
+  doc,
+  addDoc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  query,
+  where,
+  orderBy,
+  limit,
+  serverTimestamp,
+  Timestamp,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { formatarMoeda } from "./database.js";
 import { temCargo } from "./auth.js";
-import { criarPaginador, montarPaginacao } from './paginacao.js';
-const paginasVersoesCarta = criarPaginador({tamanho:30});
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
+const paginasVersoesCarta = criarPaginador({ tamanho: 30 });
 
-const COL_CLIENTES   = "prom_clientes";
-const COL_COMPRAS    = "prom_compras";
+const COL_CLIENTES = "prom_clientes";
+const COL_COMPRAS = "prom_compras";
 const COL_PAGAMENTOS = "prom_pagamentos";
-const COL_CARTAS     = "prom_cartas_anuencia";
+const COL_CARTAS = "prom_cartas_anuencia";
 
 let _usuarioAtual = null;
 let _dadosUsuario = null;
@@ -30,7 +40,7 @@ let _cartaAtual = {
   clienteId: null,
   status: "rascunho",
   autoSaveTimer: null,
-  sujo: false // há alterações não salvas desde o último save
+  sujo: false, // há alterações não salvas desde o último save
 };
 
 export function iniciarCartaAnuencia(usuario, dadosUsuario) {
@@ -41,7 +51,11 @@ export function iniciarCartaAnuencia(usuario, dadosUsuario) {
 
 function escHtml(str) {
   if (!str) return "";
-  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function formatarDataLocal(ts) {
@@ -52,33 +66,52 @@ function formatarDataLocal(ts) {
 }
 
 function formatarDataExtenso(d = new Date()) {
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  return d.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 // ── Busca dados do cliente + totais financeiros ─────────────
 async function _buscarDadosCliente(clienteId) {
   const [clienteSnap, comprasSnap, pagamentosSnap] = await Promise.all([
     getDoc(doc(db, COL_CLIENTES, clienteId)),
-    getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId))),
-    getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+    getDocs(
+      query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+    ),
+    getDocs(
+      query(
+        collection(db, COL_PAGAMENTOS),
+        where("clienteId", "==", clienteId),
+      ),
+    ),
   ]);
 
   if (!clienteSnap.exists()) throw new Error("Cliente não encontrado.");
   const cliente = { id: clienteSnap.id, ...clienteSnap.data() };
 
   let totalComprado = 0;
-  comprasSnap.forEach(d => { totalComprado += d.data().valor || 0; });
+  comprasSnap.forEach((d) => {
+    totalComprado += d.data().valor || 0;
+  });
 
   let totalPago = 0;
   let ultimaDataPagamento = null;
-  pagamentosSnap.forEach(d => {
+  pagamentosSnap.forEach((d) => {
     const p = d.data();
     totalPago += p.valor || 0;
-    const dt = p.dataPagamento?.toDate?.() || (p.dataPagamento ? new Date(p.dataPagamento) : null);
-    if (dt && (!ultimaDataPagamento || dt > ultimaDataPagamento)) ultimaDataPagamento = dt;
+    const dt =
+      p.dataPagamento?.toDate?.() ||
+      (p.dataPagamento ? new Date(p.dataPagamento) : null);
+    if (dt && (!ultimaDataPagamento || dt > ultimaDataPagamento))
+      ultimaDataPagamento = dt;
   });
 
-  const saldo = Math.max(0, Math.round((totalComprado - totalPago) * 100) / 100);
+  const saldo = Math.max(
+    0,
+    Math.round((totalComprado - totalPago) * 100) / 100,
+  );
 
   return { cliente, totalComprado, totalPago, saldo, ultimaDataPagamento };
 }
@@ -89,8 +122,10 @@ function _enderecoCompleto(c) {
     c.numero ? `nº ${c.numero}` : "",
     c.complemento,
     c.bairro,
-    (c.cidade || c.estado) ? `${c.cidade || ""}${c.cidade && c.estado ? "/" : ""}${c.estado || ""}` : "",
-    c.cep ? `CEP ${c.cep}` : ""
+    c.cidade || c.estado
+      ? `${c.cidade || ""}${c.cidade && c.estado ? "/" : ""}${c.estado || ""}`
+      : "",
+    c.cep ? `CEP ${c.cep}` : "",
   ].filter(Boolean);
   return partes.join(", ") || "não informado";
 }
@@ -98,26 +133,33 @@ function _enderecoCompleto(c) {
 // ── Modelo oficial da Carta de Anuência (preenchido automaticamente) ──
 // Lista de variáveis editáveis pelo painel lateral (chave, rótulo, tipo de campo)
 const CA_VARIAVEIS = [
-  { key: "nomeCliente",      label: "Nome do Cliente" },
-  { key: "documento",        label: "CPF/CNPJ" },
-  { key: "endereco",         label: "Endereço" },
-  { key: "numeroContrato",   label: "Número do Contrato" },
+  { key: "nomeCliente", label: "Nome do Cliente" },
+  { key: "documento", label: "CPF/CNPJ" },
+  { key: "endereco", label: "Endereço" },
+  { key: "numeroContrato", label: "Número do Contrato" },
   { key: "numeroNotaFiscal", label: "Nº Nota Fiscal" },
-  { key: "valorDivida",      label: "Valor da Dívida" },
-  { key: "valorPago",        label: "Valor Quitado" },
-  { key: "dataQuitacao",     label: "Data da Quitação" },
-  { key: "cidade",           label: "Cidade" },
-  { key: "dataAtual",        label: "Data Atual" },
-  { key: "nomeEmpresa",      label: "Nome da Empresa" }
+  { key: "valorDivida", label: "Valor da Dívida" },
+  { key: "valorPago", label: "Valor Quitado" },
+  { key: "dataQuitacao", label: "Data da Quitação" },
+  { key: "cidade", label: "Cidade" },
+  { key: "dataAtual", label: "Data Atual" },
+  { key: "nomeEmpresa", label: "Nome da Empresa" },
 ];
 
-function _gerarModeloHtml({ cliente, totalComprado, totalPago, saldo, ultimaDataPagamento }, responsavelNome) {
+function _gerarModeloHtml(
+  { cliente, totalComprado, totalPago, saldo, ultimaDataPagamento },
+  responsavelNome,
+) {
   const numeroContrato = `PROM-${cliente.id.slice(-6).toUpperCase()}`;
-  const dataQuitacao = saldo <= 0 ? formatarDataExtenso(ultimaDataPagamento || new Date()) : "dd/mm/aaaa";
+  const dataQuitacao =
+    saldo <= 0
+      ? formatarDataExtenso(ultimaDataPagamento || new Date())
+      : "dd/mm/aaaa";
   const docTipo = cliente.tipo === "juridica" ? "CNPJ" : "CPF";
   const cidadeEmpresa = "Luziânia/GO";
   const hoje = formatarDataExtenso();
-  const v = (key, valor) => `<span class="ca-var" data-var="${key}">${escHtml(valor)}</span>`;
+  const v = (key, valor) =>
+    `<span class="ca-var" data-var="${key}">${escHtml(valor)}</span>`;
 
   return `
 <p style="text-align:center;font-weight:bold;font-size:16px;letter-spacing:.02em;margin-bottom:24px">CARTA DE ANUÊNCIA</p>
@@ -154,10 +196,9 @@ export async function abrirCartaAnuencia(clienteId) {
     // se existir, reabre a mais recente pra continuar editando e manter o histórico
     // de versões junto. Antes isso só buscava "rascunho", então reabrir uma carta que
     // já tinha sido finalizada criava um documento novo do zero e perdia o histórico.
-    const existentes = await getDocs(query(
-      collection(db, COL_CARTAS),
-      where("clienteId", "==", clienteId)
-    ));
+    const existentes = await getDocs(
+      query(collection(db, COL_CARTAS), where("clienteId", "==", clienteId)),
+    );
 
     let cartaId = null;
     let statusCarta = "rascunho";
@@ -191,12 +232,18 @@ export async function abrirCartaAnuencia(clienteId) {
         atualizadoPor: _usuarioAtual?.uid || null,
         atualizadoPorNome: _dadosUsuario?.nome || _usuarioAtual?.email || "—",
         atualizadoEm: serverTimestamp(),
-        downloads: []
+        downloads: [],
       });
       cartaId = ref.id;
     }
 
-    _cartaAtual = { id: cartaId, clienteId, status: statusCarta, autoSaveTimer: null, sujo: false };
+    _cartaAtual = {
+      id: cartaId,
+      clienteId,
+      status: statusCarta,
+      autoSaveTimer: null,
+      sujo: false,
+    };
     _montarEditor(dados, conteudoHtml, cabecalhoHtml, rodapeHtml);
   } catch (err) {
     console.error("Erro ao gerar carta de anuência:", err);
@@ -205,7 +252,12 @@ export async function abrirCartaAnuencia(clienteId) {
 }
 
 // ── Monta a interface do editor (overlay fullscreen) ────────
-function _montarEditor(dadosCliente, conteudoHtml, cabecalhoHtml = "", rodapeHtml = "") {
+function _montarEditor(
+  dadosCliente,
+  conteudoHtml,
+  cabecalhoHtml = "",
+  rodapeHtml = "",
+) {
   let overlay = document.getElementById("cartaAnuenciaOverlay");
   if (!overlay) {
     overlay = document.createElement("div");
@@ -329,7 +381,9 @@ function _montarEditor(dadosCliente, conteudoHtml, cabecalhoHtml = "", rodapeHtm
           <button id="caBtnRegenerarVariaveis" type="button" class="ca-btn-primary">Recriar variáveis neste documento</button>
         </div>
         <div class="ca-painel-variaveis-lista">
-          ${CA_VARIAVEIS.map(v => v.key === "dataQuitacao" ? `
+          ${CA_VARIAVEIS.map((v) =>
+            v.key === "dataQuitacao"
+              ? `
             <div class="ca-var-campo">
               <label for="caVar_dataQuitacao">${v.label}</label>
               <div class="ca-data-mask-wrap">
@@ -339,11 +393,13 @@ function _montarEditor(dadosCliente, conteudoHtml, cabecalhoHtml = "", rodapeHtm
                 </button>
                 <input type="date" id="caVar_dataQuitacao_nativo" class="ca-data-mask-nativo" tabindex="-1" autocomplete="off" />
               </div>
-            </div>` : `
+            </div>`
+              : `
             <div class="ca-var-campo">
               <label for="caVar_${v.key}">${v.label}</label>
               <input type="text" id="caVar_${v.key}" data-var-key="${v.key}" autocomplete="off" />
-            </div>`).join("")}
+            </div>`,
+          ).join("")}
         </div>
       </aside>
     </div>
@@ -368,7 +424,7 @@ function _ligarEventosEditor(dadosCliente) {
 
   // Comandos de formatação (execCommand ainda é o jeito mais simples/compatível
   // de implementar um editor rich-text sem dependências externas)
-  overlay.querySelectorAll(".ca-tool[data-cmd]").forEach(btn => {
+  overlay.querySelectorAll(".ca-tool[data-cmd]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.getElementById("caCorpo").focus();
       document.execCommand(btn.dataset.cmd, false, null);
@@ -389,36 +445,59 @@ function _ligarEventosEditor(dadosCliente) {
     _marcarSujo();
   });
 
-  document.getElementById("caEspacamentoSelect").addEventListener("change", (e) => {
-    document.getElementById("caCorpo").style.lineHeight = e.target.value;
-    _marcarSujo();
-  });
+  document
+    .getElementById("caEspacamentoSelect")
+    .addEventListener("change", (e) => {
+      document.getElementById("caCorpo").style.lineHeight = e.target.value;
+      _marcarSujo();
+    });
 
   // Inserir logo da empresa (já existente em img/logo.png)
   document.getElementById("caBtnInserirLogo").addEventListener("click", () => {
     document.getElementById("caCorpo").focus();
     const origem = window.location.origin;
-    document.execCommand("insertHTML", false, `<img src="${origem}/img/logo.png" style="width:70px;height:70px;display:inline-block;vertical-align:middle" />`);
+    document.execCommand(
+      "insertHTML",
+      false,
+      `<img src="${origem}/img/logo.png" style="width:70px;height:70px;display:inline-block;vertical-align:middle" />`,
+    );
     _marcarSujo();
   });
 
   // Inserir imagem qualquer (upload local, embutida em base64)
-  document.getElementById("caBtnInserirImagem").addEventListener("click", () => document.getElementById("caInputImagem").click());
-  document.getElementById("caInputImagem").addEventListener("change", (e) => _inserirImagemArquivo(e.target.files[0]));
+  document
+    .getElementById("caBtnInserirImagem")
+    .addEventListener("click", () =>
+      document.getElementById("caInputImagem").click(),
+    );
+  document
+    .getElementById("caInputImagem")
+    .addEventListener("change", (e) =>
+      _inserirImagemArquivo(e.target.files[0]),
+    );
 
   // Assinatura / carimbo
   document.getElementById("caBtnAssinatura").addEventListener("click", () => {
-    window.mostrarToast?.("Selecione a imagem da assinatura ou carimbo.", "info");
+    window.mostrarToast?.(
+      "Selecione a imagem da assinatura ou carimbo.",
+      "info",
+    );
     document.getElementById("caInputAssinatura").click();
   });
-  document.getElementById("caInputAssinatura").addEventListener("change", (e) => _inserirImagemArquivo(e.target.files[0], 220));
+  document
+    .getElementById("caInputAssinatura")
+    .addEventListener("change", (e) =>
+      _inserirImagemArquivo(e.target.files[0], 220),
+    );
 
   // Resetar documento para o modelo padrão (com confirmação)
-  document.getElementById("caBtnResetar").addEventListener("click", () => _confirmarResetarDocumento(dadosCliente));
+  document
+    .getElementById("caBtnResetar")
+    .addEventListener("click", () => _confirmarResetarDocumento(dadosCliente));
 
   // Marcar como "sujo" (não salvo) em qualquer edição + sincronizar edição
   // direta no documento com o painel de variáveis (funciona nos dois sentidos)
-  ["caCorpo", "caCabecalho", "caRodape"].forEach(id => {
+  ["caCorpo", "caCabecalho", "caRodape"].forEach((id) => {
     const host = document.getElementById(id);
     host.addEventListener("input", () => {
       _marcarSujo();
@@ -426,35 +505,66 @@ function _ligarEventosEditor(dadosCliente) {
       _sincronizarEdicaoDiretaDeVariavel(host);
     });
   });
-  document.getElementById("caCorpo").addEventListener("keyup", _atualizarEstadoBotoes);
-  document.getElementById("caCorpo").addEventListener("mouseup", _atualizarEstadoBotoes);
+  document
+    .getElementById("caCorpo")
+    .addEventListener("keyup", _atualizarEstadoBotoes);
+  document
+    .getElementById("caCorpo")
+    .addEventListener("mouseup", _atualizarEstadoBotoes);
 
   // Versões
-  document.getElementById("caBtnVersoes").addEventListener("click", () => _abrirHistoricoVersoes());
+  document
+    .getElementById("caBtnVersoes")
+    .addEventListener("click", () => _abrirHistoricoVersoes());
 
   // Painel de variáveis
-  document.getElementById("caBtnVariaveis").addEventListener("click", () => _abrirPainelVariaveis());
-  document.getElementById("caBtnFecharVariaveis").addEventListener("click", () => _fecharPainelVariaveis());
-  document.getElementById("caBtnRegenerarVariaveis").addEventListener("click", () => _regenerarVariaveisDocumentoAntigo(dadosCliente));
-  CA_VARIAVEIS.forEach(v => {
+  document
+    .getElementById("caBtnVariaveis")
+    .addEventListener("click", () => _abrirPainelVariaveis());
+  document
+    .getElementById("caBtnFecharVariaveis")
+    .addEventListener("click", () => _fecharPainelVariaveis());
+  document
+    .getElementById("caBtnRegenerarVariaveis")
+    .addEventListener("click", () =>
+      _regenerarVariaveisDocumentoAntigo(dadosCliente),
+    );
+  CA_VARIAVEIS.forEach((v) => {
     if (v.key === "dataQuitacao") return; // tratado à parte, com máscara dd/mm/aaaa
-    document.getElementById(`caVar_${v.key}`)?.addEventListener("input", (e) => {
-      document.querySelectorAll(`.ca-corpo [data-var="${v.key}"], .ca-cabecalho [data-var="${v.key}"], .ca-rodape [data-var="${v.key}"]`)
-        .forEach(el => { el.textContent = e.target.value; });
-      _marcarSujo();
-      _atualizarContagemPaginas();
-    });
+    document
+      .getElementById(`caVar_${v.key}`)
+      ?.addEventListener("input", (e) => {
+        document
+          .querySelectorAll(
+            `.ca-corpo [data-var="${v.key}"], .ca-cabecalho [data-var="${v.key}"], .ca-rodape [data-var="${v.key}"]`,
+          )
+          .forEach((el) => {
+            el.textContent = e.target.value;
+          });
+        _marcarSujo();
+        _atualizarContagemPaginas();
+      });
   });
   _ligarMascaraDataQuitacao();
 
   // Impressão / exportação
-  document.getElementById("caBtnImprimir").addEventListener("click", () => _imprimirCarta());
-  document.getElementById("caBtnPdf").addEventListener("click", () => _imprimirCarta(true));
-  document.getElementById("caBtnDocx").addEventListener("click", () => _exportarDocx(dadosCliente));
+  document
+    .getElementById("caBtnImprimir")
+    .addEventListener("click", () => _imprimirCarta());
+  document
+    .getElementById("caBtnPdf")
+    .addEventListener("click", () => _imprimirCarta(true));
+  document
+    .getElementById("caBtnDocx")
+    .addEventListener("click", () => _exportarDocx(dadosCliente));
 
   // Salvar
-  document.getElementById("caBtnSalvarRascunho").addEventListener("click", () => _salvarCarta("rascunho", true));
-  document.getElementById("caBtnFinalizar").addEventListener("click", () => _salvarCarta("finalizada", true));
+  document
+    .getElementById("caBtnSalvarRascunho")
+    .addEventListener("click", () => _salvarCarta("rascunho", true));
+  document
+    .getElementById("caBtnFinalizar")
+    .addEventListener("click", () => _salvarCarta("finalizada", true));
 
   // Auto-save a cada 25s, só se houver alterações pendentes
   if (_cartaAtual.autoSaveTimer) clearInterval(_cartaAtual.autoSaveTimer);
@@ -470,10 +580,15 @@ function _marcarSujo() {
 }
 
 function _atualizarEstadoBotoes() {
-  document.querySelectorAll(".ca-tool[data-cmd]").forEach(btn => {
+  document.querySelectorAll(".ca-tool[data-cmd]").forEach((btn) => {
     try {
-      btn.classList.toggle("is-ativo", document.queryCommandState(btn.dataset.cmd));
-    } catch { /* alguns comandos não suportam queryCommandState */ }
+      btn.classList.toggle(
+        "is-ativo",
+        document.queryCommandState(btn.dataset.cmd),
+      );
+    } catch {
+      /* alguns comandos não suportam queryCommandState */
+    }
   });
 }
 
@@ -491,7 +606,10 @@ function _atualizarContagemPaginas() {
   const contador = document.getElementById("caPageCount");
   if (!corpo || !contador) return;
   const alturaUtilPorPagina = 1000; // aproximação da área útil de uma página A4 em px
-  const paginas = Math.max(1, Math.ceil(corpo.scrollHeight / alturaUtilPorPagina));
+  const paginas = Math.max(
+    1,
+    Math.ceil(corpo.scrollHeight / alturaUtilPorPagina),
+  );
   contador.textContent = `~${paginas} página${paginas > 1 ? "s" : ""}`;
 }
 
@@ -503,7 +621,11 @@ function _inserirImagemArquivo(file, maxLargura = 320) {
   const reader = new FileReader();
   reader.onload = () => {
     document.getElementById("caCorpo").focus();
-    document.execCommand("insertHTML", false, `<img src="${reader.result}" style="max-width:${maxLargura}px;display:block;margin:8px 0" />`);
+    document.execCommand(
+      "insertHTML",
+      false,
+      `<img src="${reader.result}" style="max-width:${maxLargura}px;display:block;margin:8px 0" />`,
+    );
     _marcarSujo();
   };
   reader.readAsDataURL(file);
@@ -518,7 +640,10 @@ async function _salvarCarta(novoStatus, mostrarFeedback) {
 
   const btnRascunho = document.getElementById("caBtnSalvarRascunho");
   const btnFinal = document.getElementById("caBtnFinalizar");
-  if (mostrarFeedback) { btnRascunho.disabled = true; btnFinal.disabled = true; }
+  if (mostrarFeedback) {
+    btnRascunho.disabled = true;
+    btnFinal.disabled = true;
+  }
 
   try {
     // Guarda a versão anterior no histórico antes de sobrescrever
@@ -530,33 +655,43 @@ async function _salvarCarta(novoStatus, mostrarFeedback) {
           conteudoHtml: antes.conteudoHtml,
           status: antes.status || "rascunho",
           usuarioNome: antes.atualizadoPorNome || antes.criadoPorNome || "—",
-          data: antes.atualizadoEm || serverTimestamp()
+          data: antes.atualizadoEm || serverTimestamp(),
         });
       }
     }
 
     await updateDoc(doc(db, COL_CARTAS, _cartaAtual.id), {
-      conteudoHtml, cabecalhoHtml, rodapeHtml,
+      conteudoHtml,
+      cabecalhoHtml,
+      rodapeHtml,
       status: novoStatus,
       atualizadoPor: _usuarioAtual?.uid || null,
       atualizadoPorNome: _dadosUsuario?.nome || _usuarioAtual?.email || "—",
-      atualizadoEm: serverTimestamp()
+      atualizadoEm: serverTimestamp(),
     });
 
     _cartaAtual.status = novoStatus;
     _cartaAtual.sujo = false;
     _atualizarStatusPill();
     const msg = document.getElementById("caAutoSaveMsg");
-    if (msg) msg.textContent = `Salvo às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+    if (msg)
+      msg.textContent = `Salvo às ${new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
 
     if (mostrarFeedback) {
-      window.mostrarToast?.(novoStatus === "finalizada" ? "Versão final salva!" : "Rascunho salvo!", "success");
+      window.mostrarToast?.(
+        novoStatus === "finalizada" ? "Versão final salva!" : "Rascunho salvo!",
+        "success",
+      );
     }
   } catch (err) {
     console.error("Erro ao salvar carta:", err);
-    if (mostrarFeedback) window.mostrarToast?.("Erro ao salvar a carta.", "error");
+    if (mostrarFeedback)
+      window.mostrarToast?.("Erro ao salvar a carta.", "error");
   } finally {
-    if (mostrarFeedback) { btnRascunho.disabled = false; btnFinal.disabled = false; }
+    if (mostrarFeedback) {
+      btnRascunho.disabled = false;
+      btnFinal.disabled = false;
+    }
   }
 }
 
@@ -567,7 +702,10 @@ async function _salvarCarta(novoStatus, mostrarFeedback) {
 function _sincronizarEdicaoDiretaDeVariavel(host) {
   const sel = window.getSelection();
   if (!sel || !sel.anchorNode) return;
-  const node = sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode;
+  const node =
+    sel.anchorNode.nodeType === 3
+      ? sel.anchorNode.parentElement
+      : sel.anchorNode;
   const span = node?.closest?.("[data-var]");
   if (!span || !host.contains(span)) return;
   const key = span.dataset.var;
@@ -591,10 +729,19 @@ function _sincronizarEdicaoDiretaDeVariavel(host) {
     const texto = document.getElementById("caVar_dataQuitacao");
     const nativo = document.getElementById("caVar_dataQuitacao_nativo");
     if (texto) texto.value = formatado;
-    if (nativo) nativo.value = digitos.length === 8 ? `${digitos.slice(4, 8)}-${digitos.slice(2, 4)}-${digitos.slice(0, 2)}` : "";
+    if (nativo)
+      nativo.value =
+        digitos.length === 8
+          ? `${digitos.slice(4, 8)}-${digitos.slice(2, 4)}-${digitos.slice(0, 2)}`
+          : "";
 
-    document.querySelectorAll(`.ca-corpo [data-var="dataQuitacao"], .ca-cabecalho [data-var="dataQuitacao"], .ca-rodape [data-var="dataQuitacao"]`)
-      .forEach(el => { if (el !== span) el.textContent = formatado; });
+    document
+      .querySelectorAll(
+        `.ca-corpo [data-var="dataQuitacao"], .ca-cabecalho [data-var="dataQuitacao"], .ca-rodape [data-var="dataQuitacao"]`,
+      )
+      .forEach((el) => {
+        if (el !== span) el.textContent = formatado;
+      });
     return;
   }
 
@@ -602,8 +749,13 @@ function _sincronizarEdicaoDiretaDeVariavel(host) {
   const valor = span.textContent || "";
   const input = document.getElementById(`caVar_${key}`);
   if (input) input.value = valor;
-  document.querySelectorAll(`.ca-corpo [data-var="${key}"], .ca-cabecalho [data-var="${key}"], .ca-rodape [data-var="${key}"]`)
-    .forEach(el => { if (el !== span) el.textContent = valor; });
+  document
+    .querySelectorAll(
+      `.ca-corpo [data-var="${key}"], .ca-cabecalho [data-var="${key}"], .ca-rodape [data-var="${key}"]`,
+    )
+    .forEach((el) => {
+      if (el !== span) el.textContent = valor;
+    });
 }
 
 // ── Máscara de data pro campo "Data da Quitação" (digitar dd/mm/aaaa OU escolher no calendário) ──
@@ -633,16 +785,25 @@ function _validarDigitosDataCA(digitos) {
   if (raw.length >= 4) {
     const dia = parseInt(raw.slice(0, 2), 10);
     const mes = parseInt(raw.slice(2, 4), 10);
-    const ano = raw.length >= 8 ? parseInt(raw.slice(4, 8), 10) : new Date().getFullYear();
+    const ano =
+      raw.length >= 8
+        ? parseInt(raw.slice(4, 8), 10)
+        : new Date().getFullYear();
     const diasNoMes = new Date(ano, mes, 0).getDate();
-    if (dia > diasNoMes) raw = String(diasNoMes).padStart(2, "0") + raw.slice(2);
+    if (dia > diasNoMes)
+      raw = String(diasNoMes).padStart(2, "0") + raw.slice(2);
   }
   return raw;
 }
 
 function _atualizarSpanDataQuitacao(texto) {
-  document.querySelectorAll(`.ca-corpo [data-var="dataQuitacao"], .ca-cabecalho [data-var="dataQuitacao"], .ca-rodape [data-var="dataQuitacao"]`)
-    .forEach(el => { el.textContent = texto; });
+  document
+    .querySelectorAll(
+      `.ca-corpo [data-var="dataQuitacao"], .ca-cabecalho [data-var="dataQuitacao"], .ca-rodape [data-var="dataQuitacao"]`,
+    )
+    .forEach((el) => {
+      el.textContent = texto;
+    });
   _marcarSujo();
   _atualizarContagemPaginas();
 }
@@ -658,7 +819,9 @@ function _ligarMascaraDataQuitacao() {
     digitos = _validarDigitosDataCA(digitos);
     texto.value = _formatarDigitosDataCA(digitos);
     if (digitos.length === 8) {
-      const dia = digitos.slice(0, 2), mes = digitos.slice(2, 4), ano = digitos.slice(4, 8);
+      const dia = digitos.slice(0, 2),
+        mes = digitos.slice(2, 4),
+        ano = digitos.slice(4, 8);
       nativo.value = `${ano}-${mes}-${dia}`;
     } else {
       nativo.value = "";
@@ -683,20 +846,29 @@ function _abrirPainelVariaveis() {
   const painel = document.getElementById("caPainelVariaveis");
   if (!painel) return;
 
-  const temVariaveis = document.querySelectorAll('.ca-corpo [data-var], .ca-cabecalho [data-var], .ca-rodape [data-var]').length > 0;
+  const temVariaveis =
+    document.querySelectorAll(
+      ".ca-corpo [data-var], .ca-cabecalho [data-var], .ca-rodape [data-var]",
+    ).length > 0;
   const aviso = document.getElementById("caAvisoDocAntigo");
 
   if (!temVariaveis) {
     // Documento antigo, salvo antes do sistema de variáveis existir: não há spans
     // pra atualizar, então os campos abaixo não fariam nada. Mostra o aviso/ação.
     if (aviso) aviso.hidden = false;
-    painel.querySelectorAll(".ca-var-campo").forEach(el => el.style.display = "none");
+    painel
+      .querySelectorAll(".ca-var-campo")
+      .forEach((el) => (el.style.display = "none"));
   } else {
     if (aviso) aviso.hidden = true;
-    painel.querySelectorAll(".ca-var-campo").forEach(el => el.style.display = "");
+    painel
+      .querySelectorAll(".ca-var-campo")
+      .forEach((el) => (el.style.display = ""));
     // Preenche cada campo com o valor atual encontrado no documento
-    CA_VARIAVEIS.forEach(v => {
-      const spanAtual = document.querySelector(`.ca-corpo [data-var="${v.key}"], .ca-cabecalho [data-var="${v.key}"], .ca-rodape [data-var="${v.key}"]`);
+    CA_VARIAVEIS.forEach((v) => {
+      const spanAtual = document.querySelector(
+        `.ca-corpo [data-var="${v.key}"], .ca-cabecalho [data-var="${v.key}"], .ca-rodape [data-var="${v.key}"]`,
+      );
       const input = document.getElementById(`caVar_${v.key}`);
       if (input) input.value = spanAtual?.textContent || "";
     });
@@ -707,12 +879,20 @@ function _abrirPainelVariaveis() {
 // Regenera o corpo do documento a partir do modelo atual (com os spans de variável),
 // usado quando a carta foi criada antes do sistema de variáveis existir.
 function _regenerarVariaveisDocumentoAntigo(dadosCliente) {
-  const ok = window.confirm("Isso vai substituir o texto atual do documento pelo modelo padrão preenchido automaticamente, permitindo editar as variáveis em tempo real. Qualquer edição manual feita no corpo do texto será perdida. Deseja continuar?");
+  const ok = window.confirm(
+    "Isso vai substituir o texto atual do documento pelo modelo padrão preenchido automaticamente, permitindo editar as variáveis em tempo real. Qualquer edição manual feita no corpo do texto será perdida. Deseja continuar?",
+  );
   if (!ok) return;
-  document.getElementById("caCorpo").innerHTML = _gerarModeloHtml(dadosCliente, _dadosUsuario?.nome);
+  document.getElementById("caCorpo").innerHTML = _gerarModeloHtml(
+    dadosCliente,
+    _dadosUsuario?.nome,
+  );
   _marcarSujo();
   _atualizarContagemPaginas();
-  window.mostrarToast?.("Modelo regenerado. Agora as variáveis já atualizam em tempo real.", "success");
+  window.mostrarToast?.(
+    "Modelo regenerado. Agora as variáveis já atualizam em tempo real.",
+    "success",
+  );
   _abrirPainelVariaveis();
 }
 
@@ -734,24 +914,37 @@ function _confirmarResetarDocumento(dadosCliente) {
     <button class="btn-ghost" id="caBtnCancelarReset">Cancelar</button>
     <button class="btn-danger" id="caBtnConfirmarReset">Resetar Documento</button>`;
   window.abrirModal?.("Resetar Documento", body, footer);
-  document.getElementById("caBtnCancelarReset")?.addEventListener("click", () => window.fecharModal?.());
-  document.getElementById("caBtnConfirmarReset")?.addEventListener("click", () => _resetarDocumento(dadosCliente));
+  document
+    .getElementById("caBtnCancelarReset")
+    ?.addEventListener("click", () => window.fecharModal?.());
+  document
+    .getElementById("caBtnConfirmarReset")
+    ?.addEventListener("click", () => _resetarDocumento(dadosCliente));
 }
 
 function _resetarDocumento(dadosCliente) {
-  document.getElementById("caCorpo").innerHTML = _gerarModeloHtml(dadosCliente, _dadosUsuario?.nome);
+  document.getElementById("caCorpo").innerHTML = _gerarModeloHtml(
+    dadosCliente,
+    _dadosUsuario?.nome,
+  );
   document.getElementById("caCabecalho").innerHTML = "";
   document.getElementById("caRodape").innerHTML = "";
   _marcarSujo();
   _atualizarContagemPaginas();
   window.fecharModal?.();
-  window.mostrarToast?.("Documento resetado para o modelo padrão. Salve para confirmar.", "success");
+  window.mostrarToast?.(
+    "Documento resetado para o modelo padrão. Salve para confirmar.",
+    "success",
+  );
 }
 
 // ── Histórico de versões ────────────────────────────────────
 async function _abrirHistoricoVersoes(estado = null) {
   if (!_cartaAtual.id) {
-    window.mostrarToast?.("Salve a carta pelo menos uma vez antes de ver o histórico de versões.", "error");
+    window.mostrarToast?.(
+      "Salve a carta pelo menos uma vez antes de ver o histórico de versões.",
+      "error",
+    );
     return;
   }
 
@@ -765,38 +958,58 @@ async function _abrirHistoricoVersoes(estado = null) {
   window.abrirModal?.("Histórico de Versões", body, footer);
 
   try {
-    if(!estado) estado = await paginasVersoesCarta.iniciar(query(collection(db,COL_CARTAS,_cartaAtual.id,'versoes'),orderBy('data','desc')));
+    if (!estado)
+      estado = await paginasVersoesCarta.iniciar(
+        query(
+          collection(db, COL_CARTAS, _cartaAtual.id, "versoes"),
+          orderBy("data", "desc"),
+        ),
+      );
     const versoes = estado.itens;
 
-    const html = versoes.length === 0
-      ? `<p style="font-size:var(--text-sm);color:var(--gray-500);padding:8px 0">Nenhuma versão anterior salva ainda. Toda vez que você salvar alterações, a versão anterior fica guardada aqui.</p>`
-      : `<ul class="ca-versoes-lista">
-          ${versoes.map(v => `
+    const html =
+      versoes.length === 0
+        ? `<p style="font-size:var(--text-sm);color:var(--gray-500);padding:8px 0">Nenhuma versão anterior salva ainda. Toda vez que você salvar alterações, a versão anterior fica guardada aqui.</p>`
+        : `<ul class="ca-versoes-lista">
+          ${versoes
+            .map(
+              (v) => `
             <li>
               <div class="ca-versao-info">
-                <strong>${formatarDataLocal(v.data)} às ${(v.data?.toDate?.() || new Date()).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</strong>
+                <strong>${formatarDataLocal(v.data)} às ${(v.data?.toDate?.() || new Date()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</strong>
                 <span>Por ${escHtml(v.usuarioNome || "—")} · ${v.status === "finalizada" ? "Finalizada" : "Rascunho"}</span>
               </div>
               <div class="ca-versao-acoes">
                 <button class="btn-ghost" data-versao-id="${v.id}" id="btnComparar_${v.id}">Comparar</button>
                 <button class="btn-secondary" data-versao-id="${v.id}" id="btnRestaurar_${v.id}">Restaurar</button>
               </div>
-            </li>`).join("")}
+            </li>`,
+            )
+            .join("")}
         </ul>`;
 
     const modalEl = document.getElementById("modalBody");
     if (modalEl) {
       modalEl.innerHTML = `<div class="form-usuario">${html}</div>`;
-      montarPaginacao(modalEl,estado,async delta => _abrirHistoricoVersoes(delta ? await paginasVersoesCarta.mover(delta) : null));
-      versoes.forEach(v => {
-        document.getElementById(`btnRestaurar_${v.id}`)?.addEventListener("click", () => _restaurarVersao(v));
-        document.getElementById(`btnComparar_${v.id}`)?.addEventListener("click", () => _abrirComparacaoVersao(v));
+      montarPaginacao(modalEl, estado, async (delta) =>
+        _abrirHistoricoVersoes(
+          delta ? await paginasVersoesCarta.mover(delta) : null,
+        ),
+      );
+      versoes.forEach((v) => {
+        document
+          .getElementById(`btnRestaurar_${v.id}`)
+          ?.addEventListener("click", () => _restaurarVersao(v));
+        document
+          .getElementById(`btnComparar_${v.id}`)
+          ?.addEventListener("click", () => _abrirComparacaoVersao(v));
       });
     }
   } catch (err) {
     console.error("Erro ao carregar versões:", err);
     const modalEl = document.getElementById("modalBody");
-    if (modalEl) modalEl.innerHTML = `<p style="color:var(--color-danger)">Erro ao carregar histórico de versões.</p>`;
+    if (modalEl)
+      modalEl.innerHTML = `<p style="color:var(--color-danger)">Erro ao carregar histórico de versões.</p>`;
   }
 }
 
@@ -805,53 +1018,90 @@ function _extrairTextoParaDiff(html) {
   const tmp = document.createElement("div");
   tmp.innerHTML = html || "";
   // Insere quebra de linha entre blocos (parágrafos, divs) pra não grudar o texto todo numa linha só
-  tmp.querySelectorAll("p, div, br, li").forEach(el => el.insertAdjacentText("beforebegin", "\n"));
-  return (tmp.textContent || "").replace(/\n{2,}/g, "\n").split("\n").map(l => l.trim()).filter(Boolean);
+  tmp
+    .querySelectorAll("p, div, br, li")
+    .forEach((el) => el.insertAdjacentText("beforebegin", "\n"));
+  return (tmp.textContent || "")
+    .replace(/\n{2,}/g, "\n")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
 }
 
 // Diff palavra-a-palavra usando LCS (maior subsequência comum), como um diff de texto simples
 function _diffPalavras(a, b) {
-  const wa = a.split(/(\s+)/).filter(t => t !== "");
-  const wb = b.split(/(\s+)/).filter(t => t !== "");
-  const n = wa.length, m = wb.length;
+  const wa = a.split(/(\s+)/).filter((t) => t !== "");
+  const wb = b.split(/(\s+)/).filter((t) => t !== "");
+  const n = wa.length,
+    m = wb.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = wa[i] === wb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] =
+        wa[i] === wb[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
-  let i = 0, j = 0;
+  let i = 0,
+    j = 0;
   const ops = [];
   while (i < n && j < m) {
-    if (wa[i] === wb[j]) { ops.push({ tipo: "igual", texto: wa[i] }); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ tipo: "del", texto: wa[i] }); i++; }
-    else { ops.push({ tipo: "add", texto: wb[j] }); j++; }
+    if (wa[i] === wb[j]) {
+      ops.push({ tipo: "igual", texto: wa[i] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      ops.push({ tipo: "del", texto: wa[i] });
+      i++;
+    } else {
+      ops.push({ tipo: "add", texto: wb[j] });
+      j++;
+    }
   }
-  while (i < n) { ops.push({ tipo: "del", texto: wa[i] }); i++; }
-  while (j < m) { ops.push({ tipo: "add", texto: wb[j] }); j++; }
+  while (i < n) {
+    ops.push({ tipo: "del", texto: wa[i] });
+    i++;
+  }
+  while (j < m) {
+    ops.push({ tipo: "add", texto: wb[j] });
+    j++;
+  }
   return ops;
 }
 
 function _abrirComparacaoVersao(versao) {
   const linhasAntigas = _extrairTextoParaDiff(versao.conteudoHtml);
-  const linhasAtuais = _extrairTextoParaDiff(document.getElementById("caCorpo").innerHTML);
+  const linhasAtuais = _extrairTextoParaDiff(
+    document.getElementById("caCorpo").innerHTML,
+  );
 
   // Alinha linha a linha usando LCS também nas linhas (pra não misturar parágrafos diferentes)
-  const n = linhasAntigas.length, m = linhasAtuais.length;
+  const n = linhasAntigas.length,
+    m = linhasAtuais.length;
   const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = linhasAntigas[i] === linhasAtuais[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] =
+        linhasAntigas[i] === linhasAtuais[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
-  let i = 0, j = 0;
+  let i = 0,
+    j = 0;
   // Monta uma sequência de operações em ordem: "igual" (linha idêntica) ou blocos
   // consecutivos de "removida"/"adicionada" (linhas que saíram/entraram naquele trecho).
   const passos = [];
   while (i < n && j < m) {
     if (linhasAntigas[i] === linhasAtuais[j]) {
-      passos.push({ tipo: "igual", esq: linhasAntigas[i], dir: linhasAtuais[j] });
-      i++; j++;
+      passos.push({
+        tipo: "igual",
+        esq: linhasAntigas[i],
+        dir: linhasAtuais[j],
+      });
+      i++;
+      j++;
     } else if (dp[i + 1][j] >= dp[i][j + 1]) {
       passos.push({ tipo: "removida", texto: linhasAntigas[i] });
       i++;
@@ -860,13 +1110,20 @@ function _abrirComparacaoVersao(versao) {
       j++;
     }
   }
-  while (i < n) { passos.push({ tipo: "removida", texto: linhasAntigas[i] }); i++; }
-  while (j < m) { passos.push({ tipo: "adicionada", texto: linhasAtuais[j] }); j++; }
+  while (i < n) {
+    passos.push({ tipo: "removida", texto: linhasAntigas[i] });
+    i++;
+  }
+  while (j < m) {
+    passos.push({ tipo: "adicionada", texto: linhasAtuais[j] });
+    j++;
+  }
 
   // Agrupa blocos consecutivos de removidas + adicionadas: quando um trecho de linhas
   // saiu e outro entrou no mesmo lugar, tratamos como "linhas editadas" e fazemos o
   // diff palavra-a-palavra entre elas, em vez de marcar a linha inteira como trocada.
-  const linhasEsq = [], linhasDir = [];
+  const linhasEsq = [],
+    linhasDir = [];
   let k = 0;
   while (k < passos.length) {
     const p = passos[k];
@@ -878,32 +1135,61 @@ function _abrirComparacaoVersao(versao) {
     }
     // Coleta o bloco de removidas seguido do bloco de adicionadas (nessa ordem)
     const removidas = [];
-    while (k < passos.length && passos[k].tipo === "removida") { removidas.push(passos[k].texto); k++; }
+    while (k < passos.length && passos[k].tipo === "removida") {
+      removidas.push(passos[k].texto);
+      k++;
+    }
     const adicionadas = [];
-    while (k < passos.length && passos[k].tipo === "adicionada") { adicionadas.push(passos[k].texto); k++; }
+    while (k < passos.length && passos[k].tipo === "adicionada") {
+      adicionadas.push(passos[k].texto);
+      k++;
+    }
 
     const pares = Math.min(removidas.length, adicionadas.length);
     for (let p2 = 0; p2 < pares; p2++) {
       const ops = _diffPalavras(removidas[p2], adicionadas[p2]);
-      const htmlEsq = ops.filter(o => o.tipo !== "add")
-        .map(o => o.tipo === "del" ? `<del>${escHtml(o.texto)}</del>` : escHtml(o.texto)).join("");
-      const htmlDir = ops.filter(o => o.tipo !== "del")
-        .map(o => o.tipo === "add" ? `<ins>${escHtml(o.texto)}</ins>` : escHtml(o.texto)).join("");
+      const htmlEsq = ops
+        .filter((o) => o.tipo !== "add")
+        .map((o) =>
+          o.tipo === "del"
+            ? `<del>${escHtml(o.texto)}</del>`
+            : escHtml(o.texto),
+        )
+        .join("");
+      const htmlDir = ops
+        .filter((o) => o.tipo !== "del")
+        .map((o) =>
+          o.tipo === "add"
+            ? `<ins>${escHtml(o.texto)}</ins>`
+            : escHtml(o.texto),
+        )
+        .join("");
       linhasEsq.push({ tipo: "editada", html: htmlEsq });
       linhasDir.push({ tipo: "editada", html: htmlDir });
     }
     // Linhas removidas/adicionadas que sobraram sem par viram remoção/adição pura
     for (let p2 = pares; p2 < removidas.length; p2++) {
-      linhasEsq.push({ tipo: "removida", html: `<del>${escHtml(removidas[p2])}</del>` });
+      linhasEsq.push({
+        tipo: "removida",
+        html: `<del>${escHtml(removidas[p2])}</del>`,
+      });
     }
     for (let p2 = pares; p2 < adicionadas.length; p2++) {
-      linhasDir.push({ tipo: "adicionada", html: `<ins>${escHtml(adicionadas[p2])}</ins>` });
+      linhasDir.push({
+        tipo: "adicionada",
+        html: `<ins>${escHtml(adicionadas[p2])}</ins>`,
+      });
     }
   }
 
-  const renderLado = (linhas) => linhas.map(l =>
-    `<p class="ca-diff-linha ca-diff-linha--${l.tipo}">${l.html}</p>`
-  ).join("") || `<p class="ca-diff-linha" style="color:var(--gray-400)">(vazio)</p>`;
+  const renderLado = (linhas) =>
+    linhas
+      .map(
+        (l) =>
+          `<p class="ca-diff-linha ca-diff-linha--${l.tipo}">${l.html}</p>`,
+      )
+      .join("") ||
+    `<p class="ca-diff-linha" style="color:var(--gray-400)">(vazio)</p>`;
 
   const body = `
     <div class="ca-diff-wrap">
@@ -921,7 +1207,9 @@ function _abrirComparacaoVersao(versao) {
     <button class="btn-primary" id="btnRestaurarDaComparacao">Restaurar esta versão</button>`;
 
   window.abrirModal?.(`Comparar Versões`, body, footer, { tamanho: "lg" });
-  document.getElementById("btnRestaurarDaComparacao")?.addEventListener("click", () => _restaurarVersao(versao));
+  document
+    .getElementById("btnRestaurarDaComparacao")
+    ?.addEventListener("click", () => _restaurarVersao(versao));
 }
 
 function _restaurarVersao(versao) {
@@ -939,8 +1227,8 @@ async function _registrarDownload(tipo) {
     await updateDoc(doc(db, COL_CARTAS, _cartaAtual.id), {
       [`ultimoDownload${tipo}`]: {
         por: _dadosUsuario?.nome || _usuarioAtual?.email || "—",
-        em: Timestamp.now()
-      }
+        em: Timestamp.now(),
+      },
     });
   } catch (err) {
     console.error("Erro ao registrar log de download:", err);
@@ -952,10 +1240,12 @@ function _imprimirCarta(comoDownloadPdf = false) {
   const cabecalho = document.getElementById("caCabecalho").innerHTML;
   const corpo = document.getElementById("caCorpo").innerHTML;
   const rodape = document.getElementById("caRodape").innerHTML;
-  const lineHeight = document.getElementById("caCorpo").style.lineHeight || "1.15";
+  const lineHeight =
+    document.getElementById("caCorpo").style.lineHeight || "1.15";
 
   const win = window.open("", "_blank");
-  win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+  win.document
+    .write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
     <title>Carta de Anuência</title>
     <style>
       @page { size: A4; margin: 22mm 20mm; }
@@ -1000,28 +1290,44 @@ function _exportarDocx(dadosCliente) {
       ${rodape ? `<div style="font-size:9pt;color:#666;margin-top:18pt">${rodape}</div>` : ""}
     </body></html>`;
 
-  const blob = new Blob(['\ufeff', htmlDoc], { type: "application/msword" });
+  const blob = new Blob(["\ufeff", htmlDoc], { type: "application/msword" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  const nomeArq = (dadosCliente?.cliente?.nome || "cliente").replace(/[^\w]+/g, "_");
+  const nomeArq = (dadosCliente?.cliente?.nome || "cliente").replace(
+    /[^\w]+/g,
+    "_",
+  );
   link.download = `Carta_Anuencia_${nomeArq}.doc`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
 
   _registrarDownload("DOCX");
-  window.mostrarToast?.("Arquivo .doc gerado! Ele abre normalmente no Microsoft Word.", "success");
+  window.mostrarToast?.(
+    "Arquivo .doc gerado! Ele abre normalmente no Microsoft Word.",
+    "success",
+  );
 }
 
 // ── Fechar editor ────────────────────────────────────────────
 function _fecharEditor() {
   if (_cartaAtual.sujo) {
-    const confirmar = window.confirm("Há alterações não salvas. Deseja salvar como rascunho antes de sair?");
-    if (confirmar) { _salvarCarta("rascunho", false); }
+    const confirmar = window.confirm(
+      "Há alterações não salvas. Deseja salvar como rascunho antes de sair?",
+    );
+    if (confirmar) {
+      _salvarCarta("rascunho", false);
+    }
   }
   if (_cartaAtual.autoSaveTimer) clearInterval(_cartaAtual.autoSaveTimer);
   const overlay = document.getElementById("cartaAnuenciaOverlay");
   if (overlay) overlay.hidden = true;
   document.body.style.overflow = "";
-  _cartaAtual = { id: null, clienteId: null, status: "rascunho", autoSaveTimer: null, sujo: false };
+  _cartaAtual = {
+    id: null,
+    clienteId: null,
+    status: "rascunho",
+    autoSaveTimer: null,
+    sujo: false,
+  };
 }

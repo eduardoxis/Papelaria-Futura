@@ -27,7 +27,7 @@ import {
   count,
   sum,
   writeBatch,
-  memorizarResumo
+  memorizarResumo,
 } from "./operacoes-banco.js";
 
 import { db } from "./firebase-config.js";
@@ -46,7 +46,9 @@ function normalizarTipoOrcamento(tipo) {
 
 function pertenceAoTipoOrcamento(cotacao, tipo) {
   const tipoNormalizado = normalizarTipoOrcamento(tipo);
-  const tipoDaCotacao = String(cotacao?.tipoOrcamento || "").trim().toLowerCase();
+  const tipoDaCotacao = String(cotacao?.tipoOrcamento || "")
+    .trim()
+    .toLowerCase();
 
   // A lista da Papelaria Futura reúne as cotações antigas e quaisquer
   // registros sem uma marcação explícita de FM3/HTL.
@@ -61,25 +63,34 @@ function pertenceAoTipoOrcamento(cotacao, tipo) {
 // ----------------------------------------------------------------
 // Criar nova cotação
 // ----------------------------------------------------------------
-export async function criarCotacao(dados, uidUsuario, diasParaPrimeiroLembrete = 4) {
+export async function criarCotacao(
+  dados,
+  uidUsuario,
+  diasParaPrimeiroLembrete = 4,
+) {
   try {
-    const proximoLembreteEm = Timestamp.fromDate(new Date(
-      Date.now() + Math.max(1, Number(diasParaPrimeiroLembrete) || 4) * 86400000
-    ));
+    const proximoLembreteEm = Timestamp.fromDate(
+      new Date(
+        Date.now() +
+          Math.max(1, Number(diasParaPrimeiroLembrete) || 4) * 86400000,
+      ),
+    );
     const cotacao = {
       ...dados,
       tipoOrcamento: normalizarTipoOrcamento(dados.tipoOrcamento),
-      criadoPor:   uidUsuario,
+      criadoPor: uidUsuario,
       dataCriacao: serverTimestamp(),
-      updatedAt:   serverTimestamp(),
-      status:      dados.status || "ativa",
+      updatedAt: serverTimestamp(),
+      status: dados.status || "ativa",
       etapaLembrete: 0,
       proximoLembreteEm,
-      historico: [{
-        usuario: dados.funcionario || "—",
-        data:    new Date().toISOString(),
-        acao:    "criação"
-      }]
+      historico: [
+        {
+          usuario: dados.funcionario || "—",
+          data: new Date().toISOString(),
+          acao: "criação",
+        },
+      ],
     };
 
     const docRef = await addDoc(collection(db, COLECAO_COTACOES), cotacao);
@@ -93,16 +104,20 @@ export async function criarCotacao(dados, uidUsuario, diasParaPrimeiroLembrete =
 // ----------------------------------------------------------------
 // Atualizar cotação existente
 // ----------------------------------------------------------------
-export async function atualizarCotacao(id, dados, usuarioHistorico = dados.funcionario || "—") {
+export async function atualizarCotacao(
+  id,
+  dados,
+  usuarioHistorico = dados.funcionario || "—",
+) {
   try {
     await updateDoc(doc(db, COLECAO_COTACOES, id), {
       ...dados,
       updatedAt: serverTimestamp(),
       historico: arrayUnion({
         usuario: usuarioHistorico,
-        data:    new Date().toISOString(),
-        acao:    "edição"
-      })
+        data: new Date().toISOString(),
+        acao: "edição",
+      }),
     });
     return { sucesso: true };
   } catch (erro) {
@@ -144,7 +159,7 @@ export async function listarCotacoes({
   dataFim = null,
   limitQtd = 30,
   cursor = null,
-  tipoOrcamento = "original"
+  tipoOrcamento = "original",
 } = {}) {
   try {
     const tipoNormalizado = normalizarTipoOrcamento(tipoOrcamento);
@@ -156,11 +171,15 @@ export async function listarCotacoes({
 
       if (temFiltroData) {
         if (dataInicio) {
-          const inicio = new Date(dataInicio); inicio.setHours(0, 0, 0, 0);
-          restricoes.push(where("dataCriacao", ">=", Timestamp.fromDate(inicio)));
+          const inicio = new Date(dataInicio);
+          inicio.setHours(0, 0, 0, 0);
+          restricoes.push(
+            where("dataCriacao", ">=", Timestamp.fromDate(inicio)),
+          );
         }
         if (dataFim) {
-          const fim = new Date(dataFim); fim.setHours(23, 59, 59, 999);
+          const fim = new Date(dataFim);
+          fim.setHours(23, 59, 59, 999);
           restricoes.push(where("dataCriacao", "<=", Timestamp.fromDate(fim)));
         }
       }
@@ -171,7 +190,9 @@ export async function listarCotacoes({
     // O texto do cliente e as cotações do modelo original exigem uma
     // filtragem local: Firestore não busca texto e os registros antigos não
     // têm tipoOrcamento. A leitura ocorre em poucos lotes e não pula itens.
-    const termo = String(cliente || "").trim().toLowerCase();
+    const termo = String(cliente || "")
+      .trim()
+      .toLowerCase();
     // A consulta lê somente uma página e um item extra por vez. Caso parte
     // dos registros pertença a FM3/HTL, busca o próximo lote apenas até
     // completar a página da Papelaria Futura.
@@ -185,29 +206,51 @@ export async function listarCotacoes({
       restricoes.push(limit(TAMANHO_LOTE));
       if (cursorAtual) restricoes.push(startAfter(cursorAtual));
 
-      const snapshot = await getDocs(query(collection(db, COLECAO_COTACOES), ...restricoes));
+      const snapshot = await getDocs(
+        query(collection(db, COLECAO_COTACOES), ...restricoes),
+      );
       if (snapshot.empty) {
-        return { sucesso: true, cotacoes: encontrados.map(item => item.cotacao), proximoCursor: null, temMais: false };
+        return {
+          sucesso: true,
+          cotacoes: encontrados.map((item) => item.cotacao),
+          proximoCursor: null,
+          temMais: false,
+        };
       }
 
       for (const documento of snapshot.docs) {
         const cotacao = { id: documento.id, ...documento.data() };
-        const correspondeAoCliente = !termo || String(cotacao.cliente || "").toLowerCase().includes(termo);
-        if (!pertenceAoTipoOrcamento(cotacao, tipoNormalizado) || !correspondeAoCliente) continue;
+        const correspondeAoCliente =
+          !termo ||
+          String(cotacao.cliente || "")
+            .toLowerCase()
+            .includes(termo);
+        if (
+          !pertenceAoTipoOrcamento(cotacao, tipoNormalizado) ||
+          !correspondeAoCliente
+        )
+          continue;
 
         encontrados.push({ cotacao, documento });
         if (encontrados.length > limitQtd) {
           return {
             sucesso: true,
-            cotacoes: encontrados.slice(0, limitQtd).map(item => item.cotacao),
+            cotacoes: encontrados
+              .slice(0, limitQtd)
+              .map((item) => item.cotacao),
             proximoCursor: encontrados[limitQtd - 1].documento,
-            temMais: true
+            temMais: true,
           };
         }
       }
 
       if (snapshot.docs.length < TAMANHO_LOTE) {
-        return { sucesso: true, cotacoes: encontrados.map(item => item.cotacao), proximoCursor: null, temMais: false };
+        return {
+          sucesso: true,
+          cotacoes: encontrados.map((item) => item.cotacao),
+          proximoCursor: null,
+          temMais: false,
+        };
       }
       cursorAtual = snapshot.docs[snapshot.docs.length - 1];
     }
@@ -215,9 +258,9 @@ export async function listarCotacoes({
     // Protege contra uma busca sem fim em coleções muito grandes.
     return {
       sucesso: true,
-      cotacoes: encontrados.map(item => item.cotacao),
+      cotacoes: encontrados.map((item) => item.cotacao),
       proximoCursor: cursorAtual,
-      temMais: true
+      temMais: true,
     };
   } catch (erro) {
     console.error("Erro ao listar cotações:", erro);
@@ -241,19 +284,29 @@ export async function excluirCotacao(id) {
 // ----------------------------------------------------------------
 // Totais para o Dashboard
 // ----------------------------------------------------------------
-export async function buscarEstatisticas(uidUsuario = null, apenasAdmin = false) {
-  return memorizarResumo('dashboard:'+(uidUsuario || 'todos')+':'+new Date().toISOString().slice(0,7),COLECAO_COTACOES,() => calcularEstatisticas(uidUsuario,apenasAdmin));
+export async function buscarEstatisticas(
+  uidUsuario = null,
+  apenasAdmin = false,
+) {
+  return memorizarResumo(
+    "dashboard:" +
+      (uidUsuario || "todos") +
+      ":" +
+      new Date().toISOString().slice(0, 7),
+    COLECAO_COTACOES,
+    () => calcularEstatisticas(uidUsuario, apenasAdmin),
+  );
 }
 async function calcularEstatisticas(uidUsuario = null, apenasAdmin = false) {
   try {
-    const agora       = new Date();
-    const inicioMes   = new Date(agora.getFullYear(), agora.getMonth(), 1);
+    const agora = new Date();
+    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
     const filtros = uidUsuario ? [where("criadoPor", "==", uidUsuario)] : [];
     const consultaTotal = query(collection(db, COLECAO_COTACOES), ...filtros);
     const consultaMes = query(
       collection(db, COLECAO_COTACOES),
       ...filtros,
-      where("dataCriacao", ">=", Timestamp.fromDate(inicioMes))
+      where("dataCriacao", ">=", Timestamp.fromDate(inicioMes)),
     );
 
     // Agregações retornam somente os números calculados pelo Firestore,
@@ -261,9 +314,9 @@ async function calcularEstatisticas(uidUsuario = null, apenasAdmin = false) {
     const [total, mes] = await Promise.all([
       getAggregateFromServer(consultaTotal, {
         quantidade: count(),
-        valor: sum("valorTotal")
+        valor: sum("valorTotal"),
       }),
-      getAggregateFromServer(consultaMes, { quantidade: count() })
+      getAggregateFromServer(consultaMes, { quantidade: count() }),
     ]);
 
     return {
@@ -271,7 +324,7 @@ async function calcularEstatisticas(uidUsuario = null, apenasAdmin = false) {
       totalCotacoes: total.data().quantidade || 0,
       valorTotalGeral: Number(total.data().valor) || 0,
       cotacoesMes: mes.data().quantidade || 0,
-      ultimas: []
+      ultimas: [],
     };
   } catch (erro) {
     console.error("Erro ao buscar estatísticas:", erro);
@@ -290,8 +343,13 @@ const COLECAO_MARCAS = "pf_marcas";
 // digitada livremente quando não estiver cadastrada.
 export async function listarMarcas() {
   try {
-    const snap = await getDocs(query(collection(db, COLECAO_MARCAS), orderBy("nome")));
-    return { sucesso: true, marcas: snap.docs.map(d => ({ id: d.id, ...d.data() })) };
+    const snap = await getDocs(
+      query(collection(db, COLECAO_MARCAS), orderBy("nome")),
+    );
+    return {
+      sucesso: true,
+      marcas: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    };
   } catch (erro) {
     console.error("Erro ao listar marcas:", erro);
     return { sucesso: false, marcas: [], erro: erro.message };
@@ -303,10 +361,14 @@ export async function listarMarcas() {
 // ----------------------------------------------------------------
 export async function salvarUsuario(uid, dados) {
   try {
-    await setDoc(doc(db, COLECAO_USUARIOS, uid), {
-      ...dados,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
+    await setDoc(
+      doc(db, COLECAO_USUARIOS, uid),
+      {
+        ...dados,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
     return { sucesso: true };
   } catch (erro) {
     console.error("Erro ao salvar usuário:", erro);
@@ -320,7 +382,7 @@ export async function salvarUsuario(uid, dados) {
 export async function listarUsuarios() {
   try {
     const snapshot = await getDocs(collection(db, COLECAO_USUARIOS));
-    const usuarios = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    const usuarios = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     return { sucesso: true, usuarios };
   } catch (erro) {
     console.error("Erro ao listar usuários:", erro);
@@ -332,12 +394,16 @@ export async function listarUsuarios() {
 // Sessões de Caixa (abrir/fechar) + relatório de fechamento
 // ----------------------------------------------------------------
 const COL_CAIXA_SESSOES = "pf_caixa_sessoes";
-const COL_VENDAS_DB     = "pf_vendas";
+const COL_VENDAS_DB = "pf_vendas";
 
 export async function buscarSessaoCaixaAberta() {
   try {
     const snap = await getDocs(
-      query(collection(db, COL_CAIXA_SESSOES), where("status", "==", "aberto"), limit(1))
+      query(
+        collection(db, COL_CAIXA_SESSOES),
+        where("status", "==", "aberto"),
+        limit(1),
+      ),
     );
     if (snap.empty) return { sucesso: true, sessao: null };
     const d = snap.docs[0];
@@ -348,7 +414,11 @@ export async function buscarSessaoCaixaAberta() {
   }
 }
 
-export async function abrirCaixaSessao({ operadorUid, operadorNome, valorAbertura = 0 }) {
+export async function abrirCaixaSessao({
+  operadorUid,
+  operadorNome,
+  valorAbertura = 0,
+}) {
   try {
     const doc_ = {
       status: "aberto",
@@ -356,7 +426,7 @@ export async function abrirCaixaSessao({ operadorUid, operadorNome, valorAbertur
       operadorAberturaNome: operadorNome || "—",
       valorAbertura: Number(valorAbertura) || 0,
       abertoEm: serverTimestamp(),
-      fechadoEm: null
+      fechadoEm: null,
     };
     const ref = await addDoc(collection(db, COL_CAIXA_SESSOES), doc_);
     return { sucesso: true, id: ref.id };
@@ -372,7 +442,7 @@ export async function fecharCaixaSessao(sessaoId, { operadorNome, resumo }) {
       status: "fechado",
       operadorFechamentoNome: operadorNome || "—",
       fechadoEm: serverTimestamp(),
-      resumo: resumo || null
+      resumo: resumo || null,
     });
     return { sucesso: true };
   } catch (erro) {
@@ -384,15 +454,16 @@ export async function fecharCaixaSessao(sessaoId, { operadorNome, resumo }) {
 // Lista vendas (pf_vendas) criadas a partir de um instante (Date ou Timestamp)
 export async function listarVendasDesde(dataInicio) {
   try {
-    const inicioTs = dataInicio instanceof Date ? Timestamp.fromDate(dataInicio) : dataInicio;
+    const inicioTs =
+      dataInicio instanceof Date ? Timestamp.fromDate(dataInicio) : dataInicio;
     const snap = await getDocs(
       query(
         collection(db, COL_VENDAS_DB),
         where("criadoEm", ">=", inicioTs),
-        orderBy("criadoEm", "asc")
-      )
+        orderBy("criadoEm", "asc"),
+      ),
     );
-    const vendas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const vendas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     return { sucesso: true, vendas };
   } catch (erro) {
     console.error("Erro ao listar vendas desde a abertura:", erro);
@@ -403,17 +474,19 @@ export async function listarVendasDesde(dataInicio) {
 // Lista vendas (pf_vendas) entre duas datas (ex: um dia inteiro, 00:00 a 23:59:59)
 export async function listarVendasEntre(dataInicio, dataFim) {
   try {
-    const inicioTs = dataInicio instanceof Date ? Timestamp.fromDate(dataInicio) : dataInicio;
-    const fimTs    = dataFim instanceof Date ? Timestamp.fromDate(dataFim) : dataFim;
+    const inicioTs =
+      dataInicio instanceof Date ? Timestamp.fromDate(dataInicio) : dataInicio;
+    const fimTs =
+      dataFim instanceof Date ? Timestamp.fromDate(dataFim) : dataFim;
     const snap = await getDocs(
       query(
         collection(db, COL_VENDAS_DB),
         where("criadoEm", ">=", inicioTs),
         where("criadoEm", "<=", fimTs),
-        orderBy("criadoEm", "asc")
-      )
+        orderBy("criadoEm", "asc"),
+      ),
     );
-    const vendas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const vendas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     return { sucesso: true, vendas };
   } catch (erro) {
     console.error("Erro ao listar vendas do período:", erro);
@@ -429,9 +502,13 @@ const COL_VENDAS_LOG = "pf_vendas";
 export async function listarVendas({ limitQtd = 30 } = {}) {
   try {
     const snapshot = await getDocs(
-      query(collection(db, COL_VENDAS_LOG), orderBy("criadoEm", "desc"), limit(limitQtd))
+      query(
+        collection(db, COL_VENDAS_LOG),
+        orderBy("criadoEm", "desc"),
+        limit(limitQtd),
+      ),
     );
-    const vendas = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    const vendas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     return { sucesso: true, vendas };
   } catch (erro) {
     console.error("Erro ao listar vendas:", erro);
@@ -458,8 +535,8 @@ export async function excluirUsuarioFirestore(uid) {
 
 export function formatarMoeda(valor) {
   return new Intl.NumberFormat("pt-BR", {
-    style:    "currency",
-    currency: "BRL"
+    style: "currency",
+    currency: "BRL",
   }).format(Number(valor) || 0);
 }
 
@@ -467,7 +544,9 @@ export function formatarData(timestamp) {
   if (!timestamp) return "—";
   const data = timestamp?.toDate?.() || new Date(timestamp);
   return data.toLocaleDateString("pt-BR", {
-    day: "2-digit", month: "2-digit", year: "numeric"
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
   });
 }
 
@@ -488,7 +567,8 @@ export function exportarExcel(nomeArquivo, linhas) {
     const ws = window.XLSX.utils.aoa_to_sheet(linhas);
     const wb = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(wb, ws, "Dados");
-    if (!wb.SheetNames.length) throw new Error("O arquivo não contém planilhas válidas.");
+    if (!wb.SheetNames.length)
+      throw new Error("O arquivo não contém planilhas válidas.");
     window.XLSX.writeFile(wb, nomeArquivo);
     return true;
   } catch (erro) {
@@ -505,16 +585,19 @@ export function exportarExcelMultiplasAbas(nomeArquivo, abas) {
       console.error("Biblioteca XLSX não carregada.");
       return false;
     }
-    if (!Array.isArray(abas) || abas.length === 0) throw new Error("Nenhuma aba foi fornecida para o Excel.");
+    if (!Array.isArray(abas) || abas.length === 0)
+      throw new Error("Nenhuma aba foi fornecida para o Excel.");
     const wb = window.XLSX.utils.book_new();
-    abas.forEach(aba => {
-      if (!aba?.nome || !Array.isArray(aba.linhas) || aba.linhas.length === 0) return;
+    abas.forEach((aba) => {
+      if (!aba?.nome || !Array.isArray(aba.linhas) || aba.linhas.length === 0)
+        return;
       const ws = window.XLSX.utils.aoa_to_sheet(aba.linhas);
       // Nome da aba no Excel tem limite de 31 caracteres e não pode ter alguns símbolos
       const nomeAba = aba.nome.replace(/[\\/*?:\[\]]/g, "").substring(0, 31);
       window.XLSX.utils.book_append_sheet(wb, ws, nomeAba);
     });
-    if (!wb.SheetNames.length) throw new Error("O arquivo não contém planilhas válidas.");
+    if (!wb.SheetNames.length)
+      throw new Error("O arquivo não contém planilhas válidas.");
     window.XLSX.writeFile(wb, nomeArquivo);
     return true;
   } catch (erro) {
@@ -541,7 +624,9 @@ export async function buscarUltimoBackup() {
 
 export async function salvarUltimoBackup() {
   try {
-    await setDoc(doc(db, COLECAO_CONFIG, DOC_ULTIMO_BACKUP), { em: serverTimestamp() });
+    await setDoc(doc(db, COLECAO_CONFIG, DOC_ULTIMO_BACKUP), {
+      em: serverTimestamp(),
+    });
     return { sucesso: true };
   } catch (erro) {
     console.error("Erro ao salvar data do último backup:", erro);
@@ -549,21 +634,20 @@ export async function salvarUltimoBackup() {
   }
 }
 
-
 // ================================================================
 // SENHA COTAÇÃO — Proteção de Editar/Excluir
 // ================================================================
 
 const COLECAO_CONFIG = "config";
-const DOC_SENHA_COT  = "senhaCotacao";
+const DOC_SENHA_COT = "senhaCotacao";
 
 async function _hashSenha(senha) {
   const buf = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(senha)
+    new TextEncoder().encode(senha),
   );
   return Array.from(new Uint8Array(buf))
-    .map(b => b.toString(16).padStart(2, "0"))
+    .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
 
@@ -572,7 +656,7 @@ export async function salvarSenhaCotacao(novaSenha) {
     const hash = await _hashSenha(novaSenha);
     await setDoc(doc(db, COLECAO_CONFIG, DOC_SENHA_COT), {
       hash,
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
     return { sucesso: true };
   } catch (erro) {
@@ -593,7 +677,7 @@ export async function verificarSenhaCotacao(senha) {
     if (erro.code === "permission-denied") {
       return {
         sucesso: false,
-        erro: "Sem permissão para verificar a senha. Peça para um administrador liberar leitura da configuração no Firestore."
+        erro: "Sem permissão para verificar a senha. Peça para um administrador liberar leitura da configuração no Firestore.",
       };
     }
     return { sucesso: false, erro: erro.message };
@@ -632,7 +716,7 @@ export async function salvarConfigComissaoCriador(percentual) {
   try {
     await setDoc(doc(db, COLECAO_CONFIG, DOC_COMISSAO_CRIADOR), {
       percentual: Number(percentual) || 0,
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
     return { sucesso: true };
   } catch (erro) {
@@ -647,12 +731,19 @@ export async function listarCotacoesAprovadas() {
     // Sem orderBy na consulta de propósito: where + orderBy em campos
     // diferentes exige índice composto no Firestore. Ordena no cliente.
     const snap = await getDocs(
-      query(collection(db, COLECAO_COTACOES), where("status", "==", "aprovada"))
+      query(
+        collection(db, COLECAO_COTACOES),
+        where("status", "==", "aprovada"),
+      ),
     );
-    const cotacoes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const cotacoes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     cotacoes.sort((a, b) => {
-      const da = a.dataCriacao?.toDate ? a.dataCriacao.toDate() : new Date(a.dataCriacao || 0);
-      const db_ = b.dataCriacao?.toDate ? b.dataCriacao.toDate() : new Date(b.dataCriacao || 0);
+      const da = a.dataCriacao?.toDate
+        ? a.dataCriacao.toDate()
+        : new Date(a.dataCriacao || 0);
+      const db_ = b.dataCriacao?.toDate
+        ? b.dataCriacao.toDate()
+        : new Date(b.dataCriacao || 0);
       return db_ - da;
     });
     return { sucesso: true, cotacoes };
@@ -667,7 +758,7 @@ export async function marcarComissaoCriadorPaga(cotacaoId, paga) {
   try {
     await updateDoc(doc(db, COLECAO_COTACOES, cotacaoId), {
       comissaoCriadorPaga: !!paga,
-      comissaoCriadorPagaEm: paga ? serverTimestamp() : null
+      comissaoCriadorPagaEm: paga ? serverTimestamp() : null,
     });
     return { sucesso: true };
   } catch (erro) {
@@ -682,7 +773,7 @@ export async function marcarCotacaoPagaLoja(cotacaoId, paga) {
   try {
     await updateDoc(doc(db, COLECAO_COTACOES, cotacaoId), {
       pagoLoja: !!paga,
-      pagoLojaEm: paga ? serverTimestamp() : null
+      pagoLojaEm: paga ? serverTimestamp() : null,
     });
     return { sucesso: true };
   } catch (erro) {
@@ -711,7 +802,7 @@ export async function salvarConfigLembreteCotacao(dias) {
   try {
     await setDoc(doc(db, COLECAO_CONFIG, DOC_LEMBRETE_COTACAO), {
       dias: Number(dias) || 4,
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
     return { sucesso: true };
   } catch (erro) {
@@ -724,9 +815,16 @@ const DIAS_ENTRE_FOLLOW_UPS = 3;
 
 // Registra o contato em uma subcoleção (histórico completo) e atualiza
 // somente o resumo necessário no documento da cotação.
-export async function registrarLembreteCotacao(cotacaoId, {
-  atendente = "—", tipo = "Mensagem enviada", mensagem = "", resultado = "enviado", etapa = 1
-} = {}) {
+export async function registrarLembreteCotacao(
+  cotacaoId,
+  {
+    atendente = "—",
+    tipo = "Mensagem enviada",
+    mensagem = "",
+    resultado = "enviado",
+    etapa = 1,
+  } = {},
+) {
   try {
     const etapaAtual = Math.min(3, Math.max(1, Number(etapa) || 1));
     const ultimoContato = etapaAtual >= 3;
@@ -740,7 +838,7 @@ export async function registrarLembreteCotacao(cotacaoId, {
       tipo,
       mensagem,
       resultado,
-      enviadoEm: serverTimestamp()
+      enviadoEm: serverTimestamp(),
     });
     batch.update(cotacaoRef, {
       ultimoLembreteEm: serverTimestamp(),
@@ -748,11 +846,15 @@ export async function registrarLembreteCotacao(cotacaoId, {
       etapaLembrete: etapaAtual,
       proximoLembreteEm: ultimoContato
         ? null
-        : Timestamp.fromDate(new Date(Date.now() + DIAS_ENTRE_FOLLOW_UPS * 86400000)),
-      ...(ultimoContato ? {
-        status: "sem_retorno",
-        encerradaSemRetornoEm: serverTimestamp()
-      } : {})
+        : Timestamp.fromDate(
+            new Date(Date.now() + DIAS_ENTRE_FOLLOW_UPS * 86400000),
+          ),
+      ...(ultimoContato
+        ? {
+            status: "sem_retorno",
+            encerradaSemRetornoEm: serverTimestamp(),
+          }
+        : {}),
     });
     await batch.commit();
     return { sucesso: true };
@@ -762,20 +864,27 @@ export async function registrarLembreteCotacao(cotacaoId, {
   }
 }
 
-export async function listarHistoricoLembretes(cotacaoId, limiteHistorico = 20) {
+export async function listarHistoricoLembretes(
+  cotacaoId,
+  limiteHistorico = 20,
+) {
   try {
-    const snap = await getDocs(query(
-      collection(doc(db, COLECAO_COTACOES, cotacaoId), "lembretes"),
-      orderBy("enviadoEm", "desc"),
-      limit(limiteHistorico)
-    ));
-    return { sucesso: true, lembretes: snap.docs.map(d => ({ id: d.id, ...d.data() })) };
+    const snap = await getDocs(
+      query(
+        collection(doc(db, COLECAO_COTACOES, cotacaoId), "lembretes"),
+        orderBy("enviadoEm", "desc"),
+        limit(limiteHistorico),
+      ),
+    );
+    return {
+      sucesso: true,
+      lembretes: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    };
   } catch (erro) {
     console.error("Erro ao carregar histórico de lembretes:", erro);
     return { sucesso: false, erro: erro.message, lembretes: [] };
   }
 }
-
 
 // ================================================================
 // PLANILHAS DE COMISSÃO
@@ -788,14 +897,14 @@ export async function criarComissao(dados, uidUsuario) {
   try {
     const hash = await _hashSenha(dados.senha);
     const doc_ = {
-      titulo:     dados.titulo,
-      descricao:  dados.descricao || "",
+      titulo: dados.titulo,
+      descricao: dados.descricao || "",
       ativaNoCaixa: true,
-      senhaHash:  hash,
-      criadoPor:  uidUsuario,
+      senhaHash: hash,
+      criadoPor: uidUsuario,
       criadoPorNome: dados.criadoPorNome || "—",
       dataCriacao: serverTimestamp(),
-      updatedAt:  serverTimestamp()
+      updatedAt: serverTimestamp(),
     };
     const ref = await addDoc(collection(db, COLECAO_COMISSOES), doc_);
     return { sucesso: true, id: ref.id };
@@ -809,9 +918,11 @@ export async function criarComissao(dados, uidUsuario) {
 export async function listarComissoes({ atualizar = false } = {}) {
   try {
     const origem = collection(db, COLECAO_COMISSOES);
-    const snap = await (atualizar ? getDocsFromServer(origem) : getDocs(origem));
+    const snap = await (atualizar
+      ? getDocsFromServer(origem)
+      : getDocs(origem));
     const comissoes = snap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
+      .map((d) => ({ id: d.id, ...d.data() }))
       .sort((a, b) => {
         const da = a.dataCriacao?.toDate?.() || new Date(a.dataCriacao || 0);
         const db_ = b.dataCriacao?.toDate?.() || new Date(b.dataCriacao || 0);
@@ -828,7 +939,8 @@ export async function listarComissoes({ atualizar = false } = {}) {
 export async function buscarComissao(id) {
   try {
     const snap = await getDoc(doc(db, COLECAO_COMISSOES, id));
-    if (!snap.exists()) return { sucesso: false, erro: "Planilha não encontrada." };
+    if (!snap.exists())
+      return { sucesso: false, erro: "Planilha não encontrada." };
     return { sucesso: true, dados: { id: snap.id, ...snap.data() } };
   } catch (erro) {
     return { sucesso: false, erro: erro.message };
@@ -839,7 +951,8 @@ export async function buscarComissao(id) {
 export async function verificarSenhaComissao(comissaoId, senha) {
   try {
     const snap = await getDoc(doc(db, COLECAO_COMISSOES, comissaoId));
-    if (!snap.exists()) return { sucesso: false, erro: "Planilha não encontrada." };
+    if (!snap.exists())
+      return { sucesso: false, erro: "Planilha não encontrada." };
     const hash = await _hashSenha(String(senha ?? "").trim());
     if (hash === snap.data().senhaHash) return { sucesso: true };
     return { sucesso: false, erro: "Senha incorreta. Tente novamente." };
@@ -853,9 +966,9 @@ export async function excluirComissao(id) {
   try {
     // Exclui também todos os registros da planilha
     const registrosSnap = await getDocs(
-      collection(db, COLECAO_COMISSOES, id, "registros")
+      collection(db, COLECAO_COMISSOES, id, "registros"),
     );
-    const deletes = registrosSnap.docs.map(d => deleteDoc(d.ref));
+    const deletes = registrosSnap.docs.map((d) => deleteDoc(d.ref));
     await Promise.all(deletes);
     await deleteDoc(doc(db, COLECAO_COMISSOES, id));
     return { sucesso: true };
@@ -870,7 +983,7 @@ export async function atualizarComissao(id, dados) {
   try {
     await updateDoc(doc(db, COLECAO_COMISSOES, id), {
       ...dados,
-      updatedAt: serverTimestamp()
+      updatedAt: serverTimestamp(),
     });
     return { sucesso: true };
   } catch (erro) {
@@ -884,7 +997,12 @@ export async function adicionarRegistroComissao(comissaoId, dados) {
   try {
     const ref = await addDoc(
       collection(db, COLECAO_COMISSOES, comissaoId, "registros"),
-      { ...dados, ordem: Number(dados.ordem) || 0, dataCriacao: serverTimestamp(), updatedAt: serverTimestamp() }
+      {
+        ...dados,
+        ordem: Number(dados.ordem) || 0,
+        dataCriacao: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      },
     );
     return { sucesso: true, id: ref.id };
   } catch (erro) {
@@ -892,22 +1010,33 @@ export async function adicionarRegistroComissao(comissaoId, dados) {
   }
 }
 
-export async function listarRegistrosComissao(comissaoId, { limitQtd = 50, cursor = null } = {}) {
+export async function listarRegistrosComissao(
+  comissaoId,
+  { limitQtd = 50, cursor = null } = {},
+) {
   try {
     // Inclui também lançamentos antigos do caixa sem o campo ordem.
     // orderBy excluiria esses documentos; a ordenação ocorre abaixo, antes de paginar.
     const origem = collection(db, COLECAO_COMISSOES, comissaoId, "registros");
-    const snap = await memorizarResumo("registros-planilha:" + comissaoId, origem.path,
-      () => getDocs(origem), 300000);
-    const registros = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort(compararRegistrosComissao);
-    const inicio = cursor ? Math.max(0, registros.findIndex(r => r.id === cursor.id) + 1) : 0;
+    const snap = await memorizarResumo(
+      "registros-planilha:" + comissaoId,
+      origem.path,
+      () => getDocs(origem),
+      300000,
+    );
+    const registros = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort(compararRegistrosComissao);
+    const inicio = cursor
+      ? Math.max(0, registros.findIndex((r) => r.id === cursor.id) + 1)
+      : 0;
     const pagina = registros.slice(inicio, inicio + limitQtd);
     const temMais = inicio + pagina.length < registros.length;
     return {
       sucesso: true,
       registros: pagina,
       proximoCursor: temMais ? { id: pagina[pagina.length - 1].id } : null,
-      temMais
+      temMais,
     };
   } catch (erro) {
     return { sucesso: false, erro: erro.message };
@@ -918,7 +1047,7 @@ export async function atualizarRegistroComissao(comissaoId, registroId, dados) {
   try {
     await updateDoc(
       doc(db, COLECAO_COMISSOES, comissaoId, "registros", registroId),
-      { ...dados, updatedAt: serverTimestamp() }
+      { ...dados, updatedAt: serverTimestamp() },
     );
     return { sucesso: true };
   } catch (erro) {
@@ -929,13 +1058,10 @@ export async function atualizarRegistroComissao(comissaoId, registroId, dados) {
 export async function excluirRegistroComissao(comissaoId, registroId) {
   try {
     await deleteDoc(
-      doc(db, COLECAO_COMISSOES, comissaoId, "registros", registroId)
+      doc(db, COLECAO_COMISSOES, comissaoId, "registros", registroId),
     );
     return { sucesso: true };
   } catch (erro) {
     return { sucesso: false, erro: erro.message };
   }
 }
-
-
-

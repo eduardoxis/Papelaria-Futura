@@ -5,7 +5,13 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-if(!(process.env.PF_TEST_OCR_IMAGE||process.env.PF_TEST_OCR_PDF)||!process.env.PF_TEST_OCR_VENDOR){console.log('SKIP OCR real: defina PF_TEST_OCR_IMAGE e PF_TEST_OCR_VENDOR.');process.exit(0);}
+if (
+  !(process.env.PF_TEST_OCR_IMAGE || process.env.PF_TEST_OCR_PDF) ||
+  !process.env.PF_TEST_OCR_VENDOR
+) {
+  console.log("SKIP OCR real: defina PF_TEST_OCR_IMAGE e PF_TEST_OCR_VENDOR.");
+  process.exit(0);
+}
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const pasta = path.resolve(repo, "../loading-qa", String(Date.now()));
 fs.mkdirSync(pasta, { recursive: true });
@@ -16,16 +22,52 @@ const servidor = http.createServer((req, res) => {
     "Content-Type",
     p.endsWith(".css") ? "text/css" : "text/javascript",
   );
-  if(p==='/imagem.png'){res.setHeader('Content-Type',process.env.PF_TEST_OCR_PDF?'application/pdf':'image/png');return res.end(fs.readFileSync(process.env.PF_TEST_OCR_PDF||process.env.PF_TEST_OCR_IMAGE));}
-  if(p.startsWith('/pdf-vendor/')){
-    const raiz=path.resolve(process.env.PF_TEST_OCR_VENDOR,'../pdf');
-    const nome=p.slice('/pdf-vendor/'.length).replace('build/pdf.mjs','pdf.min.mjs').replace('build/pdf.worker.mjs','pdf.worker.min.mjs');
-    const arq=path.resolve(raiz,nome);
-    if(!arq.startsWith(raiz+path.sep)||!fs.existsSync(arq)){res.statusCode=404;return res.end();}
-    res.setHeader('Content-Type',arq.endsWith('.mjs')?'text/javascript':'application/octet-stream');return res.end(fs.readFileSync(arq));
+  if (p === "/imagem.png") {
+    res.setHeader(
+      "Content-Type",
+      process.env.PF_TEST_OCR_PDF ? "application/pdf" : "image/png",
+    );
+    return res.end(
+      fs.readFileSync(
+        process.env.PF_TEST_OCR_PDF || process.env.PF_TEST_OCR_IMAGE,
+      ),
+    );
   }
-  if(p==='/vloader.js')return res.end('');
-  if(p.startsWith('/vendor/')){const raiz=path.resolve(process.env.PF_TEST_OCR_VENDOR);const arquivo=path.resolve(raiz,p.slice(8));if(!arquivo.startsWith(raiz+path.sep)||!fs.existsSync(arquivo)){res.statusCode=404;return res.end();}res.setHeader('Content-Type',p.endsWith('.wasm')?'application/wasm':p.endsWith('.js')?'text/javascript':'application/octet-stream');return res.end(fs.readFileSync(arquivo));}
+  if (p.startsWith("/pdf-vendor/")) {
+    const raiz = path.resolve(process.env.PF_TEST_OCR_VENDOR, "../pdf");
+    const nome = p
+      .slice("/pdf-vendor/".length)
+      .replace("build/pdf.mjs", "pdf.min.mjs")
+      .replace("build/pdf.worker.mjs", "pdf.worker.min.mjs");
+    const arq = path.resolve(raiz, nome);
+    if (!arq.startsWith(raiz + path.sep) || !fs.existsSync(arq)) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    res.setHeader(
+      "Content-Type",
+      arq.endsWith(".mjs") ? "text/javascript" : "application/octet-stream",
+    );
+    return res.end(fs.readFileSync(arq));
+  }
+  if (p === "/vloader.js") return res.end("");
+  if (p.startsWith("/vendor/")) {
+    const raiz = path.resolve(process.env.PF_TEST_OCR_VENDOR);
+    const arquivo = path.resolve(raiz, p.slice(8));
+    if (!arquivo.startsWith(raiz + path.sep) || !fs.existsSync(arquivo)) {
+      res.statusCode = 404;
+      return res.end();
+    }
+    res.setHeader(
+      "Content-Type",
+      p.endsWith(".wasm")
+        ? "application/wasm"
+        : p.endsWith(".js")
+          ? "text/javascript"
+          : "application/octet-stream",
+    );
+    return res.end(fs.readFileSync(arquivo));
+  }
   if (p === "/fixture") {
     res.setHeader("Content-Type", "text/html");
     return res.end(
@@ -55,9 +97,43 @@ const servidor = http.createServer((req, res) => {
       "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
       "/auth.js",
     );
-  if(p==='/js/escolar-leitura.js')texto=texto.replace("tag.src = tesseractBase + 'dist/tesseract.min.js';","tag.src = '/vloader.js';").replace('tag.onload = () => resolve(window.Tesseract);',"tag.onload = async () => resolve((await import('/vendor/tesseract.esm.min.js')).default);").replace("workerPath:tesseractBase + 'dist/worker.min.js'","workerPath:'/vendor/worker.min.js'").replace("corePath:cdn + 'tesseract.js-core@6.0.0'","corePath:'/vendor/core'").replace("langPath:cdn + '@tesseract.js-data/por@1.0.0/4.0.0_best_int'","langPath:'/vendor/lang',gzip:false");
-  if(p==='/js/escolar-leitura.js'&&process.env.PF_TEST_OCR_PDF)texto=texto.replace("const pdfBase = cdn + 'pdfjs-dist@4.10.38/';","const pdfBase = '/pdf-vendor/';");
-  if(p==='/js/escolar-leitura.js'&&process.env.PF_TEST_OCR_DUMP)texto=texto.replace('      return resultado;','      window.__ocrDados=resultado.data;return resultado;').replace('return {data:{...recorte.data,','window.__ocrDados={...recorte.data,regiao};return {data:{...recorte.data,');
+  if (p === "/js/escolar-leitura.js")
+    texto = texto
+      .replace(
+        "tag.src = tesseractBase + 'dist/tesseract.min.js';",
+        "tag.src = '/vloader.js';",
+      )
+      .replace(
+        "tag.onload = () => resolve(window.Tesseract);",
+        "tag.onload = async () => resolve((await import('/vendor/tesseract.esm.min.js')).default);",
+      )
+      .replace(
+        "workerPath:tesseractBase + 'dist/worker.min.js'",
+        "workerPath:'/vendor/worker.min.js'",
+      )
+      .replace(
+        "corePath:cdn + 'tesseract.js-core@6.0.0'",
+        "corePath:'/vendor/core'",
+      )
+      .replace(
+        "langPath:cdn + '@tesseract.js-data/por@1.0.0/4.0.0_best_int'",
+        "langPath:'/vendor/lang',gzip:false",
+      );
+  if (p === "/js/escolar-leitura.js" && process.env.PF_TEST_OCR_PDF)
+    texto = texto.replace(
+      "const pdfBase = cdn + 'pdfjs-dist@4.10.38/';",
+      "const pdfBase = '/pdf-vendor/';",
+    );
+  if (p === "/js/escolar-leitura.js" && process.env.PF_TEST_OCR_DUMP)
+    texto = texto
+      .replace(
+        "      return resultado;",
+        "      window.__ocrDados=resultado.data;return resultado;",
+      )
+      .replace(
+        "return {data:{...recorte.data,",
+        "window.__ocrDados={...recorte.data,regiao};return {data:{...recorte.data,",
+      );
   res.end(texto);
 });
 await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
@@ -110,38 +186,114 @@ try {
     url: "http://127.0.0.1:" + servidor.address().port + "/fixture",
   });
   await pausa(300);
-  const resultado = await comando('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{const {lerArquivos}=await import('/js/escolar-leitura.js');const b=await(await fetch('/imagem.png')).blob();return lerArquivos([new File([b],'${process.env.PF_TEST_OCR_PDF?'lista.pdf':'lista.png'}',{type:'${process.env.PF_TEST_OCR_PDF?'application/pdf':'image/png'}'})],{sinal:new AbortController().signal,progresso:()=>{}});})()`});
-  if(resultado.exceptionDetails)throw Error(resultado.exceptionDetails.exception?.description||resultado.exceptionDetails.text);
-  const leitura=resultado.result.value;
-  if(process.env.PF_TEST_OCR_DUMP){const d=await comando('Runtime.evaluate',{returnByValue:true,expression:'window.__ocrDados'});fs.writeFileSync(path.join(pasta,'ocr-dados.json'),JSON.stringify(d.result.value||null));}
-  assert.ok(leitura.itens.length>0);
-  if(process.env.PF_TEST_OCR_CASE==='ilustrada') {
-    assert.equal(leitura.itens.length,25);
-    assert.ok(!leitura.itens.some(i=>/INSTITUTO|DOBRASIL|SUGESTÃO|PRÉ-ESCOLA|^Material coletivo|Trazer a lista/i.test(i.texto)));
-    for(const [nome,q] of [['lápis de escrever',3000],['borrachas',2000],['apontador',1000]])assert.ok(leitura.itens.some(i=>i.texto===nome&&i.quantidade===q));
-    assert.ok(leitura.itens.some(i=>i.texto==='Alfabeto móvel'&&i.quantidade===1000));
-    assert.ok(leitura.avisos.some(a=>a.includes('ilegíveis')));
+  const resultado = await comando("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression: `(async()=>{const {lerArquivos}=await import('/js/escolar-leitura.js');const b=await(await fetch('/imagem.png')).blob();return lerArquivos([new File([b],'${process.env.PF_TEST_OCR_PDF ? "lista.pdf" : "lista.png"}',{type:'${process.env.PF_TEST_OCR_PDF ? "application/pdf" : "image/png"}'})],{sinal:new AbortController().signal,progresso:()=>{}});})()`,
+  });
+  if (resultado.exceptionDetails)
+    throw Error(
+      resultado.exceptionDetails.exception?.description ||
+        resultado.exceptionDetails.text,
+    );
+  const leitura = resultado.result.value;
+  if (process.env.PF_TEST_OCR_DUMP) {
+    const d = await comando("Runtime.evaluate", {
+      returnByValue: true,
+      expression: "window.__ocrDados",
+    });
+    fs.writeFileSync(
+      path.join(pasta, "ocr-dados.json"),
+      JSON.stringify(d.result.value || null),
+    );
   }
-  if(process.env.PF_TEST_OCR_CASE==='sesi') {
-    assert.equal(leitura.itens.length,34);
-    assert.ok(leitura.itens.some(i=>/lápis de cor/i.test(i.texto)&&i.quantidade===1000&&i.unidade==='CX'));
-    assert.ok(leitura.itens.some(i=>/Cadernos grandes.*96 folhas/i.test(i.texto)&&i.quantidade===4000));
-    assert.ok(leitura.itens.some(i=>/Pincel nº 4$/i.test(i.texto)&&i.quantidade===1000));
-    assert.ok(leitura.itens.some(i=>/Pincel nº 6$/i.test(i.texto)&&i.quantidade===1000));
-    assert.ok(!leitura.itens.some(i=>/lápis.*Cadernos/i.test(i.texto)));
-    assert.ok(leitura.itens.some(i=>/tinta guache 250ml/i.test(i.texto)&&i.quantidade===3000));
+  assert.ok(leitura.itens.length > 0);
+  if (process.env.PF_TEST_OCR_CASE === "ilustrada") {
+    assert.equal(leitura.itens.length, 25);
+    assert.ok(
+      !leitura.itens.some((i) =>
+        /INSTITUTO|DOBRASIL|SUGESTÃO|PRÉ-ESCOLA|^Material coletivo|Trazer a lista/i.test(
+          i.texto,
+        ),
+      ),
+    );
+    for (const [nome, q] of [
+      ["lápis de escrever", 3000],
+      ["borrachas", 2000],
+      ["apontador", 1000],
+    ])
+      assert.ok(
+        leitura.itens.some((i) => i.texto === nome && i.quantidade === q),
+      );
+    assert.ok(
+      leitura.itens.some(
+        (i) => i.texto === "Alfabeto móvel" && i.quantidade === 1000,
+      ),
+    );
+    assert.ok(leitura.avisos.some((a) => a.includes("ilegíveis")));
   }
-  if(process.env.PF_TEST_OCR_CASE==='cvo') {
-    assert.equal(leitura.itens.length,24);
-    assert.ok(leitura.itens.some(i=>/blocos de papel criativo/i.test(i.texto)&&i.quantidade===2000));
-    assert.ok(leitura.itens.some(i=>/cartolina dupla face/i.test(i.texto)));
-    assert.ok(leitura.itens.some(i=>/feltro/i.test(i.texto)));
-    assert.ok(!leitura.itens.some(i=>/agenda|squeeze|gizao|poliondas|camiseta|caligrafia|estojo|botoes|botões|cetim|escova|dental|toalha|aviamentos/i.test(i.texto)));
-    assert.ok(leitura.avisos.some(a=>a.includes('somente os materiais de uso coletivo')));
+  if (process.env.PF_TEST_OCR_CASE === "sesi") {
+    assert.equal(leitura.itens.length, 34);
+    assert.ok(
+      leitura.itens.some(
+        (i) =>
+          /lápis de cor/i.test(i.texto) &&
+          i.quantidade === 1000 &&
+          i.unidade === "CX",
+      ),
+    );
+    assert.ok(
+      leitura.itens.some(
+        (i) =>
+          /Cadernos grandes.*96 folhas/i.test(i.texto) && i.quantidade === 4000,
+      ),
+    );
+    assert.ok(
+      leitura.itens.some(
+        (i) => /Pincel nº 4$/i.test(i.texto) && i.quantidade === 1000,
+      ),
+    );
+    assert.ok(
+      leitura.itens.some(
+        (i) => /Pincel nº 6$/i.test(i.texto) && i.quantidade === 1000,
+      ),
+    );
+    assert.ok(!leitura.itens.some((i) => /lápis.*Cadernos/i.test(i.texto)));
+    assert.ok(
+      leitura.itens.some(
+        (i) => /tinta guache 250ml/i.test(i.texto) && i.quantidade === 3000,
+      ),
+    );
   }
-  fs.writeFileSync(path.join(pasta,'ocr-resultado.json'),JSON.stringify(resultado.result.value,null,2));
-  console.log('RESULTADO OCR: '+JSON.stringify(resultado.result.value));
-  console.log('ARQUIVO: '+path.join(pasta,'ocr-resultado.json'));
+  if (process.env.PF_TEST_OCR_CASE === "cvo") {
+    assert.equal(leitura.itens.length, 24);
+    assert.ok(
+      leitura.itens.some(
+        (i) =>
+          /blocos de papel criativo/i.test(i.texto) && i.quantidade === 2000,
+      ),
+    );
+    assert.ok(leitura.itens.some((i) => /cartolina dupla face/i.test(i.texto)));
+    assert.ok(leitura.itens.some((i) => /feltro/i.test(i.texto)));
+    assert.ok(
+      !leitura.itens.some((i) =>
+        /agenda|squeeze|gizao|poliondas|camiseta|caligrafia|estojo|botoes|botões|cetim|escova|dental|toalha|aviamentos/i.test(
+          i.texto,
+        ),
+      ),
+    );
+    assert.ok(
+      leitura.avisos.some((a) =>
+        a.includes("somente os materiais de uso coletivo"),
+      ),
+    );
+  }
+  fs.writeFileSync(
+    path.join(pasta, "ocr-resultado.json"),
+    JSON.stringify(resultado.result.value, null, 2),
+  );
+  console.log("RESULTADO OCR: " + JSON.stringify(resultado.result.value));
+  console.log("ARQUIVO: " + path.join(pasta, "ocr-resultado.json"));
 } finally {
   if (ws?.readyState === 1) {
     await Promise.race([comando("Browser.close").catch(() => {}), pausa(1000)]);

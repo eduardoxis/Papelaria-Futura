@@ -118,8 +118,15 @@ export async function verificarResponsividade({
     );
     if (tabela.thead === "none" || tabela.campo < 100)
       falhas.push({ pagina: "comissao-campos", largura, ...tabela });
-    const camposAcessiveis=await avaliar(`(()=>{const w=document.getElementById('tableWrapComissao'),r=w.getBoundingClientRect();return {scroll:w.scrollWidth,largura:w.clientWidth,todos:[...document.querySelectorAll('#tbodyComissao tr:first-child td')].every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;})};})()`);
-    assert.ok(camposAcessiveis.scroll<=camposAcessiveis.largura+1&&camposAcessiveis.todos,'Todos os campos de comissão devem caber sem rolagem lateral: '+JSON.stringify(camposAcessiveis));
+    const camposAcessiveis = await avaliar(
+      `(()=>{const w=document.getElementById('tableWrapComissao'),r=w.getBoundingClientRect();return {scroll:w.scrollWidth,largura:w.clientWidth,todos:[...document.querySelectorAll('#tbodyComissao tr:first-child td')].every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;})};})()`,
+    );
+    assert.ok(
+      camposAcessiveis.scroll <= camposAcessiveis.largura + 1 &&
+        camposAcessiveis.todos,
+      "Todos os campos de comissão devem caber sem rolagem lateral: " +
+        JSON.stringify(camposAcessiveis),
+    );
     await avaliar(
       `document.getElementById('btnVoltarComissao').click();window.navegar('caixa');`,
     );
@@ -148,8 +155,15 @@ export async function verificarResponsividade({
       ".page--active",
       [320, 390, 1440].includes(largura),
     );
-    const caixaAcessivel=await avaliar(`(()=>{const w=document.querySelector('.caixa-itens-card .table-wrap'),r=w.getBoundingClientRect();return {scroll:w.scrollWidth,largura:w.clientWidth,todos:[...document.querySelectorAll('#tbodyCaixaItens tr:first-child td')].every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;})};})()`);
-    assert.ok(caixaAcessivel.scroll<=caixaAcessivel.largura+1&&caixaAcessivel.todos,'Todos os campos do caixa devem caber sem rolagem lateral: '+JSON.stringify(caixaAcessivel));
+    const caixaAcessivel = await avaliar(
+      `(()=>{const w=document.querySelector('.caixa-itens-card .table-wrap'),r=w.getBoundingClientRect();return {scroll:w.scrollWidth,largura:w.clientWidth,todos:[...document.querySelectorAll('#tbodyCaixaItens tr:first-child td')].every(c=>{const b=c.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1;})};})()`,
+    );
+    assert.ok(
+      caixaAcessivel.scroll <= caixaAcessivel.largura + 1 &&
+        caixaAcessivel.todos,
+      "Todos os campos do caixa devem caber sem rolagem lateral: " +
+        JSON.stringify(caixaAcessivel),
+    );
     await avaliar(
       `document.getElementById('selCaixaFormaPagto').value='Pix';document.getElementById('selCaixaFormaPagto').dispatchEvent(new Event('change',{bubbles:true}));document.getElementById('inputValorRecebido').value='10';document.getElementById('btnFinalizarVenda').click();`,
     );

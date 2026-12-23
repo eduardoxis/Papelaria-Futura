@@ -5,36 +5,77 @@
 // ============================================================
 
 import {
-  collection, doc, addDoc, getDoc, getDocs,
-  updateDoc, deleteDoc, query, orderBy, serverTimestamp, where, limit
+  collection,
+  doc,
+  addDoc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  orderBy,
+  serverTimestamp,
+  where,
+  limit,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 const paginasClientes = criarPaginador();
 let buscaCadastroTimer;
 
 const COL_CLIENTES_CADASTRO = "clientes_cadastro";
 
 const ESTADOS_BR = [
-  "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
-  "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
 ];
 
-let _cacheClientes   = [];
-let _cacheCarregada  = false;
+let _cacheClientes = [];
+let _cacheCarregada = false;
 let _clienteEditandoId = null;
 
 // ============================================================
 // Inicialização
 // ============================================================
 export function iniciarClientesCadastro(usuario, dadosUsuario) {
+  document
+    .getElementById("btnNovoClienteCadastro")
+    ?.addEventListener("click", () => abrirModalCliente());
 
-  document.getElementById("btnNovoClienteCadastro")?.addEventListener("click", () => abrirModalCliente());
-
-  document.getElementById("filtroBuscaCadastro")?.addEventListener("input", (e) => {
-    clearTimeout(buscaCadastroTimer);
-    buscaCadastroTimer = setTimeout(() => renderListaClientesCadastro(e.target.value), 350);
-  });
+  document
+    .getElementById("filtroBuscaCadastro")
+    ?.addEventListener("input", (e) => {
+      clearTimeout(buscaCadastroTimer);
+      buscaCadastroTimer = setTimeout(
+        () => renderListaClientesCadastro(e.target.value),
+        350,
+      );
+    });
 
   ativarAutocompleteCotacao();
 }
@@ -50,7 +91,7 @@ async function salvarClienteCadastro(dados, id = null) {
   const payload = {
     ...dados,
     nomeBusca: (dados.nome || "").toLowerCase(),
-    atualizadoEm: serverTimestamp()
+    atualizadoEm: serverTimestamp(),
   };
   if (id) {
     await updateDoc(doc(db, COL_CLIENTES_CADASTRO, id), payload);
@@ -69,7 +110,10 @@ async function excluirClienteCadastro(id) {
 // ============================================================
 // Lista (aba Cadastro)
 // ============================================================
-export async function renderListaClientesCadastro(termoBusca = "", estado = null) {
+export async function renderListaClientesCadastro(
+  termoBusca = "",
+  estado = null,
+) {
   const tbody = document.getElementById("tabelaClientesCadastro");
   const contagem = document.getElementById("contagemClientesCadastro");
   if (!tbody) return;
@@ -78,21 +122,42 @@ export async function renderListaClientesCadastro(termoBusca = "", estado = null
     tbody.innerHTML = `<tr><td colspan="7" class="loading-cell">Carregando...</td></tr>`;
     const termo = termoBusca.trim().toLowerCase();
     try {
-      estado = await paginasClientes.iniciar(query(collection(db,COL_CLIENTES_CADASTRO),orderBy('nome')), c => !termo || [c.nome,c.documento,c.telefone,c.celular].some(v => String(v || '').toLowerCase().includes(termo)));
-    } catch(e) { tbody.innerHTML = '<tr><td colspan="7">Não foi possível consultar os clientes.</td></tr>'; window.mostrarToast?.(e.message,'error'); return; }
+      estado = await paginasClientes.iniciar(
+        query(collection(db, COL_CLIENTES_CADASTRO), orderBy("nome")),
+        (c) =>
+          !termo ||
+          [c.nome, c.documento, c.telefone, c.celular].some((v) =>
+            String(v || "")
+              .toLowerCase()
+              .includes(termo),
+          ),
+      );
+    } catch (e) {
+      tbody.innerHTML =
+        '<tr><td colspan="7">Não foi possível consultar os clientes.</td></tr>';
+      window.mostrarToast?.(e.message, "error");
+      return;
+    }
   }
-  _cacheClientes = estado.itens; _cacheCarregada = true;
-  montarPaginacao(tbody, estado, async delta => renderListaClientesCadastro(termoBusca, delta ? await paginasClientes.mover(delta) : null));
+  _cacheClientes = estado.itens;
+  _cacheCarregada = true;
+  montarPaginacao(tbody, estado, async (delta) =>
+    renderListaClientesCadastro(
+      termoBusca,
+      delta ? await paginasClientes.mover(delta) : null,
+    ),
+  );
 
   const termo = termoBusca.trim().toLowerCase();
   let lista = _cacheClientes;
 
   if (termo) {
-    lista = lista.filter(c =>
-      (c.nome || "").toLowerCase().includes(termo) ||
-      (c.documento || "").toLowerCase().includes(termo) ||
-      (c.telefone || "").toLowerCase().includes(termo) ||
-      (c.celular || "").toLowerCase().includes(termo)
+    lista = lista.filter(
+      (c) =>
+        (c.nome || "").toLowerCase().includes(termo) ||
+        (c.documento || "").toLowerCase().includes(termo) ||
+        (c.telefone || "").toLowerCase().includes(termo) ||
+        (c.celular || "").toLowerCase().includes(termo),
     );
   }
 
@@ -105,7 +170,9 @@ export async function renderListaClientesCadastro(termoBusca = "", estado = null
     return;
   }
 
-  tbody.innerHTML = lista.map(c => `
+  tbody.innerHTML = lista
+    .map(
+      (c) => `
     <tr>
       <td><strong>${escHtml(c.nome)}</strong>${c.apelido ? `<br><span style="font-size:var(--text-xs);color:var(--gray-500)">${escHtml(c.apelido)}</span>` : ""}</td>
       <td>${c.tipo === "juridica" ? "Jurídica" : "Física"}</td>
@@ -124,13 +191,17 @@ export async function renderListaClientesCadastro(termoBusca = "", estado = null
         </div>
       </td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 
-  tbody.querySelectorAll('[data-acao="editar"]').forEach(btn => {
+  tbody.querySelectorAll('[data-acao="editar"]').forEach((btn) => {
     btn.addEventListener("click", () => abrirModalCliente(btn.dataset.id));
   });
-  tbody.querySelectorAll('[data-acao="excluir"]').forEach(btn => {
-    btn.addEventListener("click", () => confirmarExclusaoCliente(btn.dataset.id));
+  tbody.querySelectorAll('[data-acao="excluir"]').forEach((btn) => {
+    btn.addEventListener("click", () =>
+      confirmarExclusaoCliente(btn.dataset.id),
+    );
   });
 }
 
@@ -141,27 +212,33 @@ function badgeAtivo(ativo) {
 }
 
 function confirmarExclusaoCliente(id) {
-  const cliente = _cacheClientes.find(c => c.id === id);
+  const cliente = _cacheClientes.find((c) => c.id === id);
   window.abrirModal(
     "Excluir cliente",
     `<p>Tem certeza que deseja excluir <strong>${escHtml(cliente?.nome || "")}</strong>? Essa ação não pode ser desfeita.</p>`,
     `
       <button class="btn-ghost" id="btnCancelarExclusaoCliente">Cancelar</button>
       <button class="btn-danger-solid" id="btnConfirmarExclusaoCliente">Excluir</button>
-    `
+    `,
   );
-  document.getElementById("btnCancelarExclusaoCliente").addEventListener("click", window.fecharModal);
-  document.getElementById("btnConfirmarExclusaoCliente").addEventListener("click", async () => {
-    try {
-      await excluirClienteCadastro(id);
-      window.fecharModal();
-      window.mostrarToast?.("Cliente excluído.", "success");
-      renderListaClientesCadastro(document.getElementById("filtroBuscaCadastro")?.value || "");
-    } catch (err) {
-      console.error(err);
-      window.mostrarToast?.("Erro ao excluir cliente.", "error");
-    }
-  });
+  document
+    .getElementById("btnCancelarExclusaoCliente")
+    .addEventListener("click", window.fecharModal);
+  document
+    .getElementById("btnConfirmarExclusaoCliente")
+    .addEventListener("click", async () => {
+      try {
+        await excluirClienteCadastro(id);
+        window.fecharModal();
+        window.mostrarToast?.("Cliente excluído.", "success");
+        renderListaClientesCadastro(
+          document.getElementById("filtroBuscaCadastro")?.value || "",
+        );
+      } catch (err) {
+        console.error(err);
+        window.mostrarToast?.("Erro ao excluir cliente.", "error");
+      }
+    });
 }
 
 // ============================================================
@@ -169,11 +246,12 @@ function confirmarExclusaoCliente(id) {
 // ============================================================
 function abrirModalCliente(id = null) {
   _clienteEditandoId = id;
-  const cliente = id ? _cacheClientes.find(c => c.id === id) : null;
+  const cliente = id ? _cacheClientes.find((c) => c.id === id) : null;
   const tipo = cliente?.tipo || "fisica";
 
-  const optionsEstado = ESTADOS_BR.map(uf =>
-    `<option value="${uf}" ${cliente?.estado === uf ? "selected" : ""}>${uf}</option>`
+  const optionsEstado = ESTADOS_BR.map(
+    (uf) =>
+      `<option value="${uf}" ${cliente?.estado === uf ? "selected" : ""}>${uf}</option>`,
   ).join("");
 
   const body = `
@@ -291,35 +369,70 @@ function abrirModalCliente(id = null) {
     <button class="btn-primary" id="btnSalvarCliente">${id ? "Salvar alterações" : "Cadastrar Cliente"}</button>
   `;
 
-  window.abrirModal(id ? "Editar Cliente" : "Novo Cliente", body, footer, { tamanho: "lg" });
+  window.abrirModal(id ? "Editar Cliente" : "Novo Cliente", body, footer, {
+    tamanho: "lg",
+  });
 
   // Toggle PF / PJ
-  document.getElementById("btnTipoFisica").addEventListener("click", () => alternarTipoCliente("fisica"));
-  document.getElementById("btnTipoJuridica").addEventListener("click", () => alternarTipoCliente("juridica"));
+  document
+    .getElementById("btnTipoFisica")
+    .addEventListener("click", () => alternarTipoCliente("fisica"));
+  document
+    .getElementById("btnTipoJuridica")
+    .addEventListener("click", () => alternarTipoCliente("juridica"));
 
   // Máscaras
-  document.getElementById("cliCpf")?.addEventListener("input", (e) => e.target.value = mascararCpf(e.target.value));
-  document.getElementById("cliCnpj")?.addEventListener("input", (e) => e.target.value = mascararCnpj(e.target.value));
-  document.getElementById("cliCep")?.addEventListener("input", (e) => e.target.value = mascararCep(e.target.value));
-  document.getElementById("cliCep")?.addEventListener("blur", buscarEnderecoPorCep);
+  document
+    .getElementById("cliCpf")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = mascararCpf(e.target.value)),
+    );
+  document
+    .getElementById("cliCnpj")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = mascararCnpj(e.target.value)),
+    );
+  document
+    .getElementById("cliCep")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = mascararCep(e.target.value)),
+    );
+  document
+    .getElementById("cliCep")
+    ?.addEventListener("blur", buscarEnderecoPorCep);
 
-  document.getElementById("btnCancelarCliente").addEventListener("click", window.fecharModal);
-  document.getElementById("btnSalvarCliente").addEventListener("click", handleSalvarCliente);
+  document
+    .getElementById("btnCancelarCliente")
+    .addEventListener("click", window.fecharModal);
+  document
+    .getElementById("btnSalvarCliente")
+    .addEventListener("click", handleSalvarCliente);
 }
 
 function alternarTipoCliente(tipo) {
   document.getElementById("cliTipo").value = tipo;
-  document.getElementById("btnTipoFisica").classList.toggle("cli-tipo-btn--active", tipo === "fisica");
-  document.getElementById("btnTipoJuridica").classList.toggle("cli-tipo-btn--active", tipo === "juridica");
-  document.getElementById("blocoFisica").style.display   = tipo === "fisica"   ? "grid" : "none";
-  document.getElementById("blocoJuridica").style.display  = tipo === "juridica" ? "grid" : "none";
-  document.querySelector('label[for="cliApelido"]').textContent = tipo === "juridica" ? "Nome Fantasia" : "Apelido";
-  document.querySelector('label[for="cliNome"]').textContent = `Nome ${tipo === "juridica" ? "/ Razão Social" : ""} *`;
+  document
+    .getElementById("btnTipoFisica")
+    .classList.toggle("cli-tipo-btn--active", tipo === "fisica");
+  document
+    .getElementById("btnTipoJuridica")
+    .classList.toggle("cli-tipo-btn--active", tipo === "juridica");
+  document.getElementById("blocoFisica").style.display =
+    tipo === "fisica" ? "grid" : "none";
+  document.getElementById("blocoJuridica").style.display =
+    tipo === "juridica" ? "grid" : "none";
+  document.querySelector('label[for="cliApelido"]').textContent =
+    tipo === "juridica" ? "Nome Fantasia" : "Apelido";
+  document.querySelector('label[for="cliNome"]').textContent =
+    `Nome ${tipo === "juridica" ? "/ Razão Social" : ""} *`;
 }
 
 async function handleSalvarCliente() {
-  const tipo  = document.getElementById("cliTipo").value;
-  const nome  = document.getElementById("cliNome").value.trim();
+  const tipo = document.getElementById("cliTipo").value;
+  const nome = document.getElementById("cliNome").value.trim();
 
   if (!nome) {
     window.mostrarToast?.("Informe o nome do cliente.", "error");
@@ -327,31 +440,34 @@ async function handleSalvarCliente() {
     return;
   }
 
-  const documento = tipo === "fisica"
-    ? document.getElementById("cliCpf").value.trim()
-    : document.getElementById("cliCnpj").value.trim();
+  const documento =
+    tipo === "fisica"
+      ? document.getElementById("cliCpf").value.trim()
+      : document.getElementById("cliCnpj").value.trim();
 
   const dados = {
     tipo,
     nome,
     documento,
-    apelido:           document.getElementById("cliApelido").value.trim(),
-    rg:                tipo === "fisica"   ? document.getElementById("cliRg").value.trim()         : "",
-    nascimento:        tipo === "fisica"   ? document.getElementById("cliNascimento").value         : "",
-    inscricaoEstadual: tipo === "juridica" ? document.getElementById("cliIe").value.trim()           : "",
-    email:             document.getElementById("cliEmail").value.trim(),
-    telefone:          document.getElementById("cliTelefone").value.trim(),
-    celular:           document.getElementById("cliCelular").value.trim(),
-    fax:               document.getElementById("cliFax").value.trim(),
-    cep:               document.getElementById("cliCep").value.trim(),
-    endereco:          document.getElementById("cliEndereco").value.trim(),
-    numero:            document.getElementById("cliNumero").value.trim(),
-    complemento:       document.getElementById("cliComplemento").value.trim(),
-    bairro:            document.getElementById("cliBairro").value.trim(),
-    cidade:            document.getElementById("cliCidade").value.trim(),
-    estado:            document.getElementById("cliEstado").value,
-    observacoes:       document.getElementById("cliObservacoes").value.trim(),
-    ativo:             document.getElementById("cliAtivo").checked
+    apelido: document.getElementById("cliApelido").value.trim(),
+    rg: tipo === "fisica" ? document.getElementById("cliRg").value.trim() : "",
+    nascimento:
+      tipo === "fisica" ? document.getElementById("cliNascimento").value : "",
+    inscricaoEstadual:
+      tipo === "juridica" ? document.getElementById("cliIe").value.trim() : "",
+    email: document.getElementById("cliEmail").value.trim(),
+    telefone: document.getElementById("cliTelefone").value.trim(),
+    celular: document.getElementById("cliCelular").value.trim(),
+    fax: document.getElementById("cliFax").value.trim(),
+    cep: document.getElementById("cliCep").value.trim(),
+    endereco: document.getElementById("cliEndereco").value.trim(),
+    numero: document.getElementById("cliNumero").value.trim(),
+    complemento: document.getElementById("cliComplemento").value.trim(),
+    bairro: document.getElementById("cliBairro").value.trim(),
+    cidade: document.getElementById("cliCidade").value.trim(),
+    estado: document.getElementById("cliEstado").value,
+    observacoes: document.getElementById("cliObservacoes").value.trim(),
+    ativo: document.getElementById("cliAtivo").checked,
   };
 
   const btn = document.getElementById("btnSalvarCliente");
@@ -361,13 +477,20 @@ async function handleSalvarCliente() {
   try {
     await salvarClienteCadastro(dados, _clienteEditandoId);
     window.fecharModal();
-    window.mostrarToast?.(_clienteEditandoId ? "Cliente atualizado." : "Cliente cadastrado.", "success");
-    renderListaClientesCadastro(document.getElementById("filtroBuscaCadastro")?.value || "");
+    window.mostrarToast?.(
+      _clienteEditandoId ? "Cliente atualizado." : "Cliente cadastrado.",
+      "success",
+    );
+    renderListaClientesCadastro(
+      document.getElementById("filtroBuscaCadastro")?.value || "",
+    );
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar cliente.", "error");
     btn.disabled = false;
-    btn.textContent = _clienteEditandoId ? "Salvar alterações" : "Cadastrar Cliente";
+    btn.textContent = _clienteEditandoId
+      ? "Salvar alterações"
+      : "Cadastrar Cliente";
   }
 }
 
@@ -381,10 +504,14 @@ async function buscarEnderecoPorCep(e) {
     const data = await resp.json();
     if (data.erro) return;
 
-    if (document.getElementById("cliEndereco")) document.getElementById("cliEndereco").value    = data.logradouro || "";
-    if (document.getElementById("cliBairro"))   document.getElementById("cliBairro").value      = data.bairro || "";
-    if (document.getElementById("cliCidade"))   document.getElementById("cliCidade").value      = data.localidade || "";
-    if (document.getElementById("cliEstado"))   document.getElementById("cliEstado").value      = data.uf || "";
+    if (document.getElementById("cliEndereco"))
+      document.getElementById("cliEndereco").value = data.logradouro || "";
+    if (document.getElementById("cliBairro"))
+      document.getElementById("cliBairro").value = data.bairro || "";
+    if (document.getElementById("cliCidade"))
+      document.getElementById("cliCidade").value = data.localidade || "";
+    if (document.getElementById("cliEstado"))
+      document.getElementById("cliEstado").value = data.uf || "";
     document.getElementById("cliNumero")?.focus();
   } catch (err) {
     console.error("Erro ao buscar CEP:", err);
@@ -397,15 +524,33 @@ async function buscarEnderecoPorCep(e) {
 export async function buscarClientesPorNome(termo) {
   const t = termo.trim().toLowerCase();
   if (t.length < 2) return [];
-  const base = collection(db,COL_CLIENTES_CADASTRO);
+  const base = collection(db, COL_CLIENTES_CADASTRO);
   const capitalizado = t.charAt(0).toUpperCase() + t.slice(1);
   const resultados = await Promise.all([
-    getDocs(query(base,where('nomeBusca','>=',t),where('nomeBusca','<=',t+'\uf8ff'),orderBy('nomeBusca'),limit(6))),
-    getDocs(query(base,where('nome','>=',capitalizado),where('nome','<=',capitalizado+'\uf8ff'),orderBy('nome'),limit(6)))
+    getDocs(
+      query(
+        base,
+        where("nomeBusca", ">=", t),
+        where("nomeBusca", "<=", t + "\uf8ff"),
+        orderBy("nomeBusca"),
+        limit(6),
+      ),
+    ),
+    getDocs(
+      query(
+        base,
+        where("nome", ">=", capitalizado),
+        where("nome", "<=", capitalizado + "\uf8ff"),
+        orderBy("nome"),
+        limit(6),
+      ),
+    ),
   ]);
   const unicos = new Map();
-  resultados.forEach(s => s.forEach(d => unicos.set(d.id,{...d.data(),id:d.id})));
-  return [...unicos.values()].slice(0,6);
+  resultados.forEach((s) =>
+    s.forEach((d) => unicos.set(d.id, { ...d.data(), id: d.id })),
+  );
+  return [...unicos.values()].slice(0, 6);
 }
 
 function ativarAutocompleteCotacao() {
@@ -430,22 +575,31 @@ function ativarAutocompleteCotacao() {
         return;
       }
       let resultados;
-      try { resultados = await buscarClientesPorNome(termo); }
-      catch(e) { dropdown.hidden = true; window.mostrarToast?.(e.message,'error'); return; }
-      if(input.value !== termo) return;
+      try {
+        resultados = await buscarClientesPorNome(termo);
+      } catch (e) {
+        dropdown.hidden = true;
+        window.mostrarToast?.(e.message, "error");
+        return;
+      }
+      if (input.value !== termo) return;
       if (!resultados.length) {
         dropdown.hidden = true;
         return;
       }
-      dropdown.innerHTML = resultados.map(c => `
+      dropdown.innerHTML = resultados
+        .map(
+          (c) => `
         <div class="cli-autocomplete-item" data-nome="${escAttr(c.nome)}" data-doc="${escAttr(c.documento)}" data-email="${escAttr(c.email)}">
           <strong>${escHtml(c.nome)}</strong>
           ${c.documento ? `<span>${escHtml(c.documento)}</span>` : ""}
         </div>
-      `).join("");
+      `,
+        )
+        .join("");
       dropdown.hidden = false;
 
-      dropdown.querySelectorAll(".cli-autocomplete-item").forEach(item => {
+      dropdown.querySelectorAll(".cli-autocomplete-item").forEach((item) => {
         item.addEventListener("click", () => {
           input.value = item.dataset.nome;
           if (inputDoc) inputDoc.value = item.dataset.doc || "";
@@ -458,7 +612,8 @@ function ativarAutocompleteCotacao() {
   });
 
   document.addEventListener("click", (e) => {
-    if (!dropdown.contains(e.target) && e.target !== input) dropdown.hidden = true;
+    if (!dropdown.contains(e.target) && e.target !== input)
+      dropdown.hidden = true;
   });
 }
 
@@ -467,18 +622,21 @@ function ativarAutocompleteCotacao() {
 // ============================================================
 function mascararCpf(valor) {
   let v = valor.replace(/\D/g, "").substring(0, 11);
-  if (v.length > 9)  v = v.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2})$/, "$1.$2.$3-$4");
-  else if (v.length > 6)  v = v.replace(/^(\d{3})(\d{3})(\d{0,3})$/, "$1.$2.$3");
-  else if (v.length > 3)  v = v.replace(/^(\d{3})(\d{0,3})$/, "$1.$2");
+  if (v.length > 9)
+    v = v.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2})$/, "$1.$2.$3-$4");
+  else if (v.length > 6) v = v.replace(/^(\d{3})(\d{3})(\d{0,3})$/, "$1.$2.$3");
+  else if (v.length > 3) v = v.replace(/^(\d{3})(\d{0,3})$/, "$1.$2");
   return v;
 }
 
 function mascararCnpj(valor) {
   let v = valor.replace(/\D/g, "").substring(0, 14);
-  if (v.length > 12) v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, "$1.$2.$3/$4-$5");
-  else if (v.length > 8)  v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{0,4})$/, "$1.$2.$3/$4");
-  else if (v.length > 5)  v = v.replace(/^(\d{2})(\d{3})(\d{0,3})$/, "$1.$2.$3");
-  else if (v.length > 2)  v = v.replace(/^(\d{2})(\d{0,3})$/, "$1.$2");
+  if (v.length > 12)
+    v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, "$1.$2.$3/$4-$5");
+  else if (v.length > 8)
+    v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{0,4})$/, "$1.$2.$3/$4");
+  else if (v.length > 5) v = v.replace(/^(\d{2})(\d{3})(\d{0,3})$/, "$1.$2.$3");
+  else if (v.length > 2) v = v.replace(/^(\d{2})(\d{0,3})$/, "$1.$2");
   return v;
 }
 
@@ -490,7 +648,11 @@ function mascararCep(valor) {
 
 function escHtml(str) {
   if (!str) return "";
-  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function escAttr(str) {

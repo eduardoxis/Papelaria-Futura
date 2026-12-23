@@ -94,9 +94,17 @@ function filtros() {
     previsaoAte: $("osPrevisaoAte").value,
   };
 }
-function botao(acao, id, texto, desabilitado = false, classe = "btn-secondary") {
+function botao(
+  acao,
+  id,
+  texto,
+  desabilitado = false,
+  classe = "btn-secondary",
+) {
   return (
-    '<button type="button" class="' + classe + '"' +
+    '<button type="button" class="' +
+    classe +
+    '"' +
     (classe.includes("os-acao-menu-item") ? ' role="menuitem"' : "") +
     ' data-os-acao="' +
     acao +
@@ -124,7 +132,13 @@ function acoesMenu(o, idMenu, index) {
         index < 0 || index === ordens.length - 1,
         "os-acao-menu-item",
       ) +
-      botao("cancelado", o.id, "Cancelar", false, "os-acao-menu-item os-acao-menu-item--perigo");
+      botao(
+        "cancelado",
+        o.id,
+        "Cancelar",
+        false,
+        "os-acao-menu-item os-acao-menu-item--perigo",
+      );
   }
   return (
     '<button type="button" class="os-acoes-menu-trigger" data-os-menu-trigger="' +
@@ -141,7 +155,13 @@ function acoesMenu(o, idMenu, index) {
 }
 function acoes(o, indiceLinha) {
   const index = ordens.findIndex((a) => a.id === o.id);
-  let h = botao("detalhes", o.id, "Detalhes", false, "btn-secondary os-acao-detalhes");
+  let h = botao(
+    "detalhes",
+    o.id,
+    "Detalhes",
+    false,
+    "btn-secondary os-acao-detalhes",
+  );
   if (ativoOs(o)) {
     const t = {
       aguardando: ["em_producao", "Iniciar produção"],
@@ -158,8 +178,10 @@ function render() {
   $("osModoTitulo").textContent =
     modo === "fila" ? "Fila de execução" : "Histórico de OS";
   if (modo === "fila" && estadoFila !== "pronta" && !ordens.length) {
-    $("osResumo").textContent = "A fila ainda não foi confirmada pelo servidor.";
-    $("osLista").innerHTML = '<p role="status">Confira a conexão e clique em Atualizar para consultar a fila.</p>';
+    $("osResumo").textContent =
+      "A fila ainda não foi confirmada pelo servidor.";
+    $("osLista").innerHTML =
+      '<p role="status">Confira a conexão e clique em Atualizar para consultar a fila.</p>';
     $("osMais").hidden = true;
     return;
   }
@@ -255,7 +277,10 @@ async function carregarHistorico(reiniciar = false) {
     cursor = null;
   }
   $("osResumo").textContent = "Pesquisando no histórico…";
-  const concluirLoading = startListLoading($("osLista"), "Carregando histórico de OS");
+  const concluirLoading = startListLoading(
+    $("osLista"),
+    "Carregando histórico de OS",
+  );
   try {
     const s = await historicoOs({
       admin,
@@ -264,7 +289,8 @@ async function carregarHistorico(reiniciar = false) {
       filtros: filtros(),
       continuar: () => consulta === consultaHistorico && modo === "historico",
     });
-    if (s.cancelado || consulta !== consultaHistorico || modo !== "historico") return;
+    if (s.cancelado || consulta !== consultaHistorico || modo !== "historico")
+      return;
     historico.push(...s.itens);
     cursor = s.cursor;
     mais = s.mais;
@@ -274,7 +300,8 @@ async function carregarHistorico(reiniciar = false) {
     if (consulta !== consultaHistorico || modo !== "historico") return;
     $("osResumo").textContent = "Não foi possível consultar o histórico.";
     if (reiniciar) {
-      $("osLista").innerHTML = '<p role="alert">Histórico indisponível. Clique em Atualizar para tentar novamente.</p>';
+      $("osLista").innerHTML =
+        '<p role="alert">Histórico indisponível. Clique em Atualizar para tentar novamente.</p>';
       $("osMais").hidden = true;
     }
     throw erro;
@@ -300,9 +327,13 @@ function conectar(entrega = false) {
   estadoFila = "carregando";
   $("osConexao").textContent = "Conectando…";
   if (!entrega) {
-    concluirLoadingFila = startListLoading($("osLista"), "Carregando ordens de serviço");
+    concluirLoadingFila = startListLoading(
+      $("osLista"),
+      "Carregando ordens de serviço",
+    );
     prazoLoadingFila = setTimeout(() => {
-      $("osConexao").textContent = "A consulta ainda não foi confirmada. A fila será atualizada ao receber os dados.";
+      $("osConexao").textContent =
+        "A consulta ainda não foi confirmada. A fila será atualizada ao receber os dados.";
       finalizarLoadingFila();
     }, 10000);
   }
@@ -318,7 +349,8 @@ function conectar(entrega = false) {
       render();
       renderEntregas();
     } finally {
-      if (!m.fromCache || itens.length || !navigator.onLine) finalizarLoadingFila();
+      if (!m.fromCache || itens.length || !navigator.onLine)
+        finalizarLoadingFila();
     }
   };
   const falhar = (e) => {
@@ -345,7 +377,11 @@ function conectar(entrega = false) {
     }
   };
   try {
-    desligar = observarFilaOs({ admin, uid: usuario.uid, entrega }, receber, falhar);
+    desligar = observarFilaOs(
+      { admin, uid: usuario.uid, entrega },
+      receber,
+      falhar,
+    );
   } catch (erro) {
     falhar(erro);
     return;
@@ -443,8 +479,16 @@ export function iniciarOs(u, p) {
         if (!menu?.matches(":popover-open")) return;
         const ancora = acionador.getBoundingClientRect();
         const caixa = menu.getBoundingClientRect();
-        menu.style.left = Math.max(8, Math.min(ancora.right - caixa.width, innerWidth - caixa.width - 8)) + "px";
-        menu.style.top = Math.max(8, Math.min(ancora.bottom + 6, innerHeight - caixa.height - 8)) + "px";
+        menu.style.left =
+          Math.max(
+            8,
+            Math.min(ancora.right - caixa.width, innerWidth - caixa.width - 8),
+          ) + "px";
+        menu.style.top =
+          Math.max(
+            8,
+            Math.min(ancora.bottom + 6, innerHeight - caixa.height - 8),
+          ) + "px";
       });
       return;
     }
@@ -465,8 +509,15 @@ export function iniciarOs(u, p) {
   });
   document.addEventListener("navegacao", (e) => {
     if (["os", "entrega"].includes(e.detail.page)) {
-      if(admin && e.detail.page === 'os') referenciasOs().then(r => { references = r; preencherFiltros(); }).catch(e => toast(e.message));
-      if(e.detail.page === 'entrega' || modo === 'fila') conectar(e.detail.page === 'entrega');
+      if (admin && e.detail.page === "os")
+        referenciasOs()
+          .then((r) => {
+            references = r;
+            preencherFiltros();
+          })
+          .catch((e) => toast(e.message));
+      if (e.detail.page === "entrega" || modo === "fila")
+        conectar(e.detail.page === "entrega");
       else desconectar();
       render();
       renderEntregas();

@@ -4,13 +4,21 @@
 // saídas/entregas: cliente, local, data, hora de saída e volta.
 // ============================================================
 import {
-  collection, doc, addDoc, getDocs,
-  updateDoc, deleteDoc, query, where, orderBy, serverTimestamp
+  collection,
+  doc,
+  addDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  serverTimestamp,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { escHtml } from "./index.js";
 import { temCargo } from "./auth.js";
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 const paginasEntregas = criarPaginador();
 let _buscaTimerEntrega;
 
@@ -29,31 +37,49 @@ export function iniciarEntrega(usuario, dadosUsuario) {
     if (e.detail.page === "entrega") carregarListaEntregas();
   });
 
-  document.getElementById("btnNovaEntrega")?.addEventListener("click", abrirModalNovaEntrega);
+  document
+    .getElementById("btnNovaEntrega")
+    ?.addEventListener("click", abrirModalNovaEntrega);
 
-  document.getElementById("tabEntregaLista")?.addEventListener("click", () => trocarAbaEntrega("lista"));
-  document.getElementById("tabEntregaDashboard")?.addEventListener("click", () => trocarAbaEntrega("dashboard"));
+  document
+    .getElementById("tabEntregaLista")
+    ?.addEventListener("click", () => trocarAbaEntrega("lista"));
+  document
+    .getElementById("tabEntregaDashboard")
+    ?.addEventListener("click", () => trocarAbaEntrega("dashboard"));
 
-  document.getElementById("filtroBuscaEntrega")?.addEventListener("input", (e) => {
-    _termoBusca = e.target.value;
-    clearTimeout(_buscaTimerEntrega);
-    _buscaTimerEntrega = setTimeout(carregarListaEntregas, 350);
+  document
+    .getElementById("filtroBuscaEntrega")
+    ?.addEventListener("input", (e) => {
+      _termoBusca = e.target.value;
+      clearTimeout(_buscaTimerEntrega);
+      _buscaTimerEntrega = setTimeout(carregarListaEntregas, 350);
+    });
+  document
+    .getElementById("btnBuscarEntrega")
+    ?.addEventListener("click", carregarListaEntregas);
+  document
+    .getElementById("btnLimparBuscaEntrega")
+    ?.addEventListener("click", () => {
+      _termoBusca = "";
+      const inp = document.getElementById("filtroBuscaEntrega");
+      if (inp) inp.value = "";
+      carregarListaEntregas();
+    });
+
+  document
+    .getElementById("tbodyEntrega")
+    ?.addEventListener("click", onTabelaClick);
+  document.addEventListener("os:atualizada", () => {
+    if (!document.getElementById("page-entrega")?.hidden)
+      carregarListaEntregas();
   });
-  document.getElementById("btnBuscarEntrega")?.addEventListener("click", carregarListaEntregas);
-  document.getElementById("btnLimparBuscaEntrega")?.addEventListener("click", () => {
-    _termoBusca = "";
-    const inp = document.getElementById("filtroBuscaEntrega");
-    if (inp) inp.value = "";
-    carregarListaEntregas();
-  });
-
-  document.getElementById("tbodyEntrega")?.addEventListener("click", onTabelaClick);
-  document.addEventListener("os:atualizada", () => { if (!document.getElementById('page-entrega')?.hidden) carregarListaEntregas(); });
 }
 
 async function carregarListaEntregas() {
   const tbody = document.getElementById("tbodyEntrega");
-  if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="loading-cell">Carregando...</td></tr>`;
+  if (tbody)
+    tbody.innerHTML = `<tr><td colspan="6" class="loading-cell">Carregando...</td></tr>`;
   try {
     const restricoes = [orderBy("data", "desc")];
     // A consulta também precisa respeitar a regra do Firestore: sem isso
@@ -62,7 +88,16 @@ async function carregarListaEntregas() {
       restricoes.unshift(where("criadoPor", "==", _usuario?.uid || ""));
     }
     const termo = _termoBusca.trim().toLowerCase();
-    const estado = await paginasEntregas.iniciar(query(collection(db, COL_ENTREGAS), ...restricoes), en => !termo || [en.cliente,en.local].some(v => String(v || '').toLowerCase().includes(termo)));
+    const estado = await paginasEntregas.iniciar(
+      query(collection(db, COL_ENTREGAS), ...restricoes),
+      (en) =>
+        !termo ||
+        [en.cliente, en.local].some((v) =>
+          String(v || "")
+            .toLowerCase()
+            .includes(termo),
+        ),
+    );
     mostrarPaginaEntregas(estado);
   } catch (err) {
     console.error("Erro ao carregar entregas:", err);
@@ -74,28 +109,53 @@ async function carregarListaEntregas() {
 function mostrarPaginaEntregas(estado) {
   _entregasCache = estado.itens;
   renderizarTabelaEntrega();
-  for (const id of ['entIndTotal','entIndHoje','entIndSemana','entIndTempoMedio']) {
-    const el = document.getElementById(id); if(el) el.textContent = 'Consulte o dashboard';
+  for (const id of [
+    "entIndTotal",
+    "entIndHoje",
+    "entIndSemana",
+    "entIndTempoMedio",
+  ]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = "Consulte o dashboard";
   }
-  montarPaginacao(document.getElementById('tbodyEntrega'), estado, async delta => {
-    if (!delta) return carregarListaEntregas();
-    mostrarPaginaEntregas(await paginasEntregas.mover(delta));
-  });
+  montarPaginacao(
+    document.getElementById("tbodyEntrega"),
+    estado,
+    async (delta) => {
+      if (!delta) return carregarListaEntregas();
+      mostrarPaginaEntregas(await paginasEntregas.mover(delta));
+    },
+  );
 }
 async function carregarResumoEntregas() {
   try {
-    const f = temCargo(_dadosUsuario,'admin') ? [] : [where('criadoPor','==',_usuario.uid)];
-    const s = await getDocs(query(collection(db,COL_ENTREGAS),...f,orderBy('data','desc')));
-    _entregasCache = s.docs.map(d => ({...d.data(),id:d.id}));
-    renderizarIndicadoresEntrega(); renderizarDashboardEntrega();
-  } catch(e) { window.mostrarToast?.(e.message,'error'); }
+    const f = temCargo(_dadosUsuario, "admin")
+      ? []
+      : [where("criadoPor", "==", _usuario.uid)];
+    const s = await getDocs(
+      query(collection(db, COL_ENTREGAS), ...f, orderBy("data", "desc")),
+    );
+    _entregasCache = s.docs.map((d) => ({ ...d.data(), id: d.id }));
+    renderizarIndicadoresEntrega();
+    renderizarDashboardEntrega();
+  } catch (e) {
+    window.mostrarToast?.(e.message, "error");
+  }
 }
 
 function trocarAbaEntrega(aba) {
-  document.getElementById("tabEntregaLista")?.classList.toggle("prom-tab--active", aba === "lista");
-  document.getElementById("tabEntregaDashboard")?.classList.toggle("prom-tab--active", aba === "dashboard");
-  document.getElementById("tabEntregaLista")?.setAttribute("aria-selected", String(aba === "lista"));
-  document.getElementById("tabEntregaDashboard")?.setAttribute("aria-selected", String(aba === "dashboard"));
+  document
+    .getElementById("tabEntregaLista")
+    ?.classList.toggle("prom-tab--active", aba === "lista");
+  document
+    .getElementById("tabEntregaDashboard")
+    ?.classList.toggle("prom-tab--active", aba === "dashboard");
+  document
+    .getElementById("tabEntregaLista")
+    ?.setAttribute("aria-selected", String(aba === "lista"));
+  document
+    .getElementById("tabEntregaDashboard")
+    ?.setAttribute("aria-selected", String(aba === "dashboard"));
   document.getElementById("entregaListaPanel").hidden = aba !== "lista";
   document.getElementById("entregaDashboardPanel").hidden = aba !== "dashboard";
   if (aba === "dashboard") carregarResumoEntregas();
@@ -110,7 +170,7 @@ function minutosEntre(saida, volta) {
   const [hS, mS] = saida.split(":").map(Number);
   const [hV, mV] = volta.split(":").map(Number);
   if ([hS, mS, hV, mV].some(Number.isNaN)) return null;
-  const diff = (hV * 60 + mV) - (hS * 60 + mS);
+  const diff = hV * 60 + mV - (hS * 60 + mS);
   return diff > 0 ? diff : null;
 }
 
@@ -121,12 +181,21 @@ function renderizarIndicadoresEntrega() {
   const inicioSemanaISO = isoDeData(inicioSemana);
 
   const total = _entregasCache.length;
-  const hojeQtd = _entregasCache.filter(en => en.data === hoje).length;
-  const semanaQtd = _entregasCache.filter(en => en.data >= inicioSemanaISO && en.data <= hoje).length;
+  const hojeQtd = _entregasCache.filter((en) => en.data === hoje).length;
+  const semanaQtd = _entregasCache.filter(
+    (en) => en.data >= inicioSemanaISO && en.data <= hoje,
+  ).length;
 
-  const duracoes = _entregasCache.map(en => minutosEntre(en.horaSaida, en.horaVolta)).filter(v => v !== null);
-  const mediaMin = duracoes.length ? Math.round(duracoes.reduce((s, v) => s + v, 0) / duracoes.length) : null;
-  const tempoMedioTxto = mediaMin === null ? "—" : `${Math.floor(mediaMin / 60)}h ${String(mediaMin % 60).padStart(2, "0")}min`;
+  const duracoes = _entregasCache
+    .map((en) => minutosEntre(en.horaSaida, en.horaVolta))
+    .filter((v) => v !== null);
+  const mediaMin = duracoes.length
+    ? Math.round(duracoes.reduce((s, v) => s + v, 0) / duracoes.length)
+    : null;
+  const tempoMedioTxto =
+    mediaMin === null
+      ? "—"
+      : `${Math.floor(mediaMin / 60)}h ${String(mediaMin % 60).padStart(2, "0")}min`;
 
   const elTotal = document.getElementById("entIndTotal");
   const elHoje = document.getElementById("entIndHoje");
@@ -152,8 +221,10 @@ function renderizarDashboardEntrega() {
       const d = new Date();
       d.setDate(d.getDate() - i);
       const iso = isoDeData(d);
-      dias.push(`${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`);
-      contagem.push(_entregasCache.filter(en => en.data === iso).length);
+      dias.push(
+        `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`,
+      );
+      contagem.push(_entregasCache.filter((en) => en.data === iso).length);
     }
 
     if (_chartEntregasDias) _chartEntregasDias.destroy();
@@ -161,20 +232,22 @@ function renderizarDashboardEntrega() {
       type: "bar",
       data: {
         labels: dias,
-        datasets: [{
-          label: "Entregas",
-          data: contagem,
-          backgroundColor: "#0038B8",
-          borderRadius: 4,
-          maxBarThickness: 28
-        }]
+        datasets: [
+          {
+            label: "Entregas",
+            data: contagem,
+            backgroundColor: "#0038B8",
+            borderRadius: 4,
+            maxBarThickness: 28,
+          },
+        ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-      }
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      },
     });
   }
 
@@ -182,23 +255,29 @@ function renderizarDashboardEntrega() {
   if (!tbody) return;
 
   const porCliente = {};
-  _entregasCache.forEach(en => {
+  _entregasCache.forEach((en) => {
     const nome = en.cliente || "—";
     porCliente[nome] = (porCliente[nome] || 0) + 1;
   });
-  const ranking = Object.entries(porCliente).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const ranking = Object.entries(porCliente)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10);
 
   if (ranking.length === 0) {
     tbody.innerHTML = `<tr><td colspan="2" class="empty-cell">Nenhuma entrega cadastrada.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = ranking.map(([nome, qtd]) => `
+  tbody.innerHTML = ranking
+    .map(
+      ([nome, qtd]) => `
     <tr>
       <td><strong>${escHtml(nome)}</strong></td>
       <td class="col-right">${qtd}</td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function fmtDataBR(data) {
@@ -212,10 +291,11 @@ function renderizarTabelaEntrega() {
   if (!tbody) return;
 
   const termo = _termoBusca.trim().toLowerCase();
-  const lista = _entregasCache.filter(en =>
-    !termo ||
-    (en.cliente || "").toLowerCase().includes(termo) ||
-    (en.local || "").toLowerCase().includes(termo)
+  const lista = _entregasCache.filter(
+    (en) =>
+      !termo ||
+      (en.cliente || "").toLowerCase().includes(termo) ||
+      (en.local || "").toLowerCase().includes(termo),
   );
 
   if (lista.length === 0) {
@@ -223,9 +303,11 @@ function renderizarTabelaEntrega() {
     return;
   }
 
-  tbody.innerHTML = lista.map(en => `
+  tbody.innerHTML = lista
+    .map(
+      (en) => `
     <tr>
-      <td><strong>${escHtml(en.cliente || "—")}</strong>${en.origem === "os" ? '<br><small>'+escHtml(en.osNumero)+' · Entrega registrada pela OS</small>' : ''}</td>
+      <td><strong>${escHtml(en.cliente || "—")}</strong>${en.origem === "os" ? "<br><small>" + escHtml(en.osNumero) + " · Entrega registrada pela OS</small>" : ""}</td>
       <td>${escHtml(en.local || "—")}</td>
       <td>${fmtDataBR(en.data)}</td>
       <td class="col-center">${escHtml(en.horaSaida || "—")}</td>
@@ -243,15 +325,20 @@ function renderizarTabelaEntrega() {
         </div>
       </td>
     </tr>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function onTabelaClick(e) {
   const btn = e.target.closest("[data-action]");
   if (!btn) return;
   const { action, id, cliente } = btn.dataset;
-  if (_entregasCache.find(en => en.id === id)?.origem === "os") {
-    window.mostrarToast?.("Consulte o registro e seu histórico em Ordem de Serviço.", "info");
+  if (_entregasCache.find((en) => en.id === id)?.origem === "os") {
+    window.mostrarToast?.(
+      "Consulte o registro e seu histórico em Ordem de Serviço.",
+      "info",
+    );
     return;
   }
   if (action === "editar") abrirModalEditarEntrega(id);
@@ -298,71 +385,100 @@ function corpoModalEntrega(dados = {}) {
 }
 
 function abrirModalNovaEntrega() {
-  window.abrirModal("Nova Entrega", corpoModalEntrega(), `
+  window.abrirModal(
+    "Nova Entrega",
+    corpoModalEntrega(),
+    `
     <button class="btn-ghost" id="btnCancelarModalEnt">Cancelar</button>
     <button class="btn-primary" id="btnSalvarEntrega">Salvar Entrega</button>
-  `);
-  document.getElementById("btnCancelarModalEnt").onclick = () => window.fecharModal();
-  document.getElementById("btnSalvarEntrega").onclick = () => salvarEntrega(null);
+  `,
+  );
+  document.getElementById("btnCancelarModalEnt").onclick = () =>
+    window.fecharModal();
+  document.getElementById("btnSalvarEntrega").onclick = () =>
+    salvarEntrega(null);
   document.getElementById("mEntCliente")?.focus();
 }
 
 function abrirModalEditarEntrega(id) {
-  const entrega = _entregasCache.find(en => en.id === id);
+  const entrega = _entregasCache.find((en) => en.id === id);
   if (!entrega) return;
-  window.abrirModal("Editar Entrega", corpoModalEntrega(entrega), `
+  window.abrirModal(
+    "Editar Entrega",
+    corpoModalEntrega(entrega),
+    `
     <button class="btn-ghost" id="btnCancelarModalEnt">Cancelar</button>
     <button class="btn-primary" id="btnSalvarEntrega">Salvar Alterações</button>
-  `);
-  document.getElementById("btnCancelarModalEnt").onclick = () => window.fecharModal();
+  `,
+  );
+  document.getElementById("btnCancelarModalEnt").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnSalvarEntrega").onclick = () => salvarEntrega(id);
   document.getElementById("mEntCliente")?.focus();
 }
 
 async function salvarEntrega(id) {
   const cliente = document.getElementById("mEntCliente").value.trim();
-  if (!cliente) { window.mostrarToast?.("Informe o nome do cliente.", "error"); return; }
+  if (!cliente) {
+    window.mostrarToast?.("Informe o nome do cliente.", "error");
+    return;
+  }
 
   const dados = {
     cliente,
     local: document.getElementById("mEntLocal").value.trim(),
     data: document.getElementById("mEntData").value || hojeISO(),
     horaSaida: document.getElementById("mEntSaida").value,
-    horaVolta: document.getElementById("mEntVolta").value
+    horaVolta: document.getElementById("mEntVolta").value,
   };
 
   const btn = document.getElementById("btnSalvarEntrega");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     if (id) {
-      await updateDoc(doc(db, COL_ENTREGAS, id), { ...dados, atualizadoEm: serverTimestamp() });
+      await updateDoc(doc(db, COL_ENTREGAS, id), {
+        ...dados,
+        atualizadoEm: serverTimestamp(),
+      });
     } else {
       await addDoc(collection(db, COL_ENTREGAS), {
         ...dados,
         criadoPor: _usuario?.uid || null,
         criadoPorNome: _dadosUsuario?.nome || "—",
-        criadoEm: serverTimestamp()
+        criadoEm: serverTimestamp(),
       });
     }
     window.fecharModal();
-    window.mostrarToast?.(id ? "Entrega atualizada com sucesso!" : "Entrega cadastrada com sucesso!", "success");
+    window.mostrarToast?.(
+      id
+        ? "Entrega atualizada com sucesso!"
+        : "Entrega cadastrada com sucesso!",
+      "success",
+    );
     carregarListaEntregas();
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar entrega.", "error");
-    btn.disabled = false; btn.textContent = id ? "Salvar Alterações" : "Salvar Entrega";
+    btn.disabled = false;
+    btn.textContent = id ? "Salvar Alterações" : "Salvar Entrega";
   }
 }
 
 function confirmarExcluirEntrega(id, cliente) {
-  window.abrirModal("Excluir Entrega", `
+  window.abrirModal(
+    "Excluir Entrega",
+    `
     <p>Tem certeza que deseja excluir a entrega de "<strong>${escHtml(cliente)}</strong>"?</p>
-  `, `
+  `,
+    `
     <button class="btn-ghost" id="btnCancExclEnt">Cancelar</button>
     <button class="btn-primary" style="background:#DC2626;border-color:#DC2626" id="btnConfExclEnt">Excluir</button>
-  `);
-  document.getElementById("btnCancExclEnt").onclick = () => window.fecharModal();
+  `,
+  );
+  document.getElementById("btnCancExclEnt").onclick = () =>
+    window.fecharModal();
   document.getElementById("btnConfExclEnt").onclick = async () => {
     try {
       await deleteDoc(doc(db, COL_ENTREGAS, id));

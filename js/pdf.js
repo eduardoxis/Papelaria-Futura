@@ -1,6 +1,16 @@
-import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
+import {
+  AVALIAR_PAPELARIA,
+  CREDITO_DESENVOLVIMENTO,
+  INSTAGRAM_PAPELARIA,
+  MAPS_PAPELARIA,
+  WHATSAPP_PAPELARIA,
+  telefoneNaArte,
+} from "./contato-papelaria.js";
 import { withLoading } from "./loading.js";
-import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
+import {
+  lerTotaisOrcamento,
+  calcularItemOrcamento,
+} from "./orcamento-totais.js";
 import { blobPdfComLinksNovaAba } from "./pdf-links.js";
 
 // ============================================================
@@ -25,7 +35,8 @@ async function carregarImagemBase64(caminho) {
 // em telas que mantêm o PDF gerado, mas não acionam o download automaticamente.
 function baixarPdf(doc, nomeArquivo, retornarArquivo = false) {
   const blob = blobPdfComLinksNovaAba(doc);
-  if (retornarArquivo) return new File([blob], nomeArquivo, { type: "application/pdf" });
+  if (retornarArquivo)
+    return new File([blob], nomeArquivo, { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
 
@@ -44,40 +55,71 @@ function textoValidadeOrcamento(validade, hoje = new Date()) {
   const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(validade);
   if (!partes) return "Não informada";
   const [, ano, mes, dia] = partes.map(Number);
-  const dias = Math.round((Date.UTC(ano, mes - 1, dia) - Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) / 86400000);
-  if (dias < 0) return 'Vencido em ' + String(dia).padStart(2, '0') + '/' + String(mes).padStart(2, '0') + '/' + ano;
-  return dias + (dias === 1 ? ' dia' : ' dias');
+  const dias = Math.round(
+    (Date.UTC(ano, mes - 1, dia) -
+      Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())) /
+      86400000,
+  );
+  if (dias < 0)
+    return (
+      "Vencido em " +
+      String(dia).padStart(2, "0") +
+      "/" +
+      String(mes).padStart(2, "0") +
+      "/" +
+      ano
+    );
+  return dias + (dias === 1 ? " dia" : " dias");
 }
 
 function formatarUnidadeOrcamento(unidade) {
-  const texto = String(unidade ?? "").trim().toUpperCase();
+  const texto = String(unidade ?? "")
+    .trim()
+    .toUpperCase();
   return texto && texto !== "-" ? texto : "UN";
 }
 
 function rotuloDescontoOrcamento(totais) {
-  const percentual = totais.desconto?.tipo === "percentual"
-    ? " (" + Number(totais.desconto.valor).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%)"
-    : "";
+  const percentual =
+    totais.desconto?.tipo === "percentual"
+      ? " (" +
+        Number(totais.desconto.valor).toLocaleString("pt-BR", {
+          maximumFractionDigits: 2,
+        }) +
+        "%)"
+      : "";
   return "DESCONTO" + percentual;
 }
 
 function textoDescontoItemPdf(item, rotulo = "\nDESC.") {
   if (!(item.descontoItemCentavos > 0)) return "";
-  const percentual = item.descontoItem?.tipo === "percentual"
-    ? " (" + Number(item.descontoItem.valor).toLocaleString("pt-BR") + "%)"
-    : "";
+  const percentual =
+    item.descontoItem?.tipo === "percentual"
+      ? " (" + Number(item.descontoItem.valor).toLocaleString("pt-BR") + "%)"
+      : "";
   const unitario = item.descontoItem?.base === "unitario";
-  const valor = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })
-    .format((unitario ? item.descontoUnitarioCentavos : item.descontoItemCentavos) / 100);
+  const valor = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(
+    (unitario ? item.descontoUnitarioCentavos : item.descontoItemCentavos) /
+      100,
+  );
   return rotulo + (unitario ? "/UN." : "/LINHA") + percentual + ": - " + valor;
 }
 function valorUnitarioPdf(item) {
-  return item.descontoItem?.base === "unitario" ? item.valorUnitarioLiquido : item.valorUnitario;
+  return item.descontoItem?.base === "unitario"
+    ? item.valorUnitarioLiquido
+    : item.valorUnitario;
 }
-async function _loading_gerarPDF(cotacao, modelo = "original", retornarArquivo = false) {
+async function _loading_gerarPDF(
+  cotacao,
+  modelo = "original",
+  retornarArquivo = false,
+) {
   cotacao = {
     ...cotacao,
-    itens: (cotacao.itens || []).map(item => {
+    itens: (cotacao.itens || []).map((item) => {
       if (!item.descontoItem) return item;
       const t = calcularItemOrcamento(item);
       return {
@@ -85,10 +127,12 @@ async function _loading_gerarPDF(cotacao, modelo = "original", retornarArquivo =
         valorTotal: t.valorTotal,
         descontoItem: t.descontoItem,
         descontoItemCentavos: t.descontoItemCentavos,
-        ...(t.descontoItem.base === "unitario" ? {
-          valorUnitarioLiquido: t.valorUnitarioLiquido,
-          descontoUnitarioCentavos: t.descontoUnitarioCentavos,
-        } : {}),
+        ...(t.descontoItem.base === "unitario"
+          ? {
+              valorUnitarioLiquido: t.valorUnitarioLiquido,
+              descontoUnitarioCentavos: t.descontoUnitarioCentavos,
+            }
+          : {}),
       };
     }),
   };
@@ -101,7 +145,11 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
   try {
     const totais = lerTotaisOrcamento(cotacao);
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const doc = new jsPDF({
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    });
 
     const PW = 210;
     const MX = 14;
@@ -112,40 +160,54 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     // ── Cores ──────────────────────────────────────────────
     const C = {
-      azulEscuro : [0,  18,  80],
-      azulMedio  : [0,  45, 148],
-      azulClaro  : [0,  56, 184],
-      azulTH     : [21,  82, 181],
-      verde      : [16, 163, 74],
-      branco     : [255, 255, 255],
-      cinzaLinha : [220, 228, 240],
-      cinzaFundo : [247, 249, 252],
-      cinzaTexto : [100, 116, 139],
-      pretoTexto : [30,  30,  30],
+      azulEscuro: [0, 18, 80],
+      azulMedio: [0, 45, 148],
+      azulClaro: [0, 56, 184],
+      azulTH: [21, 82, 181],
+      verde: [16, 163, 74],
+      branco: [255, 255, 255],
+      cinzaLinha: [220, 228, 240],
+      cinzaFundo: [247, 249, 252],
+      cinzaTexto: [100, 116, 139],
+      pretoTexto: [30, 30, 30],
     };
 
     // ── Helpers ────────────────────────────────────────────
-    const rgb  = (c) => doc.setTextColor(c[0], c[1], c[2]);
+    const rgb = (c) => doc.setTextColor(c[0], c[1], c[2]);
     const fill = (c) => doc.setFillColor(c[0], c[1], c[2]);
     const draw = (c) => doc.setDrawColor(c[0], c[1], c[2]);
 
     function fmtMoeda(v) {
-      return new Intl.NumberFormat("pt-BR", { style:"currency", currency:"BRL" }).format(Number(v)||0);
+      return new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(Number(v) || 0);
     }
     function fmtNum(v) {
-      const n = Number(v)||0;
-      return n % 1 === 0 ? String(n) : n.toFixed(2).replace(".",",");
+      const n = Number(v) || 0;
+      return n % 1 === 0 ? String(n) : n.toFixed(2).replace(".", ",");
     }
     function sanitize(s) {
-      return (s||"cotacao").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]/g,"_").substring(0,30);
+      return (s || "cotacao")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9]/g, "_")
+        .substring(0, 30);
     }
     function dataHoje() {
-      return new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric"});
+      return new Date().toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
     }
     function aplicarCNPJMask(v) {
-      const d = (v||"").replace(/\D/g,"").substring(0,14);
+      const d = (v || "").replace(/\D/g, "").substring(0, 14);
       if (d.length === 14)
-        return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,"$1.$2.$3/$4-$5");
+        return d.replace(
+          /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
+          "$1.$2.$3/$4-$5",
+        );
       return v || "";
     }
 
@@ -154,11 +216,11 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       for (let i = 0; i <= h; i++) {
         const t = i / h;
         doc.setFillColor(
-          Math.round(c1[0] + (c2[0]-c1[0])*t),
-          Math.round(c1[1] + (c2[1]-c1[1])*t),
-          Math.round(c1[2] + (c2[2]-c1[2])*t)
+          Math.round(c1[0] + (c2[0] - c1[0]) * t),
+          Math.round(c1[1] + (c2[1] - c1[1]) * t),
+          Math.round(c1[2] + (c2[2] - c1[2]) * t),
         );
-        doc.rect(x, y+i, w, 1.1, "F");
+        doc.rect(x, y + i, w, 1.1, "F");
       }
     }
 
@@ -171,7 +233,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
         const col = [
           Math.round(cCenter[0] + (cEdge[0] - cCenter[0]) * t),
           Math.round(cCenter[1] + (cEdge[1] - cCenter[1]) * t),
-          Math.round(cCenter[2] + (cEdge[2] - cCenter[2]) * t)
+          Math.round(cCenter[2] + (cEdge[2] - cCenter[2]) * t),
         ];
         fill(col);
         doc.circle(cx, cy, Math.max(rad, 0.01), "F");
@@ -194,10 +256,13 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       fill(C.azulClaro);
       doc.circle(x, topCy, r, "F");
       doc.triangle(
-        x - r * 0.82, topCy + r * 0.42,
-        x + r * 0.82, topCy + r * 0.42,
-        x, y + r * 1.15,
-        "F"
+        x - r * 0.82,
+        topCy + r * 0.42,
+        x + r * 0.82,
+        topCy + r * 0.42,
+        x,
+        y + r * 1.15,
+        "F",
       );
       gradCircle(x, topCy, r, C.azulMedio, C.azulClaro);
       // furo branco central
@@ -210,8 +275,8 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       iconShadow(cx, cy, r);
       gradCircle(cx, cy, r, C.azulMedio, C.azulClaro);
       fill(C.branco);
-      doc.circle(cx, cy - r*0.22, r*0.33, "F");
-      doc.ellipse(cx, cy + r*0.5, r*0.42, r*0.3, "F");
+      doc.circle(cx, cy - r * 0.22, r * 0.33, "F");
+      doc.ellipse(cx, cy + r * 0.5, r * 0.42, r * 0.3, "F");
     }
 
     // ── Ícone calendário ───────────────────────────────────
@@ -219,16 +284,27 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       fill(C.azulMedio);
       doc.roundedRect(x, y, w, h, 1, 1, "F");
       fill(C.branco);
-      doc.rect(x+0.5, y+h*0.35, w-1, h*0.58, "F");
-      const cols = 3, rows = 2;
-      const cw = (w-1)/cols, ch = (h*0.58-1)/rows;
-      for (let r2=0; r2<rows; r2++) for (let c2=0; c2<cols; c2++) {
-        fill(C.azulMedio);
-        doc.roundedRect(x+0.5+c2*cw+0.5, y+h*0.35+1+r2*ch+0.5, cw-1, ch-1, 0.3, 0.3, "F");
-      }
+      doc.rect(x + 0.5, y + h * 0.35, w - 1, h * 0.58, "F");
+      const cols = 3,
+        rows = 2;
+      const cw = (w - 1) / cols,
+        ch = (h * 0.58 - 1) / rows;
+      for (let r2 = 0; r2 < rows; r2++)
+        for (let c2 = 0; c2 < cols; c2++) {
+          fill(C.azulMedio);
+          doc.roundedRect(
+            x + 0.5 + c2 * cw + 0.5,
+            y + h * 0.35 + 1 + r2 * ch + 0.5,
+            cw - 1,
+            ch - 1,
+            0.3,
+            0.3,
+            "F",
+          );
+        }
       fill(C.branco);
-      doc.rect(x+w*0.3, y-0.5, 0.8, 2, "F");
-      doc.rect(x+w*0.7-0.4, y-0.5, 0.8, 2, "F");
+      doc.rect(x + w * 0.3, y - 0.5, 0.8, 2, "F");
+      doc.rect(x + w * 0.7 - 0.4, y - 0.5, 0.8, 2, "F");
     }
 
     // ── Ícone carrinho ─────────────────────────────────────
@@ -240,36 +316,39 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       fill(C.branco);
       doc.lines(
         [
-          [r*1.0, 0],
-          [-r*0.18, r*0.5],
-          [-r*0.64, 0]
+          [r * 1.0, 0],
+          [-r * 0.18, r * 0.5],
+          [-r * 0.64, 0],
         ],
-        cx - r*0.5, cy - r*0.15,
-        [1, 1], "F", true
+        cx - r * 0.5,
+        cy - r * 0.15,
+        [1, 1],
+        "F",
+        true,
       );
       // divisórias do cesto (detalhe)
       draw(C.azulClaro);
       doc.setLineWidth(0.35);
-      doc.line(cx - r*0.18, cy - r*0.15, cx - r*0.24, cy + r*0.32);
-      doc.line(cx + r*0.18, cy - r*0.15, cx + r*0.12, cy + r*0.32);
+      doc.line(cx - r * 0.18, cy - r * 0.15, cx - r * 0.24, cy + r * 0.32);
+      doc.line(cx + r * 0.18, cy - r * 0.15, cx + r * 0.12, cy + r * 0.32);
       // rodas
       fill(C.branco);
-      doc.circle(cx - r*0.2, cy + r*0.62, r*0.15, "F");
-      doc.circle(cx + r*0.28, cy + r*0.62, r*0.15, "F");
+      doc.circle(cx - r * 0.2, cy + r * 0.62, r * 0.15, "F");
+      doc.circle(cx + r * 0.28, cy + r * 0.62, r * 0.15, "F");
       // alça
-      doc.setDrawColor(255,255,255);
+      doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(0.8);
-      doc.line(cx - r*0.75, cy - r*0.55, cx - r*0.5, cy - r*0.15);
+      doc.line(cx - r * 0.75, cy - r * 0.55, cx - r * 0.5, cy - r * 0.15);
     }
 
     // ── Ícone check ────────────────────────────────────────
     function drawCheck(cx, cy, r) {
       iconShadow(cx, cy, r);
       gradCircle(cx, cy, r, [10, 130, 60], [34, 197, 110]);
-      doc.setDrawColor(255,255,255);
+      doc.setDrawColor(255, 255, 255);
       doc.setLineWidth(0.9);
-      doc.line(cx-r*0.4, cy, cx-r*0.05, cy+r*0.4);
-      doc.line(cx-r*0.05, cy+r*0.4, cx+r*0.45, cy-r*0.3);
+      doc.line(cx - r * 0.4, cy, cx - r * 0.05, cy + r * 0.4);
+      doc.line(cx - r * 0.05, cy + r * 0.4, cx + r * 0.45, cy - r * 0.3);
     }
 
     // ── Ícone documento/obs ────────────────────────────────
@@ -277,8 +356,8 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       fill(C.azulMedio);
       doc.roundedRect(x, y, w, h, 1, 1, "F");
       fill(C.branco);
-      const ly = [y+h*0.3, y+h*0.5, y+h*0.7];
-      ly.forEach(ly2 => doc.rect(x+0.8*w*0.15, ly2, w*0.7, 0.6, "F"));
+      const ly = [y + h * 0.3, y + h * 0.5, y + h * 0.7];
+      ly.forEach((ly2) => doc.rect(x + 0.8 * w * 0.15, ly2, w * 0.7, 0.6, "F"));
     }
 
     // ══════════════════════════════════════════════════════
@@ -297,10 +376,16 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     // O endereço impresso no cabeçalho abre o mapa da loja.
     const escalaCabecalho = PW / 1126;
-    doc.link(590 * escalaCabecalho, 116 * escalaCabecalho, 480 * escalaCabecalho, 72 * escalaCabecalho, {
-      url: MAPS_PAPELARIA,
-    });
-    telefoneNaArte(doc,'cotacao',PW);
+    doc.link(
+      590 * escalaCabecalho,
+      116 * escalaCabecalho,
+      480 * escalaCabecalho,
+      72 * escalaCabecalho,
+      {
+        url: MAPS_PAPELARIA,
+      },
+    );
+    telefoneNaArte(doc, "cotacao", PW);
 
     let Y = CAB_H + 8;
 
@@ -310,13 +395,13 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(20);
     rgb(C.azulMedio);
-    doc.text("Cotação", PW/2, Y + 1, { align:"center" });
+    doc.text("Cotação", PW / 2, Y + 1, { align: "center" });
 
     // Linha decorativa sob o título
     const tituloW = 28;
     fill(C.azulMedio);
     doc.setGState(doc.GState({ opacity: 0.18 }));
-    doc.rect(PW/2 - tituloW/2, Y + 3.5, tituloW, 0.8, "F");
+    doc.rect(PW / 2 - tituloW / 2, Y + 3.5, tituloW, 0.8, "F");
     doc.setGState(doc.GState({ opacity: 1 }));
 
     Y += 13;
@@ -324,7 +409,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 3. CARD CLIENTE / DATA
     // ══════════════════════════════════════════════════════
-    const DIV_X = PW/2 + 10;
+    const DIV_X = PW / 2 + 10;
 
     // Nome do cliente — ajusta tamanho/quebra para não sobrepor a área da data
     const nomeCliente = (cotacao.cliente || "—").toUpperCase();
@@ -364,7 +449,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     doc.line(DIV_X, Y + 3, DIV_X, Y + CARD_H - 3);
 
     // Ícone pessoa
-    drawPerson(MX + 10, Y + CARD_H/2, 7);
+    drawPerson(MX + 10, Y + CARD_H / 2, 7);
 
     // Dados cliente
     doc.setFont("helvetica", "bold");
@@ -394,13 +479,26 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     // Ícone calendário (lado direito)
     const CX2 = DIV_X + 10;
-    drawCal(CX2, Y + CARD_H/2 - 6.5, 11, 11);
+    drawCal(CX2, Y + CARD_H / 2 - 6.5, 11, 11);
 
     // Datas
     const dataEmissao = dataHoje();
     const [dia, mes, ano] = dataEmissao.split("/");
-    const MESES = ["","JANEIRO","FEVEREIRO","MARÇO","ABRIL","MAIO","JUNHO",
-                   "JULHO","AGOSTO","SETEMBRO","OUTUBRO","NOVEMBRO","DEZEMBRO"];
+    const MESES = [
+      "",
+      "JANEIRO",
+      "FEVEREIRO",
+      "MARÇO",
+      "ABRIL",
+      "MAIO",
+      "JUNHO",
+      "JULHO",
+      "AGOSTO",
+      "SETEMBRO",
+      "OUTUBRO",
+      "NOVEMBRO",
+      "DEZEMBRO",
+    ];
 
     const validadeTexto = textoValidadeOrcamento(cotacao.validade);
 
@@ -427,10 +525,10 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 4. TABELA
     // ══════════════════════════════════════════════════════
-    const itens = (cotacao.itens||[]).map((it, i) => [
-      String(i+1),
-      (it.descricao||"—").toUpperCase(),
-      (it.marca||"-").toUpperCase(),
+    const itens = (cotacao.itens || []).map((it, i) => [
+      String(i + 1),
+      (it.descricao || "—").toUpperCase(),
+      (it.marca || "-").toUpperCase(),
       formatarUnidadeOrcamento(it.unidade),
       fmtNum(it.quantidade),
       fmtMoeda(valorUnitarioPdf(it)),
@@ -439,13 +537,23 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     doc.autoTable({
       startY: Y,
-      head: [["ITEM","DESCRIÇÃO / PRODUTO","MARCA","UNIDADE\nDE MEDIDA","QUANTIDADE","VALOR UNITÁRIO","VALOR TOTAL"]],
+      head: [
+        [
+          "ITEM",
+          "DESCRIÇÃO / PRODUTO",
+          "MARCA",
+          "UNIDADE\nDE MEDIDA",
+          "QUANTIDADE",
+          "VALOR UNITÁRIO",
+          "VALOR TOTAL",
+        ],
+      ],
       body: itens,
       margin: { left: MX, right: MX, bottom: ROD_H + 8 },
       styles: {
         font: "helvetica",
         fontSize: 8.5,
-        cellPadding: { top:5, bottom:5, left:4, right:4 },
+        cellPadding: { top: 5, bottom: 5, left: 4, right: 4 },
         textColor: C.pretoTexto,
         lineColor: C.cinzaLinha,
         lineWidth: 0.25,
@@ -460,16 +568,16 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
         minCellHeight: 14,
       },
       columnStyles: {
-        0: { cellWidth: 14,  halign:"center", fontStyle:"bold" },
+        0: { cellWidth: 14, halign: "center", fontStyle: "bold" },
         1: { cellWidth: "auto" },
-        2: { cellWidth: 24,  halign:"center" },
-        3: { cellWidth: 22,  halign:"center" },
-        4: { cellWidth: 22,  halign:"center" },
-        5: { cellWidth: 30,  halign:"right"  },
-        6: { cellWidth: 30,  halign:"right",  fontStyle:"bold" },
+        2: { cellWidth: 24, halign: "center" },
+        3: { cellWidth: 22, halign: "center" },
+        4: { cellWidth: 22, halign: "center" },
+        5: { cellWidth: 30, halign: "right" },
+        6: { cellWidth: 30, halign: "right", fontStyle: "bold" },
       },
       alternateRowStyles: { fillColor: [234, 241, 251] },
-      bodyStyles: { fillColor: [255,255,255] },
+      bodyStyles: { fillColor: [255, 255, 255] },
       tableLineColor: C.cinzaLinha,
       tableLineWidth: 0.3,
     });
@@ -479,13 +587,25 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 5. CARD VALOR TOTAL
     // ══════════════════════════════════════════════════════
-    if (Y + (totais.descontoCentavos > 0 ? 40 : 28) > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
+    if (Y + (totais.descontoCentavos > 0 ? 40 : 28) > LIMITE_CONTEUDO) {
+      doc.addPage();
+      Y = 16;
+    }
     if (totais.descontoCentavos > 0) {
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); rgb(C.pretoTexto);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      rgb(C.pretoTexto);
       doc.text("SUBTOTAL", MX + CW - 90, Y + 2);
-      doc.text(fmtMoeda(totais.subtotal), MX + CW - 4, Y + 2, { align: "right" });
+      doc.text(fmtMoeda(totais.subtotal), MX + CW - 4, Y + 2, {
+        align: "right",
+      });
       doc.text(rotuloDescontoOrcamento(totais), MX + CW - 90, Y + 8);
-      doc.text("- " + fmtMoeda(totais.descontoCentavos / 100), MX + CW - 4, Y + 8, { align: "right" });
+      doc.text(
+        "- " + fmtMoeda(totais.descontoCentavos / 100),
+        MX + CW - 4,
+        Y + 8,
+        { align: "right" },
+      );
       Y += 12;
     }
 
@@ -507,11 +627,11 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // Divisórias
     draw(C.cinzaLinha);
     doc.setLineWidth(0.3);
-    doc.line(MX + T3,   Y + 4, MX + T3,   Y + TOT_H - 4);
-    doc.line(MX + T3*2, Y + 4, MX + T3*2, Y + TOT_H - 4);
+    doc.line(MX + T3, Y + 4, MX + T3, Y + TOT_H - 4);
+    doc.line(MX + T3 * 2, Y + 4, MX + T3 * 2, Y + TOT_H - 4);
 
     // Seção 1 — valor total
-    drawCart(MX + 11, Y + TOT_H/2, 8);
+    drawCart(MX + 11, Y + TOT_H / 2, 8);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     rgb(C.azulMedio);
@@ -523,7 +643,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
 
     // Seção 2 — validade
     const S2X = MX + T3 + 5;
-    drawCheck(S2X + 7, Y + TOT_H/2, 6);
+    drawCheck(S2X + 7, Y + TOT_H / 2, 6);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7);
     rgb(C.azulMedio);
@@ -534,8 +654,8 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     doc.text(validadeTexto.toUpperCase(), S2X + 16, Y + 18);
 
     // Seção 3 — localização/data
-    const S3X = MX + T3*2 + 5;
-    drawPin(S3X + 7, Y + TOT_H/2 - 1, 6);
+    const S3X = MX + T3 * 2 + 5;
+    drawPin(S3X + 7, Y + TOT_H / 2 - 1, 6);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
     rgb(C.pretoTexto);
@@ -551,9 +671,15 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // 6. OBSERVAÇÕES
     // ══════════════════════════════════════════════════════
     if (cotacao.observacoes) {
-      const linhasObs = doc.splitTextToSize((cotacao.observacoes||"").toUpperCase(), CW - 24);
+      const linhasObs = doc.splitTextToSize(
+        (cotacao.observacoes || "").toUpperCase(),
+        CW - 24,
+      );
       const OBS_H = Math.max(20, 12 + linhasObs.length * 5);
-      if (Y + OBS_H + 8 > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
+      if (Y + OBS_H + 8 > LIMITE_CONTEUDO) {
+        doc.addPage();
+        Y = 16;
+      }
 
       // Sombra
       doc.setGState(doc.GState({ opacity: 0.05 }));
@@ -572,7 +698,7 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
       fill(C.cinzaFundo);
       doc.rect(MX + 1.5, Y, 2, OBS_H, "F");
 
-      drawDoc(MX + 5, Y + OBS_H/2 - 6, 9, 12);
+      drawDoc(MX + 5, Y + OBS_H / 2 - 6, 9, 12);
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.5);
@@ -590,7 +716,10 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 7. ELABORADO POR
     // ══════════════════════════════════════════════════════
-    if (Y + 8 > LIMITE_CONTEUDO) { doc.addPage(); Y = 16; }
+    if (Y + 8 > LIMITE_CONTEUDO) {
+      doc.addPage();
+      Y = 16;
+    }
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
@@ -610,27 +739,75 @@ async function gerarPDFOriginal(cotacao, retornarArquivo = false) {
     // ══════════════════════════════════════════════════════
     // 8. RODAPÉ
     // ══════════════════════════════════════════════════════
-    const rodapeImagem = await carregarImagemBase64("img/rodape-orcamento-localizacao.png");
+    const rodapeImagem = await carregarImagemBase64(
+      "img/rodape-orcamento-localizacao.png",
+    );
     // O orçamento usa o novo rodapé apenas na última página.
     const totalPags = doc.internal.getNumberOfPages();
     doc.setPage(totalPags);
     doc.setFont("helvetica", "bold");
     const escalaRodape = PW / 2172;
     const deslocamentoRodape = 12;
-    doc.addImage(rodapeImagem,"PNG",0,ROD_Y+deslocamentoRodape,PW,ROD_H,"rodape-orcamento-localizacao");
+    doc.addImage(
+      rodapeImagem,
+      "PNG",
+      0,
+      ROD_Y + deslocamentoRodape,
+      PW,
+      ROD_H,
+      "rodape-orcamento-localizacao",
+    );
     doc.setFontSize(11);
-    doc.setTextColor(190,232,255);
-    doc.text(`Página ${totalPags} de ${totalPags}`,PW-7,ROD_Y+deslocamentoRodape+54,{align:"right"});
-    doc.link(240*escalaRodape,ROD_Y+deslocamentoRodape+185*escalaRodape,580*escalaRodape,200*escalaRodape,{url:AVALIAR_PAPELARIA});
-    doc.link(850*escalaRodape,ROD_Y+deslocamentoRodape+210*escalaRodape,425*escalaRodape,155*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
-    doc.link(1300*escalaRodape,ROD_Y+deslocamentoRodape+210*escalaRodape,405*escalaRodape,155*escalaRodape,{url:WHATSAPP_PAPELARIA});
-    doc.link(1720*escalaRodape,ROD_Y+deslocamentoRodape+205*escalaRodape,445*escalaRodape,165*escalaRodape,{url:MAPS_PAPELARIA});
-    doc.link(75*escalaRodape,ROD_Y+deslocamentoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
+    doc.setTextColor(190, 232, 255);
+    doc.text(
+      `Página ${totalPags} de ${totalPags}`,
+      PW - 7,
+      ROD_Y + deslocamentoRodape + 54,
+      { align: "right" },
+    );
+    doc.link(
+      240 * escalaRodape,
+      ROD_Y + deslocamentoRodape + 185 * escalaRodape,
+      580 * escalaRodape,
+      200 * escalaRodape,
+      { url: AVALIAR_PAPELARIA },
+    );
+    doc.link(
+      850 * escalaRodape,
+      ROD_Y + deslocamentoRodape + 210 * escalaRodape,
+      425 * escalaRodape,
+      155 * escalaRodape,
+      { url: INSTAGRAM_PAPELARIA.url },
+    );
+    doc.link(
+      1300 * escalaRodape,
+      ROD_Y + deslocamentoRodape + 210 * escalaRodape,
+      405 * escalaRodape,
+      155 * escalaRodape,
+      { url: WHATSAPP_PAPELARIA },
+    );
+    doc.link(
+      1720 * escalaRodape,
+      ROD_Y + deslocamentoRodape + 205 * escalaRodape,
+      445 * escalaRodape,
+      165 * escalaRodape,
+      { url: MAPS_PAPELARIA },
+    );
+    doc.link(
+      75 * escalaRodape,
+      ROD_Y + deslocamentoRodape + 490 * escalaRodape,
+      610 * escalaRodape,
+      90 * escalaRodape,
+      { url: CREDITO_DESENVOLVIMENTO.url },
+    );
 
     // Download
-    return baixarPdf(doc, `Cotacao_${sanitize(cotacao.cliente)}_${new Date().toISOString().split("T")[0]}.pdf`, retornarArquivo);
+    return baixarPdf(
+      doc,
+      `Cotacao_${sanitize(cotacao.cliente)}_${new Date().toISOString().split("T")[0]}.pdf`,
+      retornarArquivo,
+    );
     window.mostrarToast?.("PDF gerado com sucesso!", "success");
-
   } catch (err) {
     console.error("Erro ao gerar PDF:", err);
     window.mostrarToast?.("Erro ao gerar PDF. Tente novamente.", "error");
@@ -646,36 +823,73 @@ async function gerarPDFFW3(cotacao, retornarArquivo = false) {
   try {
     const totais = lerTotaisOrcamento(cotacao);
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-    const MX = 16, PW = 210, CW = PW - MX * 2;
+    const doc = new jsPDF({
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    });
+    const MX = 16,
+      PW = 210,
+      CW = PW - MX * 2;
     const azul = [38, 86, 132];
-    const fmtMoeda = (valor) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(valor) || 0);
+    const fmtMoeda = (valor) =>
+      new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(Number(valor) || 0);
     const fmtQtd = (valor) => {
       const numero = Number(valor) || 0;
-      return Number.isInteger(numero) ? String(numero) : numero.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+      return Number.isInteger(numero)
+        ? String(numero)
+        : numero.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
     };
     // Deixa espaço para a validade e a descrição no rodapé, mantendo menos
     // de 20 itens por página conforme o modelo FM3.
     const itensPorPagina = totais.descontoCentavos > 0 ? 16 : 18;
     const paginas = dividirEmPaginas(cotacao.itens || [], itensPorPagina);
     let logo = null;
-    try { logo = await carregarImagemBase64("./img/logo-fw3.png"); } catch { /* há cabeçalho textual de reserva */ }
+    try {
+      logo = await carregarImagemBase64("./img/logo-fw3.png");
+    } catch {
+      /* há cabeçalho textual de reserva */
+    }
 
     const desenharCabecalho = (numeroPagina, totalPaginas) => {
       if (logo) doc.addImage(logo, "PNG", MX, 13, 48, 23);
       else {
-        doc.setFont("helvetica", "bold"); doc.setFontSize(25); doc.setTextColor(18, 83, 144);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(25);
+        doc.setTextColor(18, 83, 144);
         doc.text("FM3", MX + 8, 30);
       }
-      doc.setDrawColor(38, 86, 132); doc.setLineWidth(1); doc.line(MX, 39, MX + 48, 39);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(0, 0, 0);
-      ["PAPELARIA FM3 LTDA ME", "CNPJ - 31.045.957/0001-88", "IE - 10.733.916-1", "RUA BRASILIA QD 58 LT 26 LOJA 02 - JARDIM INGA", "LUZIÂNIA - GO"].forEach((linha, indice) => {
+      doc.setDrawColor(38, 86, 132);
+      doc.setLineWidth(1);
+      doc.line(MX, 39, MX + 48, 39);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      [
+        "PAPELARIA FM3 LTDA ME",
+        "CNPJ - 31.045.957/0001-88",
+        "IE - 10.733.916-1",
+        "RUA BRASILIA QD 58 LT 26 LOJA 02 - JARDIM INGA",
+        "LUZIÂNIA - GO",
+      ].forEach((linha, indice) => {
         doc.text(linha, 137, 13 + indice * 5.2, { align: "center" });
       });
-      doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.45); doc.rect(MX, 43, CW, 12);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(18); doc.text("ORÇAMENTO", PW / 2, 51.5, { align: "center" });
-      doc.setFont("helvetica", "bold"); doc.setFontSize(8);
-      doc.text(`CLIENTE: ${String(cotacao.cliente || "").toUpperCase()}`, MX, 63);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.45);
+      doc.rect(MX, 43, CW, 12);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(18);
+      doc.text("ORÇAMENTO", PW / 2, 51.5, { align: "center" });
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text(
+        `CLIENTE: ${String(cotacao.cliente || "").toUpperCase()}`,
+        MX,
+        63,
+      );
       doc.text(`CNPJ/CPF: ${cotacao.cnpj || ""}`, MX, 68);
       doc.text(`ENDEREÇO: ${cotacao.endereco || ""}`, MX, 73);
     };
@@ -684,55 +898,117 @@ async function gerarPDFFW3(cotacao, retornarArquivo = false) {
       if (indice) doc.addPage();
       desenharCabecalho(indice + 1, paginas.length);
       const linhas = itensPagina.map((item, numero) => [
-        String(indice * itensPorPagina + numero + 1), fmtQtd(item.quantidade), formatarUnidadeOrcamento(item.unidade),
-        String(item.descricao || "").toUpperCase() + textoDescontoItemPdf(item, "\nDESC."), fmtMoeda(valorUnitarioPdf(item)), fmtMoeda(item.valorTotal)
+        String(indice * itensPorPagina + numero + 1),
+        fmtQtd(item.quantidade),
+        formatarUnidadeOrcamento(item.unidade),
+        String(item.descricao || "").toUpperCase() +
+          textoDescontoItemPdf(item, "\nDESC."),
+        fmtMoeda(valorUnitarioPdf(item)),
+        fmtMoeda(item.valorTotal),
       ]);
       doc.autoTable({
         startY: 78,
-        head: [["ÍTEM", "QTD", "UND", "DESCRIÇÃO DO PRODUTO", "P UNIT", "P TOTAL"]],
+        head: [
+          ["ÍTEM", "QTD", "UND", "DESCRIÇÃO DO PRODUTO", "P UNIT", "P TOTAL"],
+        ],
         body: linhas,
-        margin: { left: MX, right: MX }, theme: "grid",
-        styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.1, valign: "middle", lineColor: [0, 0, 0], lineWidth: 0.2, minCellHeight: 7.9 },
-        headStyles: { fillColor: azul, textColor: [255, 255, 255], fontStyle: "bold", halign: "center", minCellHeight: 8 },
-        columnStyles: { 0: { cellWidth: 12, halign: "center" }, 1: { cellWidth: 13, halign: "center" }, 2: { cellWidth: 13, halign: "center" }, 3: { cellWidth: 92 }, 4: { cellWidth: 24, halign: "right" }, 5: { cellWidth: 24, halign: "right" } }
+        margin: { left: MX, right: MX },
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 7.5,
+          cellPadding: 2.1,
+          valign: "middle",
+          lineColor: [0, 0, 0],
+          lineWidth: 0.2,
+          minCellHeight: 7.9,
+        },
+        headStyles: {
+          fillColor: azul,
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          halign: "center",
+          minCellHeight: 8,
+        },
+        columnStyles: {
+          0: { cellWidth: 12, halign: "center" },
+          1: { cellWidth: 13, halign: "center" },
+          2: { cellWidth: 13, halign: "center" },
+          3: { cellWidth: 92 },
+          4: { cellWidth: 24, halign: "right" },
+          5: { cellWidth: 24, halign: "right" },
+        },
       });
       if (indice === paginas.length - 1) {
         const alturaTotais = totais.descontoCentavos > 0 ? 28 : 12;
         let y = (doc.lastAutoTable?.finalY || 78) + 8;
         if (y + alturaTotais + 38 > 282) {
-          doc.addPage(); desenharCabecalho(doc.internal.getNumberOfPages(), doc.internal.getNumberOfPages()); y = 78;
+          doc.addPage();
+          desenharCabecalho(
+            doc.internal.getNumberOfPages(),
+            doc.internal.getNumberOfPages(),
+          );
+          y = 78;
         }
-        doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.5); doc.rect(112, y, 82, alturaTotais);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.rect(112, y, 82, alturaTotais);
         doc.setTextColor(0, 0, 0);
         if (totais.descontoCentavos > 0) {
-          doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(7.5);
           doc.text("SUBTOTAL", 116, y + 6);
           doc.text(fmtMoeda(totais.subtotal), 190, y + 6, { align: "right" });
           doc.text(rotuloDescontoOrcamento(totais), 116, y + 13);
-          doc.text("- " + fmtMoeda(totais.descontoCentavos / 100), 190, y + 13, { align: "right" });
+          doc.text(
+            "- " + fmtMoeda(totais.descontoCentavos / 100),
+            190,
+            y + 13,
+            { align: "right" },
+          );
         }
-        doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(9);
         doc.text("VALOR TOTAL", 116, y + alturaTotais - 4.7);
-        doc.text(fmtMoeda(totais.valorTotal), 190, y + alturaTotais - 4.7, { align: "right" });
+        doc.text(fmtMoeda(totais.valorTotal), 190, y + alturaTotais - 4.7, {
+          align: "right",
+        });
 
         const rodapeY = y + alturaTotais + 5;
         const dataEmissao = new Intl.DateTimeFormat("pt-BR").format(new Date());
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(0, 0, 0);
-        doc.text(`VALIDADE DO ORÇAMENTO ${textoValidadeOrcamento(cotacao.validade).toUpperCase()} • ENTREGA: IMEDIATO • LUZIÂNIA-GO ${dataEmissao}`, MX, rodapeY);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.setTextColor(0, 0, 0);
+        doc.text(
+          `VALIDADE DO ORÇAMENTO ${textoValidadeOrcamento(cotacao.validade).toUpperCase()} • ENTREGA: IMEDIATO • LUZIÂNIA-GO ${dataEmissao}`,
+          MX,
+          rodapeY,
+        );
 
         const descricaoY = rodapeY + 4;
-        doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.35); doc.line(MX, descricaoY, MX + CW, descricaoY);
-        doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.text("DESCRIÇÃO:", MX, descricaoY + 6);
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.35);
+        doc.line(MX, descricaoY, MX + CW, descricaoY);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.text("DESCRIÇÃO:", MX, descricaoY + 6);
         doc.rect(MX, descricaoY, CW, 24);
         const descricao = String(cotacao.observacoes || "").trim();
         if (descricao) {
-          doc.setFont("helvetica", "normal"); doc.setFontSize(8);
-          const linhasDescricao = doc.splitTextToSize(descricao, CW - 6).slice(0, 3);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(8);
+          const linhasDescricao = doc
+            .splitTextToSize(descricao, CW - 6)
+            .slice(0, 3);
           doc.text(linhasDescricao, MX + 3, descricaoY + 12);
         }
       }
     });
-    return baixarPdf(doc, `Orcamento_FM3_${nomeSeguroPdf(cotacao.cliente)}.pdf`, retornarArquivo);
+    return baixarPdf(
+      doc,
+      `Orcamento_FM3_${nomeSeguroPdf(cotacao.cliente)}.pdf`,
+      retornarArquivo,
+    );
     window.mostrarToast?.("PDF FM3 gerado com sucesso!", "success");
   } catch (erro) {
     console.error("Erro ao gerar PDF FM3:", erro);
@@ -749,31 +1025,69 @@ async function gerarPDFAvenida(cotacao, retornarArquivo = false) {
   try {
     const totais = lerTotaisOrcamento(cotacao);
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-    const MX = 10, PW = 210, CW = PW - MX * 2;
-    const fmtMoeda = (valor) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(valor) || 0);
+    const doc = new jsPDF({
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    });
+    const MX = 10,
+      PW = 210,
+      CW = PW - MX * 2;
+    const fmtMoeda = (valor) =>
+      new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(Number(valor) || 0);
     const fmtQtd = (valor) => {
       const numero = Number(valor) || 0;
-      return Number.isInteger(numero) ? String(numero) : numero.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+      return Number.isInteger(numero)
+        ? String(numero)
+        : numero.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
     };
     const paginas = dividirEmPaginas(cotacao.itens || [], 16);
     let cabecalho = null;
-    try { cabecalho = await carregarImagemBase64("./img/cabecalho-avenida.png"); } catch { /* há texto de reserva abaixo */ }
+    try {
+      cabecalho = await carregarImagemBase64("./img/cabecalho-avenida.png");
+    } catch {
+      /* há texto de reserva abaixo */
+    }
 
     const desenharCabecalho = (numeroPagina, totalPaginas) => {
       if (cabecalho) doc.addImage(cabecalho, "PNG", MX, 7, CW, 65);
       else {
-        doc.setDrawColor(19, 44, 124); doc.setLineWidth(0.8); doc.rect(MX, 7, CW, 65);
-        doc.setFont("times", "bold"); doc.setFontSize(26); doc.setTextColor(12, 32, 91); doc.text("PAPELARIA AVENIDA", MX + 15, 39);
-        doc.setFontSize(9); doc.text("PAPELARIA AVENIDA HTL LTDA", MX + CW - 15, 24, { align: "right" });
-        doc.text("AV. ALFREDO NASSER SN QD 31 LT 03", MX + CW - 15, 31, { align: "right" });
+        doc.setDrawColor(19, 44, 124);
+        doc.setLineWidth(0.8);
+        doc.rect(MX, 7, CW, 65);
+        doc.setFont("times", "bold");
+        doc.setFontSize(26);
+        doc.setTextColor(12, 32, 91);
+        doc.text("PAPELARIA AVENIDA", MX + 15, 39);
+        doc.setFontSize(9);
+        doc.text("PAPELARIA AVENIDA HTL LTDA", MX + CW - 15, 24, {
+          align: "right",
+        });
+        doc.text("AV. ALFREDO NASSER SN QD 31 LT 03", MX + CW - 15, 31, {
+          align: "right",
+        });
         doc.text("(61) 3055-0102", MX + CW - 15, 42, { align: "right" });
       }
-      doc.setFont("times", "normal"); doc.setTextColor(0, 0, 0); doc.setFontSize(9);
-      doc.text(`CLIENTE : ${String(cotacao.cliente || "").toUpperCase()}`, MX, 78);
+      doc.setFont("times", "normal");
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(9);
+      doc.text(
+        `CLIENTE : ${String(cotacao.cliente || "").toUpperCase()}`,
+        MX,
+        78,
+      );
       doc.text(`CNPJ: ${cotacao.cnpj || ""}`, MX, 84);
-      doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.25); doc.line(MX, 87, MX + CW, 87);
-      doc.setFontSize(7); doc.setTextColor(70, 70, 70); doc.text(`Página ${numeroPagina} de ${totalPaginas}`, MX + CW, 290, { align: "right" });
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.25);
+      doc.line(MX, 87, MX + CW, 87);
+      doc.setFontSize(7);
+      doc.setTextColor(70, 70, 70);
+      doc.text(`Página ${numeroPagina} de ${totalPaginas}`, MX + CW, 290, {
+        align: "right",
+      });
     };
 
     paginas.forEach((itensPagina, indice) => {
@@ -782,69 +1096,186 @@ async function gerarPDFAvenida(cotacao, retornarArquivo = false) {
       const linhas = itensPagina.map((item, numero) => [
         String(indice * 16 + numero + 1),
         `${String(item.descricao || "").toUpperCase()} (${formatarUnidadeOrcamento(item.unidade)})`,
-        fmtQtd(item.quantidade), fmtMoeda(valorUnitarioPdf(item)) + textoDescontoItemPdf(item, "\nDESC."), fmtMoeda(item.valorTotal), String(item.entrega || "IMEDIATA").toUpperCase()
+        fmtQtd(item.quantidade),
+        fmtMoeda(valorUnitarioPdf(item)) +
+          textoDescontoItemPdf(item, "\nDESC."),
+        fmtMoeda(item.valorTotal),
+        String(item.entrega || "IMEDIATA").toUpperCase(),
       ]);
       doc.autoTable({
         startY: 96,
-        head: [["Item", "Descrição do Produto / Serviço", "Qtd.", "Valor Unitário", "Valor Total", "Entrega"]],
+        head: [
+          [
+            "Item",
+            "Descrição do Produto / Serviço",
+            "Qtd.",
+            "Valor Unitário",
+            "Valor Total",
+            "Entrega",
+          ],
+        ],
         body: linhas,
-        margin: { left: MX, right: MX }, theme: "grid",
-        styles: { font: "times", fontSize: 8, cellPadding: 2.1, valign: "middle", lineColor: [0, 0, 0], lineWidth: 0.2, minCellHeight: 7.7 },
-        headStyles: { fillColor: [220, 220, 220], textColor: [0, 0, 0], font: "times", fontStyle: "bold", halign: "center", minCellHeight: 8 },
-        columnStyles: { 0: { cellWidth: 12, halign: "center" }, 1: { cellWidth: 72 }, 2: { cellWidth: 18, halign: "center" }, 3: { cellWidth: 29, halign: "right" }, 4: { cellWidth: 31, halign: "right" }, 5: { cellWidth: 28, halign: "center" } }
+        margin: { left: MX, right: MX },
+        theme: "grid",
+        styles: {
+          font: "times",
+          fontSize: 8,
+          cellPadding: 2.1,
+          valign: "middle",
+          lineColor: [0, 0, 0],
+          lineWidth: 0.2,
+          minCellHeight: 7.7,
+        },
+        headStyles: {
+          fillColor: [220, 220, 220],
+          textColor: [0, 0, 0],
+          font: "times",
+          fontStyle: "bold",
+          halign: "center",
+          minCellHeight: 8,
+        },
+        columnStyles: {
+          0: { cellWidth: 12, halign: "center" },
+          1: { cellWidth: 72 },
+          2: { cellWidth: 18, halign: "center" },
+          3: { cellWidth: 29, halign: "right" },
+          4: { cellWidth: 31, halign: "right" },
+          5: { cellWidth: 28, halign: "center" },
+        },
       });
       if (indice === paginas.length - 1) {
         // A soma é a continuação imediata da tabela de itens.
         doc.autoTable({
           startY: doc.lastAutoTable?.finalY || 96,
           body: [
-            ...(totais.descontoCentavos > 0 ? [
-              [{ content: "SUBTOTAL", colSpan: 4, styles: { halign: "right" } }, { content: fmtMoeda(totais.subtotal), styles: { halign: "center" } }, ""],
-              [{ content: rotuloDescontoOrcamento(totais), colSpan: 4, styles: { halign: "right" } }, { content: "- " + fmtMoeda(totais.descontoCentavos / 100), styles: { halign: "center" } }, ""],
-            ] : []),
-            [{ content: "VALOR TOTAL", colSpan: 4, styles: { halign: "center", fontStyle: "bold" } },
-             { content: fmtMoeda(totais.valorTotal), styles: { halign: "center", fontStyle: "bold" } }, ""]
+            ...(totais.descontoCentavos > 0
+              ? [
+                  [
+                    {
+                      content: "SUBTOTAL",
+                      colSpan: 4,
+                      styles: { halign: "right" },
+                    },
+                    {
+                      content: fmtMoeda(totais.subtotal),
+                      styles: { halign: "center" },
+                    },
+                    "",
+                  ],
+                  [
+                    {
+                      content: rotuloDescontoOrcamento(totais),
+                      colSpan: 4,
+                      styles: { halign: "right" },
+                    },
+                    {
+                      content: "- " + fmtMoeda(totais.descontoCentavos / 100),
+                      styles: { halign: "center" },
+                    },
+                    "",
+                  ],
+                ]
+              : []),
+            [
+              {
+                content: "VALOR TOTAL",
+                colSpan: 4,
+                styles: { halign: "center", fontStyle: "bold" },
+              },
+              {
+                content: fmtMoeda(totais.valorTotal),
+                styles: { halign: "center", fontStyle: "bold" },
+              },
+              "",
+            ],
           ],
-          margin: { left: MX, right: MX }, theme: "grid",
-          styles: { font: "times", fontSize: 9, cellPadding: 2.1, valign: "middle", lineColor: [0, 0, 0], lineWidth: 0.2, minCellHeight: 8 },
+          margin: { left: MX, right: MX },
+          theme: "grid",
+          styles: {
+            font: "times",
+            fontSize: 9,
+            cellPadding: 2.1,
+            valign: "middle",
+            lineColor: [0, 0, 0],
+            lineWidth: 0.2,
+            minCellHeight: 8,
+          },
           columnStyles: {
-            0: { cellWidth: 12 }, 1: { cellWidth: 72 }, 2: { cellWidth: 18 }, 3: { cellWidth: 29 },
+            0: { cellWidth: 12 },
+            1: { cellWidth: 72 },
+            2: { cellWidth: 18 },
+            3: { cellWidth: 29 },
             4: { cellWidth: 31, halign: "center", fontStyle: "bold" },
-            5: { cellWidth: 28, halign: "center" }
-          }
+            5: { cellWidth: 28, halign: "center" },
+          },
         });
 
         // Rodapé conforme o modelo HTL: validade, data e campo de observações.
         const dataEmissao = new Intl.DateTimeFormat("pt-BR", {
-          day: "2-digit", month: "long", year: "numeric"
-        }).format(new Date()).toUpperCase();
+          day: "2-digit",
+          month: "long",
+          year: "numeric",
+        })
+          .format(new Date())
+          .toUpperCase();
         let rodapeY = (doc.lastAutoTable?.finalY || 96) + 9;
         if (rodapeY + 34 > 282) {
-          doc.addPage(); desenharCabecalho(doc.internal.getNumberOfPages(), doc.internal.getNumberOfPages()); rodapeY = 96;
+          doc.addPage();
+          desenharCabecalho(
+            doc.internal.getNumberOfPages(),
+            doc.internal.getNumberOfPages(),
+          );
+          rodapeY = 96;
         }
-        doc.setFont("times", "bold"); doc.setFontSize(9); doc.setTextColor(0, 0, 0);
-        doc.text(`Validade: ${textoValidadeOrcamento(cotacao.validade)}`, MX, rodapeY);
+        doc.setFont("times", "bold");
+        doc.setFontSize(9);
+        doc.setTextColor(0, 0, 0);
+        doc.text(
+          `Validade: ${textoValidadeOrcamento(cotacao.validade)}`,
+          MX,
+          rodapeY,
+        );
         doc.text(`Luziânia-GO ${dataEmissao}.`, MX, rodapeY + 6);
 
         const observacoesY = rodapeY + 9;
-        doc.setFillColor(190, 190, 190); doc.rect(MX, observacoesY, CW, 6, "F");
-        doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.45); doc.rect(MX, observacoesY, CW, 25);
-        doc.setFont("times", "bold"); doc.setFontSize(8); doc.text("OBSERVAÇÕES", PW / 2, observacoesY + 4.1, { align: "center" });
+        doc.setFillColor(190, 190, 190);
+        doc.rect(MX, observacoesY, CW, 6, "F");
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.45);
+        doc.rect(MX, observacoesY, CW, 25);
+        doc.setFont("times", "bold");
+        doc.setFontSize(8);
+        doc.text("OBSERVAÇÕES", PW / 2, observacoesY + 4.1, {
+          align: "center",
+        });
         const observacoes = String(cotacao.observacoes || "").trim();
         if (observacoes) {
-          doc.setFont("times", "normal"); doc.setFontSize(8);
-          const linhasObservacoes = doc.splitTextToSize(observacoes, CW - 6).slice(0, 4);
+          doc.setFont("times", "normal");
+          doc.setFontSize(8);
+          const linhasObservacoes = doc
+            .splitTextToSize(observacoes, CW - 6)
+            .slice(0, 4);
           doc.text(linhasObservacoes, MX + 3, observacoesY + 10);
         }
       }
     });
     const totalPaginas = doc.internal.getNumberOfPages();
     for (let pagina = 1; pagina <= totalPaginas; pagina++) {
-      doc.setPage(pagina); doc.setFillColor(255,255,255); doc.rect(MX + CW - 45, 286, 45, 8, "F");
-      doc.setFont("times", "normal"); doc.setFontSize(7); doc.setTextColor(70,70,70);
-      doc.text(`Página ${pagina} de ${totalPaginas}`, MX + CW, 290, { align: "right" });
+      doc.setPage(pagina);
+      doc.setFillColor(255, 255, 255);
+      doc.rect(MX + CW - 45, 286, 45, 8, "F");
+      doc.setFont("times", "normal");
+      doc.setFontSize(7);
+      doc.setTextColor(70, 70, 70);
+      doc.text(`Página ${pagina} de ${totalPaginas}`, MX + CW, 290, {
+        align: "right",
+      });
     }
-    return baixarPdf(doc, `Orcamento_HTL_${nomeSeguroPdf(cotacao.cliente)}.pdf`, retornarArquivo);
+    return baixarPdf(
+      doc,
+      `Orcamento_HTL_${nomeSeguroPdf(cotacao.cliente)}.pdf`,
+      retornarArquivo,
+    );
     window.mostrarToast?.("PDF HTL gerado com sucesso!", "success");
   } catch (erro) {
     console.error("Erro ao gerar PDF HTL:", erro);
@@ -855,14 +1286,20 @@ async function gerarPDFAvenida(cotacao, retornarArquivo = false) {
 function dividirEmPaginas(itens, quantidadePorPagina) {
   const lista = Array.isArray(itens) && itens.length ? itens : [{}];
   const paginas = [];
-  for (let inicio = 0; inicio < lista.length; inicio += quantidadePorPagina) paginas.push(lista.slice(inicio, inicio + quantidadePorPagina));
+  for (let inicio = 0; inicio < lista.length; inicio += quantidadePorPagina)
+    paginas.push(lista.slice(inicio, inicio + quantidadePorPagina));
   return paginas;
 }
 
 function nomeSeguroPdf(valor) {
-  return String(valor || "cliente")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "cliente";
+  return (
+    String(valor || "cliente")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40) || "cliente"
+  );
 }
 
 // ============================================================
@@ -870,20 +1307,31 @@ function nomeSeguroPdf(valor) {
 // Exporta exatamente a lista já filtrada (aba Todas/Pagas/Não Pagas
 // + busca por cliente) recebida do admin.js.
 // ============================================================
-export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "Todas Ganhas") {
+export function gerarPdfComissaoCriador(
+  cotacoes,
+  percentual,
+  rotuloStatus = "Todas Ganhas",
+) {
   try {
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const doc = new jsPDF({
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    });
 
     const MX = 14;
     const pct = (Number(percentual) || 0) / 100;
 
     function fmtMoeda(v) {
-      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v) || 0);
+      return new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(Number(v) || 0);
     }
     function fmtData(d) {
       if (!d) return "—";
-      const dt = d?.toDate ? d.toDate() : (d instanceof Date ? d : new Date(d));
+      const dt = d?.toDate ? d.toDate() : d instanceof Date ? d : new Date(d);
       return dt.toLocaleDateString("pt-BR");
     }
 
@@ -903,7 +1351,10 @@ export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "To
     doc.text(`Gerado em: ${new Date().toLocaleString("pt-BR")}`, MX, Y);
     Y += 8;
 
-    const valorTotal = cotacoes.reduce((s, c) => s + (Number(c.valorTotal) || 0), 0);
+    const valorTotal = cotacoes.reduce(
+      (s, c) => s + (Number(c.valorTotal) || 0),
+      0,
+    );
     const comissaoTotal = valorTotal * pct;
 
     doc.setTextColor(0, 0, 0);
@@ -915,11 +1366,17 @@ export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "To
     doc.autoTable({
       startY: Y,
       head: [["Qtd. Cotações", "Valor Total Aprovado", "Comissão Total"]],
-      body: [[String(cotacoes.length), fmtMoeda(valorTotal), fmtMoeda(comissaoTotal)]],
+      body: [
+        [
+          String(cotacoes.length),
+          fmtMoeda(valorTotal),
+          fmtMoeda(comissaoTotal),
+        ],
+      ],
       margin: { left: MX, right: MX },
       styles: { fontSize: 9 },
       headStyles: { fillColor: [21, 82, 181] },
-      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } }
+      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } },
     });
     Y = doc.lastAutoTable.finalY + 10;
 
@@ -928,7 +1385,7 @@ export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "To
     doc.text("Cotações", MX, Y);
     Y += 4;
 
-    const body = cotacoes.map(c => {
+    const body = cotacoes.map((c) => {
       const comissao = (Number(c.valorTotal) || 0) * pct;
       return [
         c.cliente || "—",
@@ -936,22 +1393,33 @@ export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "To
         fmtMoeda(c.valorTotal || 0),
         c.pagoLoja ? "Paga" : "Pendente",
         fmtMoeda(comissao),
-        c.comissaoCriadorPaga ? "Paga" : "Pendente"
+        c.comissaoCriadorPaga ? "Paga" : "Pendente",
       ];
     });
 
     doc.autoTable({
       startY: Y,
-      head: [["Cliente", "Data", "Valor Cotação", "Cotação Paga (Loja)", "Comissão", "Pagamento Comissão"]],
+      head: [
+        [
+          "Cliente",
+          "Data",
+          "Valor Cotação",
+          "Cotação Paga (Loja)",
+          "Comissão",
+          "Pagamento Comissão",
+        ],
+      ],
       body,
       margin: { left: MX, right: MX },
       styles: { fontSize: 8 },
       headStyles: { fillColor: [21, 82, 181] },
-      columnStyles: { 2: { halign: "right" }, 4: { halign: "right" } }
+      columnStyles: { 2: { halign: "right" }, 4: { halign: "right" } },
     });
 
     const sufixo = rotuloStatus.replace(/\s+/g, "_");
-    doc.save(`Comissao_Cotacoes_${sufixo}_${new Date().toISOString().split("T")[0]}.pdf`);
+    doc.save(
+      `Comissao_Cotacoes_${sufixo}_${new Date().toISOString().split("T")[0]}.pdf`,
+    );
 
     window.mostrarToast?.("PDF gerado com sucesso!", "success");
   } catch (err) {
@@ -962,17 +1430,30 @@ export function gerarPdfComissaoCriador(cotacoes, percentual, rotuloStatus = "To
 export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
   try {
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const doc = new jsPDF({
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    });
 
     const PW = 210;
     const MX = 14;
 
     function fmtMoeda(v) {
-      return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v) || 0);
+      return new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+      }).format(Number(v) || 0);
     }
     function fmtData(d) {
-      const dt = d?.toDate ? d.toDate() : (d instanceof Date ? d : new Date(d));
-      return dt.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+      const dt = d?.toDate ? d.toDate() : d instanceof Date ? d : new Date(d);
+      return dt.toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
     }
 
     let Y = 20;
@@ -988,7 +1469,11 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
     Y += 5;
     doc.text(`Fechamento gerado em: ${fmtData(relatorio.fechadoEm)}`, MX, Y);
     Y += 5;
-    doc.text(`Responsável pelo fechamento: ${relatorio.operadorFechamento}`, MX, Y);
+    doc.text(
+      `Responsável pelo fechamento: ${relatorio.operadorFechamento}`,
+      MX,
+      Y,
+    );
     Y += 10;
 
     doc.setTextColor(0, 0, 0);
@@ -1003,10 +1488,12 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
       doc.autoTable({
         startY: Y,
         head: [["Total de vendas", "Valor total"]],
-        body: [[String(relatorio.qtdVendasGeral), fmtMoeda(relatorio.totalGeral)]],
+        body: [
+          [String(relatorio.qtdVendasGeral), fmtMoeda(relatorio.totalGeral)],
+        ],
         margin: { left: MX, right: MX },
         styles: { fontSize: 9 },
-        headStyles: { fillColor: [21, 82, 181] }
+        headStyles: { fillColor: [21, 82, 181] },
       });
       Y = doc.lastAutoTable.finalY + 10;
 
@@ -1015,7 +1502,9 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
       doc.text("Por Forma de Pagamento", MX, Y);
       Y += 4;
 
-      const formasBody = Object.entries(relatorio.porFormaPagamento).map(([forma, total]) => [forma, fmtMoeda(total)]);
+      const formasBody = Object.entries(relatorio.porFormaPagamento).map(
+        ([forma, total]) => [forma, fmtMoeda(total)],
+      );
       doc.autoTable({
         startY: Y,
         head: [["Forma de Pagamento", "Total"]],
@@ -1023,7 +1512,7 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
         margin: { left: MX, right: MX },
         styles: { fontSize: 9 },
         headStyles: { fillColor: [21, 82, 181] },
-        columnStyles: { 1: { halign: "right" } }
+        columnStyles: { 1: { halign: "right" } },
       });
       Y = doc.lastAutoTable.finalY + 10;
 
@@ -1032,7 +1521,11 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
       doc.text("Por Vendedor", MX, Y);
       Y += 4;
 
-      const vendedoresBody = relatorio.porVendedor.map(v => [v.nome, String(v.vendas.length), fmtMoeda(v.total)]);
+      const vendedoresBody = relatorio.porVendedor.map((v) => [
+        v.nome,
+        String(v.vendas.length),
+        fmtMoeda(v.total),
+      ]);
       doc.autoTable({
         startY: Y,
         head: [["Vendedor", "Vendas", "Total"]],
@@ -1040,10 +1533,12 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
         margin: { left: MX, right: MX },
         styles: { fontSize: 9 },
         headStyles: { fillColor: [21, 82, 181] },
-        columnStyles: { 2: { halign: "right" } }
+        columnStyles: { 2: { halign: "right" } },
       });
 
-      doc.save(`Fechamento_Caixa_Geral_${new Date().toISOString().split("T")[0]}.pdf`);
+      doc.save(
+        `Fechamento_Caixa_Geral_${new Date().toISOString().split("T")[0]}.pdf`,
+      );
     } else {
       // ── Relatório POR VENDEDOR ──────────────────────────
       doc.setFont("helvetica", "bold");
@@ -1057,7 +1552,7 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
         body: [[String(vendedor.vendas.length), fmtMoeda(vendedor.total)]],
         margin: { left: MX, right: MX },
         styles: { fontSize: 9 },
-        headStyles: { fillColor: [21, 82, 181] }
+        headStyles: { fillColor: [21, 82, 181] },
       });
       Y = doc.lastAutoTable.finalY + 10;
 
@@ -1066,8 +1561,11 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
       doc.text("Vendas", MX, Y);
       Y += 4;
 
-      const vendasBody = vendedor.vendas.map(v => [
-        fmtData(v.criadoEm), `#${v.numero ?? "—"}`, v.formaPagamento || "—", fmtMoeda(v.total || 0)
+      const vendasBody = vendedor.vendas.map((v) => [
+        fmtData(v.criadoEm),
+        `#${v.numero ?? "—"}`,
+        v.formaPagamento || "—",
+        fmtMoeda(v.total || 0),
       ]);
       doc.autoTable({
         startY: Y,
@@ -1076,10 +1574,12 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
         margin: { left: MX, right: MX },
         styles: { fontSize: 9 },
         headStyles: { fillColor: [21, 82, 181] },
-        columnStyles: { 3: { halign: "right" } }
+        columnStyles: { 3: { halign: "right" } },
       });
 
-      doc.save(`Fechamento_Caixa_${vendedor.nome.replace(/[^a-zA-Z0-9]/g, "_")}_${new Date().toISOString().split("T")[0]}.pdf`);
+      doc.save(
+        `Fechamento_Caixa_${vendedor.nome.replace(/[^a-zA-Z0-9]/g, "_")}_${new Date().toISOString().split("T")[0]}.pdf`,
+      );
     }
 
     window.mostrarToast?.("PDF gerado com sucesso!", "success");
@@ -1089,5 +1589,6 @@ export function gerarPdfFechamentoCaixa(relatorio, vendedor = null) {
   }
 }
 
-
-export function gerarPDF(...args) { return withLoading(()=>_loading_gerarPDF(...args), "Gerando documento"); }
+export function gerarPDF(...args) {
+  return withLoading(() => _loading_gerarPDF(...args), "Gerando documento");
+}

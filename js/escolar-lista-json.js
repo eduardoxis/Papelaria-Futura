@@ -1,4 +1,4 @@
-import {validarTelefoneCliente} from './telefone-cliente.js';
+import { validarTelefoneCliente } from "./telefone-cliente.js";
 import {
   UNIDADES,
   MAX_ITENS,
@@ -104,7 +104,7 @@ export function lerListaEscolarJson(texto, { colegio = "" } = {}) {
       throw Error(`O campo ${campo} deve ter até 100 caracteres.`);
     cadastro[campo] = valor.trim();
   }
-  cadastro.telefone=validarTelefoneCliente(objeto.telefone??'');
+  cadastro.telefone = validarTelefoneCliente(objeto.telefone ?? "");
   const avisos = Array.isArray(objeto.avisos)
     ? objeto.avisos
         .filter((v) => typeof v === "string")

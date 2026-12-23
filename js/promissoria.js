@@ -4,25 +4,38 @@
 // ============================================================
 
 import {
-  collection, doc, addDoc, getDoc, getDocs, setDoc,
-  updateDoc, deleteDoc, query, where, orderBy,
-  serverTimestamp, Timestamp, getAggregateFromServer, count, memorizarResumo
+  collection,
+  doc,
+  addDoc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  serverTimestamp,
+  Timestamp,
+  getAggregateFromServer,
+  count,
+  memorizarResumo,
 } from "./operacoes-banco.js";
 import { db } from "./firebase-config.js";
 import { formatarMoeda } from "./database.js";
 import { temCargo } from "./auth.js";
-import { criarPaginador, montarPaginacao } from './paginacao.js';
+import { criarPaginador, montarPaginacao } from "./paginacao.js";
 const paginasPromissoria = criarPaginador();
 let indicadoresConsultados = false;
 
 // ── Constantes ──────────────────────────────────────────────
-const COL_CLIENTES     = "prom_clientes";
-const COL_COMPRAS      = "prom_compras";
-const COL_PAGAMENTOS   = "prom_pagamentos";
-const COL_HISTORICO    = "prom_historico";
+const COL_CLIENTES = "prom_clientes";
+const COL_COMPRAS = "prom_compras";
+const COL_PAGAMENTOS = "prom_pagamentos";
+const COL_HISTORICO = "prom_historico";
 
 // Juros: 2% ao mês sobre saldo devedor (com base na planilha)
-const JUROS_MENSAL     = 0.02;
+const JUROS_MENSAL = 0.02;
 
 let _dadosUsuario = null;
 let _usuarioAtual = null;
@@ -32,7 +45,7 @@ let _seqGaleriaAnexos = 0;
 function _htmlAnexos(anexos) {
   if (!anexos || !anexos.length) return "";
   const gid = `promFotos${++_seqGaleriaAnexos}`;
-  window[`__${gid}`] = anexos.map(a => a.url);
+  window[`__${gid}`] = anexos.map((a) => a.url);
   return `<button type="button" class="btn-ver-fotos" onclick="window.__abrirGaleriaAnexosProm && window.__abrirGaleriaAnexosProm('${gid}')" style="margin-top:4px">📷 ${anexos.length}</button>`;
 }
 
@@ -44,13 +57,17 @@ function _abrirGaleriaAnexosProm(gid) {
     "Fotos anexadas",
     `<div class="comissao-fotos-modal">
       <div class="comissao-fotos-grid">
-        ${fotos.map((f, i) => `
+        ${fotos
+          .map(
+            (f, i) => `
           <div class="comissao-foto-item">
             <img src="${f}" alt="Foto ${i + 1}" class="comissao-foto-clicavel" data-src="${f}" />
-          </div>`).join("")}
+          </div>`,
+          )
+          .join("")}
       </div>
     </div>`,
-    `<button class="btn-primary" onclick="window.fecharModal()">Fechar</button>`
+    `<button class="btn-primary" onclick="window.fecharModal()">Fechar</button>`,
   );
 }
 window.__abrirGaleriaAnexosProm = _abrirGaleriaAnexosProm;
@@ -66,10 +83,16 @@ function _redimensionarImagemAnexo(file, maxLado = 1000, qualidade = 0.6) {
       img.onerror = () => reject(new Error("Arquivo não é uma imagem válida"));
       img.onload = () => {
         let { width, height } = img;
-        if (width > height && width > maxLado) { height = Math.round(height * (maxLado / width)); width = maxLado; }
-        else if (height > maxLado) { width = Math.round(width * (maxLado / height)); height = maxLado; }
+        if (width > height && width > maxLado) {
+          height = Math.round(height * (maxLado / width));
+          width = maxLado;
+        } else if (height > maxLado) {
+          width = Math.round(width * (maxLado / height));
+          height = maxLado;
+        }
         const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
+        canvas.width = width;
+        canvas.height = height;
         canvas.getContext("2d").drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL("image/jpeg", qualidade));
       };
@@ -86,7 +109,10 @@ async function _uploadAnexos(files, _pastaBaseIgnorada) {
   const enviados = [];
   for (const file of Array.from(files)) {
     if (!file.type.startsWith("image/")) {
-      window.mostrarToast?.(`"${file.name}" não é uma imagem e foi ignorado (PDF não é suportado sem armazenamento pago).`, "error");
+      window.mostrarToast?.(
+        `"${file.name}" não é uma imagem e foi ignorado (PDF não é suportado sem armazenamento pago).`,
+        "error",
+      );
       continue;
     }
     try {
@@ -98,15 +124,25 @@ async function _uploadAnexos(files, _pastaBaseIgnorada) {
   }
   return enviados;
 }
-async function _registrarHistorico(tipo, acao, clienteId, refId, valor, detalhes = "") {
+async function _registrarHistorico(
+  tipo,
+  acao,
+  clienteId,
+  refId,
+  valor,
+  detalhes = "",
+) {
   try {
     await addDoc(collection(db, COL_HISTORICO), {
-      tipo, acao, clienteId, refId,
+      tipo,
+      acao,
+      clienteId,
+      refId,
       valor: valor || 0,
       detalhes,
-      usuarioUid:  _usuarioAtual?.uid || null,
+      usuarioUid: _usuarioAtual?.uid || null,
       usuarioNome: _dadosUsuario?.nome || _usuarioAtual?.email || "—",
-      criadoEm: serverTimestamp()
+      criadoEm: serverTimestamp(),
     });
   } catch (err) {
     console.error("Erro ao registrar histórico:", err);
@@ -130,17 +166,29 @@ export function iniciarPromissoria(usuario, dadosUsuario) {
   });
 
   // Botão novo cliente
-  document.getElementById("btnNovoClienteProm")?.addEventListener("click", abrirModalNovoCliente);
+  document
+    .getElementById("btnNovoClienteProm")
+    ?.addEventListener("click", abrirModalNovoCliente);
 
   // Abas Clientes / Dashboard
-  document.getElementById("tabPromClientes")?.addEventListener("click", () => trocarAbaProm("clientes"));
-  document.getElementById("tabPromDashboard")?.addEventListener("click", () => trocarAbaProm("dashboard"));
-  document.getElementById("btnAtualizarDashProm")?.addEventListener("click", carregarDashboardProm);
-  document.getElementById("filtroPeriodoDash")?.addEventListener("change", (e) => _renderGraficosPeriodo(e.target.value));
-  document.getElementById("painelDashboardProm")?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".prom-meta-editar");
-    if (btn) abrirModalEditarMeta(btn.dataset.meta);
-  });
+  document
+    .getElementById("tabPromClientes")
+    ?.addEventListener("click", () => trocarAbaProm("clientes"));
+  document
+    .getElementById("tabPromDashboard")
+    ?.addEventListener("click", () => trocarAbaProm("dashboard"));
+  document
+    .getElementById("btnAtualizarDashProm")
+    ?.addEventListener("click", carregarDashboardProm);
+  document
+    .getElementById("filtroPeriodoDash")
+    ?.addEventListener("change", (e) => _renderGraficosPeriodo(e.target.value));
+  document
+    .getElementById("painelDashboardProm")
+    ?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".prom-meta-editar");
+      if (btn) abrirModalEditarMeta(btn.dataset.meta);
+    });
 
   // Filtros da listagem
   document.getElementById("btnBuscarProm")?.addEventListener("click", () => {
@@ -149,89 +197,124 @@ export function iniciarPromissoria(usuario, dadosUsuario) {
     carregarListaClientes(termo, status);
   });
 
-  document.getElementById("btnLimparBuscaProm")?.addEventListener("click", () => {
-    document.getElementById("filtroBuscaProm").value = "";
-    document.getElementById("filtroStatusProm").value = "todos";
-    carregarListaClientes();
-  });
+  document
+    .getElementById("btnLimparBuscaProm")
+    ?.addEventListener("click", () => {
+      document.getElementById("filtroBuscaProm").value = "";
+      document.getElementById("filtroStatusProm").value = "todos";
+      carregarListaClientes();
+    });
 
-  document.getElementById("filtroBuscaProm")?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const termo = e.target.value.trim();
-      const status = document.getElementById("filtroStatusProm").value;
-      carregarListaClientes(termo, status);
-    }
-  });
+  document
+    .getElementById("filtroBuscaProm")
+    ?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const termo = e.target.value.trim();
+        const status = document.getElementById("filtroStatusProm").value;
+        carregarListaClientes(termo, status);
+      }
+    });
 
   // Botão voltar ao painel
-  document.getElementById("btnVoltarListaProm")?.addEventListener("click", () => {
-    mostrarPainel("lista");
-    carregarListaClientes();
-  });
+  document
+    .getElementById("btnVoltarListaProm")
+    ?.addEventListener("click", () => {
+      mostrarPainel("lista");
+      carregarListaClientes();
+    });
 
   // Seta de voltar no header mobile (mesmo comportamento do botão "Voltar à lista")
-  document.getElementById("btnVoltarPromMobile")?.addEventListener("click", () => {
-    mostrarPainel("lista");
-    carregarListaClientes();
-  });
+  document
+    .getElementById("btnVoltarPromMobile")
+    ?.addEventListener("click", () => {
+      mostrarPainel("lista");
+      carregarListaClientes();
+    });
 
   // Event delegation na tabela de clientes
-  document.getElementById("tbodyClientesProm")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-action]");
-    if (!btn) return;
-    const { action, id } = btn.dataset;
-    if (action === "ver-cliente") abrirPainelCliente(id);
-    if (action === "excluir-cliente") confirmarExcluirCliente(id);
-    if (action === "carta-anuencia") window.abrirCartaAnuencia?.(id);
-  });
+  document
+    .getElementById("tbodyClientesProm")
+    ?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      if (action === "ver-cliente") abrirPainelCliente(id);
+      if (action === "excluir-cliente") confirmarExcluirCliente(id);
+      if (action === "carta-anuencia") window.abrirCartaAnuencia?.(id);
+    });
 
   // Event delegation no painel de cliente
-  document.getElementById("painelDetalhesClienteProm")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-action]");
-    if (!btn) return;
-    const { action, id } = btn.dataset;
-    // clienteId pode vir do botão ou do container pai do painel
-    const clienteId = btn.dataset.clienteId
-      || btn.closest("[data-cliente-id]")?.dataset.clienteId
-      || document.getElementById("painelDetalhesClienteProm")?.dataset.clienteId;
-    if (action === "nova-compra")      abrirModalNovaCompra(clienteId);
-    if (action === "novo-pagamento")   abrirModalNovoPagamento(clienteId);
-    if (action === "excluir-compra")   confirmarExcluirCompra(id);
-    if (action === "imprimir-cliente") imprimirCliente(clienteId);
-    if (action === "voltar-lista-prom") mostrarPainel("lista");
-    if (action === "historico-cliente") abrirModalHistoricoCliente(clienteId);
-    if (action === "ver-comprovante-compra")      reabrirComprovanteCompra(clienteId, id, "preview");
-    if (action === "pdf-comprovante-compra")      reabrirComprovanteCompra(clienteId, id, "print");
-    if (action === "ver-comprovante-pagamento")   reabrirComprovantePagamento(clienteId, id, "preview");
-    if (action === "pdf-comprovante-pagamento")   reabrirComprovantePagamento(clienteId, id, "print");
-    if (action === "editar-compra")    abrirModalEditarCompra(clienteId, id);
-    if (action === "editar-pagamento") abrirModalEditarPagamento(clienteId, id);
-    if (action === "historico-pagamentos-cliente") imprimirHistoricoPagamentosCliente(clienteId, "preview");
-    if (action === "baixar-historico-pagamentos-cliente") imprimirHistoricoPagamentosCliente(clienteId, "print");
-    if (action === "historico-compras-cliente") imprimirHistoricoComprasCliente(clienteId, "preview");
-    if (action === "baixar-historico-compras-cliente") imprimirHistoricoComprasCliente(clienteId, "print");
-    if (action === "carta-anuencia") window.abrirCartaAnuencia?.(clienteId);
-  });
+  document
+    .getElementById("painelDetalhesClienteProm")
+    ?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      // clienteId pode vir do botão ou do container pai do painel
+      const clienteId =
+        btn.dataset.clienteId ||
+        btn.closest("[data-cliente-id]")?.dataset.clienteId ||
+        document.getElementById("painelDetalhesClienteProm")?.dataset.clienteId;
+      if (action === "nova-compra") abrirModalNovaCompra(clienteId);
+      if (action === "novo-pagamento") abrirModalNovoPagamento(clienteId);
+      if (action === "excluir-compra") confirmarExcluirCompra(id);
+      if (action === "imprimir-cliente") imprimirCliente(clienteId);
+      if (action === "voltar-lista-prom") mostrarPainel("lista");
+      if (action === "historico-cliente") abrirModalHistoricoCliente(clienteId);
+      if (action === "ver-comprovante-compra")
+        reabrirComprovanteCompra(clienteId, id, "preview");
+      if (action === "pdf-comprovante-compra")
+        reabrirComprovanteCompra(clienteId, id, "print");
+      if (action === "ver-comprovante-pagamento")
+        reabrirComprovantePagamento(clienteId, id, "preview");
+      if (action === "pdf-comprovante-pagamento")
+        reabrirComprovantePagamento(clienteId, id, "print");
+      if (action === "editar-compra") abrirModalEditarCompra(clienteId, id);
+      if (action === "editar-pagamento")
+        abrirModalEditarPagamento(clienteId, id);
+      if (action === "historico-pagamentos-cliente")
+        imprimirHistoricoPagamentosCliente(clienteId, "preview");
+      if (action === "baixar-historico-pagamentos-cliente")
+        imprimirHistoricoPagamentosCliente(clienteId, "print");
+      if (action === "historico-compras-cliente")
+        imprimirHistoricoComprasCliente(clienteId, "preview");
+      if (action === "baixar-historico-compras-cliente")
+        imprimirHistoricoComprasCliente(clienteId, "print");
+      if (action === "carta-anuencia") window.abrirCartaAnuencia?.(clienteId);
+    });
 
   // Botões de relatório/exportação
-  document.getElementById("btnExportarProm")?.addEventListener("click", exportarRelatorio);
-  document.getElementById("btnImprimirProm")?.addEventListener("click", imprimirRelatorio);
-  document.getElementById("btnRelatorioInadimplencia")?.addEventListener("click", imprimirRelatorioInadimplencia);
-  document.getElementById("btnImportarCsvProm")?.addEventListener("click", () => {
-    document.getElementById("inputImportarCsvProm").click();
-  });
-  document.getElementById("inputImportarCsvProm")?.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (file) importarCSV(file);
-    e.target.value = ""; // reset para permitir reimportar mesmo arquivo
-  });
+  document
+    .getElementById("btnExportarProm")
+    ?.addEventListener("click", exportarRelatorio);
+  document
+    .getElementById("btnImprimirProm")
+    ?.addEventListener("click", imprimirRelatorio);
+  document
+    .getElementById("btnRelatorioInadimplencia")
+    ?.addEventListener("click", imprimirRelatorioInadimplencia);
+  document
+    .getElementById("btnImportarCsvProm")
+    ?.addEventListener("click", () => {
+      document.getElementById("inputImportarCsvProm").click();
+    });
+  document
+    .getElementById("inputImportarCsvProm")
+    ?.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) importarCSV(file);
+      e.target.value = ""; // reset para permitir reimportar mesmo arquivo
+    });
 }
 
 // ── Navegação interna ────────────────────────────────────────
 function mostrarPainel(painel) {
-  document.getElementById("painelListaClientesProm").hidden   = painel !== "lista";
-  document.getElementById("painelDetalhesClienteProm").hidden = painel !== "detalhes";
-  document.getElementById("painelDashboardProm").hidden       = painel !== "dashboard";
+  document.getElementById("painelListaClientesProm").hidden =
+    painel !== "lista";
+  document.getElementById("painelDetalhesClienteProm").hidden =
+    painel !== "detalhes";
+  document.getElementById("painelDashboardProm").hidden =
+    painel !== "dashboard";
 
   const btnVoltarMobile = document.getElementById("btnVoltarPromMobile");
   if (btnVoltarMobile) btnVoltarMobile.hidden = painel !== "detalhes";
@@ -239,7 +322,7 @@ function mostrarPainel(painel) {
 
 // ── Abas Clientes / Dashboard ─────────────────────────────────
 function trocarAbaProm(aba) {
-  const tabClientes  = document.getElementById("tabPromClientes");
+  const tabClientes = document.getElementById("tabPromClientes");
   const tabDashboard = document.getElementById("tabPromDashboard");
 
   tabClientes.classList.toggle("prom-tab--active", aba === "clientes");
@@ -260,16 +343,28 @@ function trocarAbaProm(aba) {
 async function carregarPromissoriaPage() {
   mostrarPainel("lista");
   await carregarListaClientes();
-  if (!document.getElementById('btnResumoPromissoria')) {
-    const botao = document.createElement('button'); botao.id = 'btnResumoPromissoria';
-    botao.className = 'btn-secondary'; botao.textContent = 'Calcular indicadores financeiros completos';
+  if (!document.getElementById("btnResumoPromissoria")) {
+    const botao = document.createElement("button");
+    botao.id = "btnResumoPromissoria";
+    botao.className = "btn-secondary";
+    botao.textContent = "Calcular indicadores financeiros completos";
     botao.onclick = () => {
       indicadoresConsultados = true;
       carregarIndicadores();
     };
-    document.getElementById('tbodyClientesProm').closest('table').parentElement.before(botao);
-    for(const id of ['indTotalVendido','indTotalRecebido','indTotalAberto','indInadimplentes','indClientesTotal']) {
-      const el = document.getElementById(id); if(el) el.textContent = '—';
+    document
+      .getElementById("tbodyClientesProm")
+      .closest("table")
+      .parentElement.before(botao);
+    for (const id of [
+      "indTotalVendido",
+      "indTotalRecebido",
+      "indTotalAberto",
+      "indInadimplentes",
+      "indClientesTotal",
+    ]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = "—";
     }
   }
 }
@@ -280,29 +375,50 @@ function atualizarIndicadoresConsultados() {
 }
 
 async function carregarIndicadores() {
-  const el = id => document.getElementById(id);
-  ["indTotalVendido","indTotalRecebido","indTotalAberto","indInadimplentes","indClientesTotal"].forEach(i => {
-    const e = el(i); if (e) e.textContent = "—";
+  const el = (id) => document.getElementById(id);
+  [
+    "indTotalVendido",
+    "indTotalRecebido",
+    "indTotalAberto",
+    "indInadimplentes",
+    "indClientesTotal",
+  ].forEach((i) => {
+    const e = el(i);
+    if (e) e.textContent = "—";
   });
 
   try {
     const [totalClientes, compras, pagamentos] = await Promise.all([
-      memorizarResumo("quantidade-clientes-promissoria", COL_CLIENTES, async () => {
-        const resultado = await getAggregateFromServer(collection(db, COL_CLIENTES), { quantidade: count() });
-        return resultado.data().quantidade;
-      }),
+      memorizarResumo(
+        "quantidade-clientes-promissoria",
+        COL_CLIENTES,
+        async () => {
+          const resultado = await getAggregateFromServer(
+            collection(db, COL_CLIENTES),
+            { quantidade: count() },
+          );
+          return resultado.data().quantidade;
+        },
+      ),
       getDocs(collection(db, COL_COMPRAS)),
-      getDocs(collection(db, COL_PAGAMENTOS))
+      getDocs(collection(db, COL_PAGAMENTOS)),
     ]);
 
     const hoje = new Date();
-    let totalVendido = 0, totalRecebido = 0, inadimplentes = 0;
+    let totalVendido = 0,
+      totalRecebido = 0,
+      inadimplentes = 0;
     const saldoPorCliente = {};
 
-    compras.forEach(d => {
+    compras.forEach((d) => {
       const c = d.data();
       totalVendido += c.valor || 0;
-      if (!saldoPorCliente[c.clienteId]) saldoPorCliente[c.clienteId] = { compras: 0, pagamentos: 0, vencido: false };
+      if (!saldoPorCliente[c.clienteId])
+        saldoPorCliente[c.clienteId] = {
+          compras: 0,
+          pagamentos: 0,
+          vencido: false,
+        };
       saldoPorCliente[c.clienteId].compras += c.valor || 0;
       if (c.vencimento) {
         const venc = c.vencimento.toDate?.() || new Date(c.vencimento);
@@ -310,26 +426,37 @@ async function carregarIndicadores() {
       }
     });
 
-    pagamentos.forEach(d => {
+    pagamentos.forEach((d) => {
       const p = d.data();
       totalRecebido += p.valor || 0;
-      if (!saldoPorCliente[p.clienteId]) saldoPorCliente[p.clienteId] = { compras: 0, pagamentos: 0, vencido: false };
+      if (!saldoPorCliente[p.clienteId])
+        saldoPorCliente[p.clienteId] = {
+          compras: 0,
+          pagamentos: 0,
+          vencido: false,
+        };
       saldoPorCliente[p.clienteId].pagamentos += p.valor || 0;
     });
 
-    Object.values(saldoPorCliente).forEach(c => {
+    Object.values(saldoPorCliente).forEach((c) => {
       const saldo = c.compras - c.pagamentos;
       if (saldo > 0 && c.vencido) inadimplentes++;
     });
 
     const totalAberto = totalVendido - totalRecebido;
 
-    if (el("indTotalVendido"))   el("indTotalVendido").textContent   = formatarMoeda(totalVendido);
-    if (el("indTotalRecebido"))  el("indTotalRecebido").textContent  = formatarMoeda(totalRecebido);
-    if (el("indTotalAberto"))    el("indTotalAberto").textContent    = formatarMoeda(Math.max(0, totalAberto));
-    if (el("indInadimplentes"))  el("indInadimplentes").textContent  = inadimplentes;
-    if (el("indClientesTotal"))  el("indClientesTotal").textContent  = totalClientes;
-
+    if (el("indTotalVendido"))
+      el("indTotalVendido").textContent = formatarMoeda(totalVendido);
+    if (el("indTotalRecebido"))
+      el("indTotalRecebido").textContent = formatarMoeda(totalRecebido);
+    if (el("indTotalAberto"))
+      el("indTotalAberto").textContent = formatarMoeda(
+        Math.max(0, totalAberto),
+      );
+    if (el("indInadimplentes"))
+      el("indInadimplentes").textContent = inadimplentes;
+    if (el("indClientesTotal"))
+      el("indClientesTotal").textContent = totalClientes;
   } catch (err) {
     console.error("Erro ao carregar indicadores:", err);
   }
@@ -341,21 +468,21 @@ async function carregarIndicadores() {
 
 // Paleta de cores no estilo Power BI
 const PROM_CORES = {
-  azul:     "#118DFF",
-  azulEsc:  "#002D94",
-  verde:    "#10B981",
-  amarelo:  "#F2C80F",
+  azul: "#118DFF",
+  azulEsc: "#002D94",
+  verde: "#10B981",
+  amarelo: "#F2C80F",
   vermelho: "#E54957",
-  roxo:     "#7C3AED",
-  cinza:    "#94A3B8",
-  laranja:  "#FD625E"
+  roxo: "#7C3AED",
+  cinza: "#94A3B8",
+  laranja: "#FD625E",
 };
 
-const COL_CONFIG   = "config";
-const DOC_METAS    = "prom_metas";
-const _promCharts  = {}; // guarda instâncias do Chart.js para destruir/recriar
-const _dashCache   = { compras: [], pagamentos: [] };
-let   _metasCache  = { vendas: 0, recebimentos: 0, cobranca: 0 };
+const COL_CONFIG = "config";
+const DOC_METAS = "prom_metas";
+const _promCharts = {}; // guarda instâncias do Chart.js para destruir/recriar
+const _dashCache = { compras: [], pagamentos: [] };
+let _metasCache = { vendas: 0, recebimentos: 0, cobranca: 0 };
 
 function _destruirChart(id) {
   if (_promCharts[id]) {
@@ -370,43 +497,50 @@ async function carregarDashboardProm() {
     return;
   }
 
-  const el = id => document.getElementById(id);
+  const el = (id) => document.getElementById(id);
 
   try {
-    const [clientesSnap, comprasSnap, pagamentosSnap, metasSnap] = await Promise.all([
-      getDocs(collection(db, COL_CLIENTES)),
-      getDocs(collection(db, COL_COMPRAS)),
-      getDocs(collection(db, COL_PAGAMENTOS)),
-      getDoc(doc(db, COL_CONFIG, DOC_METAS)).catch(() => null)
-    ]);
+    const [clientesSnap, comprasSnap, pagamentosSnap, metasSnap] =
+      await Promise.all([
+        getDocs(collection(db, COL_CLIENTES)),
+        getDocs(collection(db, COL_COMPRAS)),
+        getDocs(collection(db, COL_PAGAMENTOS)),
+        getDoc(doc(db, COL_CONFIG, DOC_METAS)).catch(() => null),
+      ]);
 
     if (metasSnap && metasSnap.exists()) {
       const m = metasSnap.data();
       _metasCache = {
-        vendas:       m.vendas       || 0,
+        vendas: m.vendas || 0,
         recebimentos: m.recebimentos || 0,
-        cobranca:     m.cobranca     || 0
+        cobranca: m.cobranca || 0,
       };
     }
 
     const hoje = new Date();
 
     const compras = [];
-    comprasSnap.forEach(d => compras.push({ id: d.id, ...d.data() }));
+    comprasSnap.forEach((d) => compras.push({ id: d.id, ...d.data() }));
 
     const pagamentos = [];
-    pagamentosSnap.forEach(d => pagamentos.push({ id: d.id, ...d.data() }));
+    pagamentosSnap.forEach((d) => pagamentos.push({ id: d.id, ...d.data() }));
 
     const clientes = [];
-    clientesSnap.forEach(d => clientes.push({ id: d.id, ...d.data() }));
+    clientesSnap.forEach((d) => clientes.push({ id: d.id, ...d.data() }));
 
     const nomePorId = {};
-    clientes.forEach(c => nomePorId[c.id] = c.nome || "—");
+    clientes.forEach((c) => (nomePorId[c.id] = c.nome || "—"));
 
     // ── Situação por cliente (saldo, atraso) ───────────────────
     const saldoPorCliente = {};
-    compras.forEach(c => {
-      if (!saldoPorCliente[c.clienteId]) saldoPorCliente[c.clienteId] = { compras: 0, pagamentos: 0, vencido: false, qtdCompras: 0 };
+    compras.forEach((c) => {
+      if (!saldoPorCliente[c.clienteId])
+        saldoPorCliente[c.clienteId] = {
+          compras: 0,
+          pagamentos: 0,
+          vencido: false,
+          qtdCompras: 0,
+        };
       saldoPorCliente[c.clienteId].compras += c.valor || 0;
       saldoPorCliente[c.clienteId].qtdCompras++;
       if (c.vencimento) {
@@ -414,15 +548,21 @@ async function carregarDashboardProm() {
         if (venc < hoje) saldoPorCliente[c.clienteId].vencido = true;
       }
     });
-    pagamentos.forEach(p => {
-      if (!saldoPorCliente[p.clienteId]) saldoPorCliente[p.clienteId] = { compras: 0, pagamentos: 0, vencido: false, qtdCompras: 0 };
+    pagamentos.forEach((p) => {
+      if (!saldoPorCliente[p.clienteId])
+        saldoPorCliente[p.clienteId] = {
+          compras: 0,
+          pagamentos: 0,
+          vencido: false,
+          qtdCompras: 0,
+        };
       saldoPorCliente[p.clienteId].pagamentos += p.valor || 0;
     });
 
     // ── KPIs principais ─────────────────────────────────────────
-    const totalVendido  = compras.reduce((s, c) => s + (c.valor || 0), 0);
+    const totalVendido = compras.reduce((s, c) => s + (c.valor || 0), 0);
     const totalRecebido = pagamentos.reduce((s, p) => s + (p.valor || 0), 0);
-    const totalAberto   = Math.max(0, totalVendido - totalRecebido);
+    const totalAberto = Math.max(0, totalVendido - totalRecebido);
 
     const clientesInadimplentesSet = new Set();
     Object.entries(saldoPorCliente).forEach(([id, s]) => {
@@ -430,54 +570,118 @@ async function carregarDashboardProm() {
       if (saldo > 0 && s.vencido) clientesInadimplentesSet.add(id);
     });
 
-    if (el("dashKpiVendido"))      el("dashKpiVendido").textContent      = formatarMoeda(totalVendido);
-    if (el("dashKpiRecebido"))     el("dashKpiRecebido").textContent     = formatarMoeda(totalRecebido);
-    if (el("dashKpiAberto"))       el("dashKpiAberto").textContent       = formatarMoeda(totalAberto);
-    if (el("dashKpiInadimplentes")) el("dashKpiInadimplentes").textContent = clientesInadimplentesSet.size;
-    if (el("dashKpiClientes"))     el("dashKpiClientes").textContent     = clientes.length;
+    if (el("dashKpiVendido"))
+      el("dashKpiVendido").textContent = formatarMoeda(totalVendido);
+    if (el("dashKpiRecebido"))
+      el("dashKpiRecebido").textContent = formatarMoeda(totalRecebido);
+    if (el("dashKpiAberto"))
+      el("dashKpiAberto").textContent = formatarMoeda(totalAberto);
+    if (el("dashKpiInadimplentes"))
+      el("dashKpiInadimplentes").textContent = clientesInadimplentesSet.size;
+    if (el("dashKpiClientes"))
+      el("dashKpiClientes").textContent = clientes.length;
 
     // ── Comparativo vs mês anterior (para os deltas dos KPIs) ───
-    const mesAtualRef    = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
-    const dataAnterior   = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-    const mesAnteriorRef = { ano: dataAnterior.getFullYear(), mes: dataAnterior.getMonth() };
-    const fimMesAnterior = new Date(hoje.getFullYear(), hoje.getMonth(), 0, 23, 59, 59);
+    const mesAtualRef = { ano: hoje.getFullYear(), mes: hoje.getMonth() };
+    const dataAnterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+    const mesAnteriorRef = {
+      ano: dataAnterior.getFullYear(),
+      mes: dataAnterior.getMonth(),
+    };
+    const fimMesAnterior = new Date(
+      hoje.getFullYear(),
+      hoje.getMonth(),
+      0,
+      23,
+      59,
+      59,
+    );
 
-    const vendidoMesAtual     = _somaPorMes(compras, "dataCompra", mesAtualRef);
-    const vendidoMesAnterior  = _somaPorMes(compras, "dataCompra", mesAnteriorRef);
-    const recebidoMesAtual    = _somaPorMes(pagamentos, "dataPagamento", mesAtualRef);
-    const recebidoMesAnterior = _somaPorMes(pagamentos, "dataPagamento", mesAnteriorRef);
+    const vendidoMesAtual = _somaPorMes(compras, "dataCompra", mesAtualRef);
+    const vendidoMesAnterior = _somaPorMes(
+      compras,
+      "dataCompra",
+      mesAnteriorRef,
+    );
+    const recebidoMesAtual = _somaPorMes(
+      pagamentos,
+      "dataPagamento",
+      mesAtualRef,
+    );
+    const recebidoMesAnterior = _somaPorMes(
+      pagamentos,
+      "dataPagamento",
+      mesAnteriorRef,
+    );
 
     // Aberto "até o fim do mês anterior" (snapshot), pra comparar com o aberto de hoje
-    const vendidoAteFimMesAnterior = _somaAte(compras, "dataCompra", fimMesAnterior);
-    const recebidoAteFimMesAnterior = _somaAte(pagamentos, "dataPagamento", fimMesAnterior);
-    const abertoFimMesAnterior = Math.max(0, vendidoAteFimMesAnterior - recebidoAteFimMesAnterior);
+    const vendidoAteFimMesAnterior = _somaAte(
+      compras,
+      "dataCompra",
+      fimMesAnterior,
+    );
+    const recebidoAteFimMesAnterior = _somaAte(
+      pagamentos,
+      "dataPagamento",
+      fimMesAnterior,
+    );
+    const abertoFimMesAnterior = Math.max(
+      0,
+      vendidoAteFimMesAnterior - recebidoAteFimMesAnterior,
+    );
 
-    const clientesAteFimMesAnterior = clientes.filter(c => {
-      const d = c.criadoEm?.toDate?.() || (c.criadoEm ? new Date(c.criadoEm) : null);
+    const clientesAteFimMesAnterior = clientes.filter((c) => {
+      const d =
+        c.criadoEm?.toDate?.() || (c.criadoEm ? new Date(c.criadoEm) : null);
       return !d || d <= fimMesAnterior;
     }).length;
 
-    _definirDeltaKpi("dashKpiVendido",       vendidoMesAtual, vendidoMesAnterior, "moeda");
-    _definirDeltaKpi("dashKpiRecebido",      recebidoMesAtual, recebidoMesAnterior, "moeda");
-    _definirDeltaKpi("dashKpiAberto",        totalAberto, abertoFimMesAnterior, "moeda");
-    _definirDeltaKpi("dashKpiClientes",      clientes.length, clientesAteFimMesAnterior, "contagem");
+    _definirDeltaKpi(
+      "dashKpiVendido",
+      vendidoMesAtual,
+      vendidoMesAnterior,
+      "moeda",
+    );
+    _definirDeltaKpi(
+      "dashKpiRecebido",
+      recebidoMesAtual,
+      recebidoMesAnterior,
+      "moeda",
+    );
+    _definirDeltaKpi(
+      "dashKpiAberto",
+      totalAberto,
+      abertoFimMesAnterior,
+      "moeda",
+    );
+    _definirDeltaKpi(
+      "dashKpiClientes",
+      clientes.length,
+      clientesAteFimMesAnterior,
+      "contagem",
+    );
     if (el("dashKpiInadimplentesDelta")) {
       el("dashKpiInadimplentesDelta").textContent = "vs mês anterior";
-      el("dashKpiInadimplentesDelta").className = "prom-delta prom-delta--neutro";
+      el("dashKpiInadimplentesDelta").className =
+        "prom-delta prom-delta--neutro";
     }
 
     _dashCache.compras = compras;
     _dashCache.pagamentos = pagamentos;
 
     // ── Gráficos 1 e 5: Evolução + Recebimentos por Mês (respeitam o filtro de período) ──
-    _renderGraficosPeriodo(document.getElementById("filtroPeriodoDash")?.value || "ano");
+    _renderGraficosPeriodo(
+      document.getElementById("filtroPeriodoDash")?.value || "ano",
+    );
 
     // ── Gráfico 2: Situação das Promissórias (por valor) ────────
-    let valorAtrasado = 0, valorPendente = 0;
-    Object.values(saldoPorCliente).forEach(s => {
+    let valorAtrasado = 0,
+      valorPendente = 0;
+    Object.values(saldoPorCliente).forEach((s) => {
       const saldo = s.compras - s.pagamentos;
       if (saldo <= 0) return;
-      if (s.vencido) valorAtrasado += saldo; else valorPendente += saldo;
+      if (s.vencido) valorAtrasado += saldo;
+      else valorPendente += saldo;
     });
     const totalSituacao = totalRecebido + valorPendente + valorAtrasado;
 
@@ -486,25 +690,41 @@ async function carregarDashboardProm() {
       type: "doughnut",
       data: {
         labels: ["Pagas", "Pendentes", "Atrasadas"],
-        datasets: [{
-          data: [totalRecebido, valorPendente, valorAtrasado],
-          backgroundColor: [PROM_CORES.azul, PROM_CORES.amarelo, PROM_CORES.vermelho],
-          borderWidth: 0
-        }]
+        datasets: [
+          {
+            data: [totalRecebido, valorPendente, valorAtrasado],
+            backgroundColor: [
+              PROM_CORES.azul,
+              PROM_CORES.amarelo,
+              PROM_CORES.vermelho,
+            ],
+            borderWidth: 0,
+          },
+        ],
       },
-      options: _opcoesBase({ cutout: "65%", plugins: { legend: { display: false } }, scales: undefined })
+      options: _opcoesBase({
+        cutout: "65%",
+        plugins: { legend: { display: false } },
+        scales: undefined,
+      }),
     });
-    _renderLegendaDonut("situacaoLegend", [
-      { cor: PROM_CORES.azul,     label: "Pagas",      valor: totalRecebido },
-      { cor: PROM_CORES.amarelo,  label: "Pendentes",  valor: valorPendente },
-      { cor: PROM_CORES.vermelho, label: "Atrasadas",  valor: valorAtrasado }
-    ], totalSituacao);
+    _renderLegendaDonut(
+      "situacaoLegend",
+      [
+        { cor: PROM_CORES.azul, label: "Pagas", valor: totalRecebido },
+        { cor: PROM_CORES.amarelo, label: "Pendentes", valor: valorPendente },
+        { cor: PROM_CORES.vermelho, label: "Atrasadas", valor: valorAtrasado },
+      ],
+      totalSituacao,
+    );
 
     // ── Gráfico 3: Clientes Novos x Recorrentes ─────────────────
-    let novos = 0, recorrentes = 0;
-    clientes.forEach(c => {
+    let novos = 0,
+      recorrentes = 0;
+    clientes.forEach((c) => {
       const qtd = saldoPorCliente[c.id]?.qtdCompras || 0;
-      if (qtd >= 2) recorrentes++; else novos++;
+      if (qtd >= 2) recorrentes++;
+      else novos++;
     });
     const totalNR = novos + recorrentes;
 
@@ -513,23 +733,47 @@ async function carregarDashboardProm() {
       type: "doughnut",
       data: {
         labels: ["Recorrentes", "Novos"],
-        datasets: [{
-          data: [recorrentes, novos],
-          backgroundColor: [PROM_CORES.azulEsc, PROM_CORES.azul],
-          borderWidth: 0
-        }]
+        datasets: [
+          {
+            data: [recorrentes, novos],
+            backgroundColor: [PROM_CORES.azulEsc, PROM_CORES.azul],
+            borderWidth: 0,
+          },
+        ],
       },
-      options: _opcoesBase({ cutout: "65%", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw}` } } }, scales: undefined })
+      options: _opcoesBase({
+        cutout: "65%",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw}` },
+          },
+        },
+        scales: undefined,
+      }),
     });
-    _renderLegendaDonut("novosRecorrentesLegend", [
-      { cor: PROM_CORES.azulEsc, label: "Recorrentes", valor: recorrentes, unidade: "" },
-      { cor: PROM_CORES.azul,    label: "Novos",       valor: novos, unidade: "" }
-    ], totalNR, { moeda: false, totalLabel: "Total de clientes" });
+    _renderLegendaDonut(
+      "novosRecorrentesLegend",
+      [
+        {
+          cor: PROM_CORES.azulEsc,
+          label: "Recorrentes",
+          valor: recorrentes,
+          unidade: "",
+        },
+        { cor: PROM_CORES.azul, label: "Novos", valor: novos, unidade: "" },
+      ],
+      totalNR,
+      { moeda: false, totalLabel: "Total de clientes" },
+    );
 
     // ── Gráfico 4: Top 10 Clientes Devedores ────────────────────
     const devedores = Object.entries(saldoPorCliente)
-      .map(([id, s]) => ({ nome: nomePorId[id] || "—", saldo: s.compras - s.pagamentos }))
-      .filter(d => d.saldo > 0)
+      .map(([id, s]) => ({
+        nome: nomePorId[id] || "—",
+        saldo: s.compras - s.pagamentos,
+      }))
+      .filter((d) => d.saldo > 0)
       .sort((a, b) => b.saldo - a.saldo)
       .slice(0, 10);
 
@@ -537,128 +781,196 @@ async function carregarDashboardProm() {
     _promCharts.chartTopDevedores = new Chart(el("chartTopDevedores"), {
       type: "bar",
       data: {
-        labels: devedores.map(d => d.nome),
-        datasets: [{ label: "Saldo Devedor", data: devedores.map(d => d.saldo), backgroundColor: PROM_CORES.azul, borderRadius: 4 }]
+        labels: devedores.map((d) => d.nome),
+        datasets: [
+          {
+            label: "Saldo Devedor",
+            data: devedores.map((d) => d.saldo),
+            backgroundColor: PROM_CORES.azul,
+            borderRadius: 4,
+          },
+        ],
       },
       options: _opcoesBase({
         indexAxis: "y",
         plugins: { legend: { display: false } },
-        scales: { x: { beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } } }
-      })
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { callback: (v) => formatarMoeda(v) },
+          },
+        },
+      }),
     });
 
     // ── Gráfico 6: Recebimentos por Forma de Pagamento ──────────
     const porForma = {};
-    pagamentos.forEach(p => {
+    pagamentos.forEach((p) => {
       const f = p.forma || "Não informado";
       porForma[f] = (porForma[f] || 0) + (p.valor || 0);
     });
     const formasLabels = Object.keys(porForma);
-    const formasValores = formasLabels.map(f => porForma[f]);
+    const formasValores = formasLabels.map((f) => porForma[f]);
 
     _destruirChart("chartFormaPagamento");
     _promCharts.chartFormaPagamento = new Chart(el("chartFormaPagamento"), {
       type: "pie",
       data: {
         labels: formasLabels.length ? formasLabels : ["Sem dados"],
-        datasets: [{
-          data: formasValores.length ? formasValores : [1],
-          backgroundColor: [PROM_CORES.azul, PROM_CORES.verde, PROM_CORES.amarelo, PROM_CORES.roxo, PROM_CORES.laranja, PROM_CORES.cinza],
-          borderWidth: 0
-        }]
+        datasets: [
+          {
+            data: formasValores.length ? formasValores : [1],
+            backgroundColor: [
+              PROM_CORES.azul,
+              PROM_CORES.verde,
+              PROM_CORES.amarelo,
+              PROM_CORES.roxo,
+              PROM_CORES.laranja,
+              PROM_CORES.cinza,
+            ],
+            borderWidth: 0,
+          },
+        ],
       },
-      options: _opcoesBase({ scales: undefined })
+      options: _opcoesBase({ scales: undefined }),
     });
 
     // ── Gráfico 7: Aging de Inadimplência (dias em atraso) ──────
     const faixasAging = [
-      { label: "1–30 dias",  min: 1,  max: 30 },
+      { label: "1–30 dias", min: 1, max: 30 },
       { label: "31–60 dias", min: 31, max: 60 },
       { label: "61–90 dias", min: 61, max: 90 },
-      { label: "90+ dias",   min: 91, max: Infinity }
+      { label: "90+ dias", min: 91, max: Infinity },
     ];
     const valoresAging = faixasAging.map(() => 0);
 
-    compras.forEach(c => {
+    compras.forEach((c) => {
       const saldoCli = saldoPorCliente[c.clienteId];
-      if (!saldoCli || (saldoCli.compras - saldoCli.pagamentos) <= 0) return;
+      if (!saldoCli || saldoCli.compras - saldoCli.pagamentos <= 0) return;
       if (!c.vencimento) return;
       const venc = c.vencimento.toDate?.() || new Date(c.vencimento);
       const diasAtraso = Math.floor((hoje - venc) / 86400000);
       if (diasAtraso <= 0) return;
-      const idxFaixa = faixasAging.findIndex(f => diasAtraso >= f.min && diasAtraso <= f.max);
-      if (idxFaixa >= 0) valoresAging[idxFaixa] += (c.valor || 0);
+      const idxFaixa = faixasAging.findIndex(
+        (f) => diasAtraso >= f.min && diasAtraso <= f.max,
+      );
+      if (idxFaixa >= 0) valoresAging[idxFaixa] += c.valor || 0;
     });
 
     _destruirChart("chartAging");
     _promCharts.chartAging = new Chart(el("chartAging"), {
       type: "bar",
       data: {
-        labels: faixasAging.map(f => f.label),
-        datasets: [{
-          label: "Valor em Atraso",
-          data: valoresAging,
-          backgroundColor: [PROM_CORES.amarelo, PROM_CORES.laranja, PROM_CORES.vermelho, "#991B1B"],
-          borderRadius: 4
-        }]
+        labels: faixasAging.map((f) => f.label),
+        datasets: [
+          {
+            label: "Valor em Atraso",
+            data: valoresAging,
+            backgroundColor: [
+              PROM_CORES.amarelo,
+              PROM_CORES.laranja,
+              PROM_CORES.vermelho,
+              "#991B1B",
+            ],
+            borderRadius: 4,
+          },
+        ],
       },
       options: _opcoesBase({
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } } }
-      })
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: (v) => formatarMoeda(v) },
+          },
+        },
+      }),
     });
 
     // ── Gráfico 8: Previsão de Recebimentos (vencimentos futuros) ──
     const faixasFuturo = [
-      { label: "Próx. 7 dias", min: 0,  max: 7 },
-      { label: "8–15 dias",    min: 8,  max: 15 },
-      { label: "16–30 dias",   min: 16, max: 30 },
-      { label: "31–60 dias",   min: 31, max: 60 },
-      { label: "60+ dias",     min: 61, max: Infinity }
+      { label: "Próx. 7 dias", min: 0, max: 7 },
+      { label: "8–15 dias", min: 8, max: 15 },
+      { label: "16–30 dias", min: 16, max: 30 },
+      { label: "31–60 dias", min: 31, max: 60 },
+      { label: "60+ dias", min: 61, max: Infinity },
     ];
     const valoresFuturo = faixasFuturo.map(() => 0);
 
-    compras.forEach(c => {
+    compras.forEach((c) => {
       const saldoCli = saldoPorCliente[c.clienteId];
-      if (!saldoCli || (saldoCli.compras - saldoCli.pagamentos) <= 0) return;
+      if (!saldoCli || saldoCli.compras - saldoCli.pagamentos <= 0) return;
       if (!c.vencimento) return;
       const venc = c.vencimento.toDate?.() || new Date(c.vencimento);
       const diasRestantes = Math.ceil((venc - hoje) / 86400000);
       if (diasRestantes < 0) return;
-      const idxFaixa = faixasFuturo.findIndex(f => diasRestantes >= f.min && diasRestantes <= f.max);
-      if (idxFaixa >= 0) valoresFuturo[idxFaixa] += (c.valor || 0);
+      const idxFaixa = faixasFuturo.findIndex(
+        (f) => diasRestantes >= f.min && diasRestantes <= f.max,
+      );
+      if (idxFaixa >= 0) valoresFuturo[idxFaixa] += c.valor || 0;
     });
 
     _destruirChart("chartVencimentosFuturos");
-    _promCharts.chartVencimentosFuturos = new Chart(el("chartVencimentosFuturos"), {
-      type: "bar",
-      data: {
-        labels: faixasFuturo.map(f => f.label),
-        datasets: [{
-          label: "Previsto a Receber",
-          data: valoresFuturo,
-          backgroundColor: PROM_CORES.verde,
-          borderRadius: 4
-        }]
+    _promCharts.chartVencimentosFuturos = new Chart(
+      el("chartVencimentosFuturos"),
+      {
+        type: "bar",
+        data: {
+          labels: faixasFuturo.map((f) => f.label),
+          datasets: [
+            {
+              label: "Previsto a Receber",
+              data: valoresFuturo,
+              backgroundColor: PROM_CORES.verde,
+              borderRadius: 4,
+            },
+          ],
+        },
+        options: _opcoesBase({
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { callback: (v) => formatarMoeda(v) },
+            },
+          },
+        }),
       },
-      options: _opcoesBase({
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } } }
-      })
-    });
+    );
 
     // ── Metas (gauges) ──────────────────────────────────────────
     const recebidoInadimplentesMesAtual = pagamentos.reduce((soma, p) => {
-      const d = p.dataPagamento?.toDate?.() || (p.dataPagamento ? new Date(p.dataPagamento) : null);
-      if (!d || d.getFullYear() !== mesAtualRef.ano || d.getMonth() !== mesAtualRef.mes) return soma;
+      const d =
+        p.dataPagamento?.toDate?.() ||
+        (p.dataPagamento ? new Date(p.dataPagamento) : null);
+      if (
+        !d ||
+        d.getFullYear() !== mesAtualRef.ano ||
+        d.getMonth() !== mesAtualRef.mes
+      )
+        return soma;
       if (!clientesInadimplentesSet.has(p.clienteId)) return soma;
       return soma + (p.valor || 0);
     }, 0);
 
-    _renderGaugeMeta("gaugeVendas",       vendidoMesAtual,             _metasCache.vendas,       PROM_CORES.azul);
-    _renderGaugeMeta("gaugeRecebimentos", recebidoMesAtual,            _metasCache.recebimentos, PROM_CORES.verde);
-    _renderGaugeMeta("gaugeCobranca",     recebidoInadimplentesMesAtual, _metasCache.cobranca,    PROM_CORES.laranja);
-
+    _renderGaugeMeta(
+      "gaugeVendas",
+      vendidoMesAtual,
+      _metasCache.vendas,
+      PROM_CORES.azul,
+    );
+    _renderGaugeMeta(
+      "gaugeRecebimentos",
+      recebidoMesAtual,
+      _metasCache.recebimentos,
+      PROM_CORES.verde,
+    );
+    _renderGaugeMeta(
+      "gaugeCobranca",
+      recebidoInadimplentesMesAtual,
+      _metasCache.cobranca,
+      PROM_CORES.laranja,
+    );
   } catch (err) {
     console.error("Erro ao carregar dashboard:", err);
     window.mostrarToast?.("Erro ao carregar dashboard.", "error");
@@ -685,29 +997,45 @@ function _definirDeltaKpi(idPrefix, atual, anterior, tipo = "moeda") {
   }
 
   if (anterior <= 0) {
-    elDelta.textContent = atual > 0 ? "Novo mês de movimento" : "Sem dados no período";
+    elDelta.textContent =
+      atual > 0 ? "Novo mês de movimento" : "Sem dados no período";
     elDelta.className = `prom-delta ${atual > 0 ? "prom-delta--up" : "prom-delta--neutro"}`;
     return;
   }
   const variacao = ((atual - anterior) / anterior) * 100;
   const seta = variacao > 0 ? "▲" : variacao < 0 ? "▼" : "—";
-  const classe = variacao > 0 ? "prom-delta--up" : variacao < 0 ? "prom-delta--down" : "prom-delta--neutro";
+  const classe =
+    variacao > 0
+      ? "prom-delta--up"
+      : variacao < 0
+        ? "prom-delta--down"
+        : "prom-delta--neutro";
   elDelta.textContent = `${seta} ${Math.abs(variacao).toFixed(1)}% vs mês anterior`;
   elDelta.className = `prom-delta ${classe}`;
 }
 
 // Renderiza a legenda ao lado de um donut (cor + label + valor + total)
-function _renderLegendaDonut(containerId, itens, total, { moeda = true, totalLabel = "Total" } = {}) {
+function _renderLegendaDonut(
+  containerId,
+  itens,
+  total,
+  { moeda = true, totalLabel = "Total" } = {},
+) {
   const container = document.getElementById(containerId);
   if (!container) return;
-  const fmt = v => moeda ? formatarMoeda(v) : v;
-  container.innerHTML = itens.map(i => `
+  const fmt = (v) => (moeda ? formatarMoeda(v) : v);
+  container.innerHTML =
+    itens
+      .map(
+        (i) => `
     <div class="psl-linha">
       <span class="psl-dot" style="background:${i.cor}"></span>
       <span class="psl-label">${i.label}</span>
       <span class="psl-valor">${fmt(i.valor)}</span>
     </div>
-  `).join("") + `<div class="psl-total">${totalLabel}: ${fmt(total)}</div>`;
+  `,
+      )
+      .join("") + `<div class="psl-total">${totalLabel}: ${fmt(total)}</div>`;
 }
 
 // ── Gauge (semicírculo) de metas ────────────────────────────────
@@ -721,11 +1049,13 @@ function _renderGaugeMeta(canvasId, valorAtual, meta, cor) {
   _promCharts[canvasId] = new Chart(canvas, {
     type: "doughnut",
     data: {
-      datasets: [{
-        data: [pct, 1 - pct],
-        backgroundColor: [cor, "#E2E8F0"],
-        borderWidth: 0
-      }]
+      datasets: [
+        {
+          data: [pct, 1 - pct],
+          backgroundColor: [cor, "#E2E8F0"],
+          borderWidth: 0,
+        },
+      ],
     },
     options: {
       responsive: true,
@@ -733,22 +1063,28 @@ function _renderGaugeMeta(canvasId, valorAtual, meta, cor) {
       rotation: -90,
       circumference: 180,
       cutout: "75%",
-      plugins: { legend: { display: false }, tooltip: { enabled: false } }
-    }
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    },
   });
 
   const elPct = document.getElementById(`${canvasId}Pct`);
   if (elPct) elPct.textContent = `${pctTexto}%`;
 
   const elValores = document.getElementById(`${canvasId}Valores`);
-  if (elValores) elValores.textContent = meta > 0
-    ? `${formatarMoeda(valorAtual)} de ${formatarMoeda(meta)}`
-    : `${formatarMoeda(valorAtual)} — meta não definida`;
+  if (elValores)
+    elValores.textContent =
+      meta > 0
+        ? `${formatarMoeda(valorAtual)} de ${formatarMoeda(meta)}`
+        : `${formatarMoeda(valorAtual)} — meta não definida`;
 }
 
 // ── Modal para editar as metas (salva em config/prom_metas) ────
 async function abrirModalEditarMeta(chave) {
-  const labels = { vendas: "Meta de Vendas", recebimentos: "Meta de Recebimentos", cobranca: "Meta de Cobrança" };
+  const labels = {
+    vendas: "Meta de Vendas",
+    recebimentos: "Meta de Recebimentos",
+    cobranca: "Meta de Cobrança",
+  };
   const valorAtual = _metasCache[chave] || 0;
 
   const body = `
@@ -765,10 +1101,15 @@ async function abrirModalEditarMeta(chave) {
   document.getElementById("inputValorMeta").focus();
 
   document.getElementById("btnSalvarMeta").onclick = async () => {
-    const novoValor = parseFloat(document.getElementById("inputValorMeta").value) || 0;
+    const novoValor =
+      parseFloat(document.getElementById("inputValorMeta").value) || 0;
     try {
       _metasCache[chave] = novoValor;
-      await setDoc(doc(db, COL_CONFIG, DOC_METAS), { [chave]: novoValor }, { merge: true });
+      await setDoc(
+        doc(db, COL_CONFIG, DOC_METAS),
+        { [chave]: novoValor },
+        { merge: true },
+      );
       fecharModal();
       window.mostrarToast?.("Meta salva com sucesso!", "success");
       carregarDashboardProm();
@@ -785,10 +1126,18 @@ function _opcoesBase(extra = {}) {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
-      tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label || ctx.label}: ${formatarMoeda(ctx.raw)}` } }
+      legend: {
+        position: "bottom",
+        labels: { boxWidth: 12, font: { size: 11 } },
+      },
+      tooltip: {
+        callbacks: {
+          label: (ctx) =>
+            `${ctx.dataset.label || ctx.label}: ${formatarMoeda(ctx.raw)}`,
+        },
+      },
     },
-    ...extra
+    ...extra,
   };
 }
 
@@ -797,8 +1146,11 @@ function _mesesDoAno(ano) {
   const lista = [];
   for (let mes = 0; mes < 12; mes++) {
     lista.push({
-      ano, mes,
-      label: new Date(ano, mes, 1).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")
+      ano,
+      mes,
+      label: new Date(ano, mes, 1)
+        .toLocaleDateString("pt-BR", { month: "short" })
+        .replace(".", ""),
     });
   }
   return lista;
@@ -806,7 +1158,9 @@ function _mesesDoAno(ano) {
 
 function _somaPorMes(lista, campoData, mesRef) {
   return lista.reduce((soma, item) => {
-    const data = item[campoData]?.toDate?.() || (item[campoData] ? new Date(item[campoData]) : null);
+    const data =
+      item[campoData]?.toDate?.() ||
+      (item[campoData] ? new Date(item[campoData]) : null);
     if (!data) return soma;
     if (data.getFullYear() === mesRef.ano && data.getMonth() === mesRef.mes) {
       return soma + (item.valor || 0);
@@ -817,9 +1171,15 @@ function _somaPorMes(lista, campoData, mesRef) {
 
 function _somaPorDia(lista, campoData, diaRef) {
   return lista.reduce((soma, item) => {
-    const data = item[campoData]?.toDate?.() || (item[campoData] ? new Date(item[campoData]) : null);
+    const data =
+      item[campoData]?.toDate?.() ||
+      (item[campoData] ? new Date(item[campoData]) : null);
     if (!data) return soma;
-    if (data.getFullYear() === diaRef.ano && data.getMonth() === diaRef.mes && data.getDate() === diaRef.dia) {
+    if (
+      data.getFullYear() === diaRef.ano &&
+      data.getMonth() === diaRef.mes &&
+      data.getDate() === diaRef.dia
+    ) {
       return soma + (item.valor || 0);
     }
     return soma;
@@ -830,19 +1190,32 @@ function _somaPorDia(lista, campoData, diaRef) {
 function _bucketsDoPeriodo(periodo) {
   const hoje = new Date();
   if (periodo === "mes") {
-    const diasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+    const diasNoMes = new Date(
+      hoje.getFullYear(),
+      hoje.getMonth() + 1,
+      0,
+    ).getDate();
     return {
       tipo: "dia",
       buckets: Array.from({ length: diasNoMes }, (_, i) => ({
-        ano: hoje.getFullYear(), mes: hoje.getMonth(), dia: i + 1, label: String(i + 1)
-      }))
+        ano: hoje.getFullYear(),
+        mes: hoje.getMonth(),
+        dia: i + 1,
+        label: String(i + 1),
+      })),
     };
   }
   if (periodo === "trimestre") {
     const lista = [];
     for (let i = 2; i >= 0; i--) {
       const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-      lista.push({ ano: d.getFullYear(), mes: d.getMonth(), label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "") });
+      lista.push({
+        ano: d.getFullYear(),
+        mes: d.getMonth(),
+        label: d
+          .toLocaleDateString("pt-BR", { month: "short" })
+          .replace(".", ""),
+      });
     }
     return { tipo: "mes", buckets: lista };
   }
@@ -853,27 +1226,31 @@ function _bucketsDoPeriodo(periodo) {
 // Renderiza os gráficos "Evolução das Promissórias" e "Recebimentos por Mês"
 // usando os dados já carregados em cache (não refaz a busca ao Firestore).
 function _renderGraficosPeriodo(periodo) {
-  const el = id => document.getElementById(id);
+  const el = (id) => document.getElementById(id);
   if (!el("chartEvolucao") || typeof Chart === "undefined") return;
 
   const { tipo, buckets } = _bucketsDoPeriodo(periodo);
   const somaFn = tipo === "dia" ? _somaPorDia : _somaPorMes;
-  const compras = _dashCache.compras, pagamentos = _dashCache.pagamentos;
+  const compras = _dashCache.compras,
+    pagamentos = _dashCache.pagamentos;
 
-  const vendidoSerie  = buckets.map(b => somaFn(compras, "dataCompra", b));
-  const recebidoSerie = buckets.map(b => somaFn(pagamentos, "dataPagamento", b));
+  const vendidoSerie = buckets.map((b) => somaFn(compras, "dataCompra", b));
+  const recebidoSerie = buckets.map((b) =>
+    somaFn(pagamentos, "dataPagamento", b),
+  );
 
   // "Aberto" é sempre o saldo real acumulado (histórico completo) até o fim de cada balde
-  const abertoSerie = buckets.map(b => {
-    const fim = tipo === "dia"
-      ? new Date(b.ano, b.mes, b.dia, 23, 59, 59)
-      : new Date(b.ano, b.mes + 1, 0, 23, 59, 59);
-    const vendidoAte  = _somaAte(compras, "dataCompra", fim);
+  const abertoSerie = buckets.map((b) => {
+    const fim =
+      tipo === "dia"
+        ? new Date(b.ano, b.mes, b.dia, 23, 59, 59)
+        : new Date(b.ano, b.mes + 1, 0, 23, 59, 59);
+    const vendidoAte = _somaAte(compras, "dataCompra", fim);
     const recebidoAte = _somaAte(pagamentos, "dataPagamento", fim);
     return Math.max(0, vendidoAte - recebidoAte);
   });
 
-  const labels = buckets.map(b => b.label);
+  const labels = buckets.map((b) => b.label);
 
   _destruirChart("chartEvolucao");
   _promCharts.chartEvolucao = new Chart(el("chartEvolucao"), {
@@ -881,14 +1258,37 @@ function _renderGraficosPeriodo(periodo) {
     data: {
       labels,
       datasets: [
-        { label: "Valor Vendido",  data: vendidoSerie,  borderColor: PROM_CORES.azul,    backgroundColor: PROM_CORES.azul,    tension: .35, pointRadius: 3 },
-        { label: "Valor Recebido", data: recebidoSerie, borderColor: PROM_CORES.verde,   backgroundColor: PROM_CORES.verde,   tension: .35, pointRadius: 3 },
-        { label: "Valor em Aberto", data: abertoSerie,  borderColor: PROM_CORES.laranja, backgroundColor: PROM_CORES.laranja, tension: .35, pointRadius: 3 }
-      ]
+        {
+          label: "Valor Vendido",
+          data: vendidoSerie,
+          borderColor: PROM_CORES.azul,
+          backgroundColor: PROM_CORES.azul,
+          tension: 0.35,
+          pointRadius: 3,
+        },
+        {
+          label: "Valor Recebido",
+          data: recebidoSerie,
+          borderColor: PROM_CORES.verde,
+          backgroundColor: PROM_CORES.verde,
+          tension: 0.35,
+          pointRadius: 3,
+        },
+        {
+          label: "Valor em Aberto",
+          data: abertoSerie,
+          borderColor: PROM_CORES.laranja,
+          backgroundColor: PROM_CORES.laranja,
+          tension: 0.35,
+          pointRadius: 3,
+        },
+      ],
     },
     options: _opcoesBase({
-      scales: { y: { beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } } }
-    })
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (v) => formatarMoeda(v) } },
+      },
+    }),
   });
 
   _destruirChart("chartRecebimentosMes");
@@ -896,19 +1296,30 @@ function _renderGraficosPeriodo(periodo) {
     type: "bar",
     data: {
       labels,
-      datasets: [{ label: "Recebido", data: recebidoSerie, backgroundColor: PROM_CORES.verde, borderRadius: 4 }]
+      datasets: [
+        {
+          label: "Recebido",
+          data: recebidoSerie,
+          backgroundColor: PROM_CORES.verde,
+          borderRadius: 4,
+        },
+      ],
     },
     options: _opcoesBase({
       plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true, ticks: { callback: v => formatarMoeda(v) } } }
-    })
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: (v) => formatarMoeda(v) } },
+      },
+    }),
   });
 }
 
 // Soma tudo cujo campo de data seja <= dataLimite (snapshot acumulado)
 function _somaAte(lista, campoData, dataLimite) {
   return lista.reduce((soma, item) => {
-    const data = item[campoData]?.toDate?.() || (item[campoData] ? new Date(item[campoData]) : null);
+    const data =
+      item[campoData]?.toDate?.() ||
+      (item[campoData] ? new Date(item[campoData]) : null);
     if (!data || data > dataLimite) return soma;
     return soma + (item.valor || 0);
   }, 0);
@@ -916,7 +1327,9 @@ function _somaAte(lista, campoData, dataLimite) {
 
 function _contagemPorMes(lista, campoData, mesRef) {
   return lista.reduce((cont, item) => {
-    const data = item[campoData]?.toDate?.() || (item[campoData] ? new Date(item[campoData]) : null);
+    const data =
+      item[campoData]?.toDate?.() ||
+      (item[campoData] ? new Date(item[campoData]) : null);
     if (!data) return cont;
     if (data.getFullYear() === mesRef.ano && data.getMonth() === mesRef.mes) {
       return cont + 1;
@@ -926,29 +1339,60 @@ function _contagemPorMes(lista, campoData, mesRef) {
 }
 
 // ── Listagem de clientes ─────────────────────────────────────
-async function carregarListaClientes(busca = "", filtroStatus = "todos", estado = null) {
+async function carregarListaClientes(
+  busca = "",
+  filtroStatus = "todos",
+  estado = null,
+) {
   const tbody = document.getElementById("tbodyClientesProm");
   if (!tbody) return;
   tbody.innerHTML = `<tr><td colspan="7" class="loading-cell">Carregando...</td></tr>`;
 
   try {
     const termo = busca.toLowerCase();
-    const digitos = busca.replace(/\D/g,'');
-    if (!estado) estado = await paginasPromissoria.iniciar(query(collection(db,COL_CLIENTES),orderBy('nome')), c => !termo || [c.nome,c.telefone,c.documento].some(v => String(v || '').toLowerCase().includes(termo)) || (digitos && String(c.documento || '').replace(/\D/g,'').includes(digitos)));
-    montarPaginacao(tbody, estado, async delta => carregarListaClientes(busca,filtroStatus,delta ? await paginasPromissoria.mover(delta) : null));
-    const clientesSnap = { forEach: fn => estado.itens.forEach(c => fn({id:c.id,data:()=>c})) };
-    const [comprasSnap,pagamentosSnap] = await Promise.all([documentosDosClientes(COL_COMPRAS,estado.itens),documentosDosClientes(COL_PAGAMENTOS,estado.itens)]);
+    const digitos = busca.replace(/\D/g, "");
+    if (!estado)
+      estado = await paginasPromissoria.iniciar(
+        query(collection(db, COL_CLIENTES), orderBy("nome")),
+        (c) =>
+          !termo ||
+          [c.nome, c.telefone, c.documento].some((v) =>
+            String(v || "")
+              .toLowerCase()
+              .includes(termo),
+          ) ||
+          (digitos &&
+            String(c.documento || "")
+              .replace(/\D/g, "")
+              .includes(digitos)),
+      );
+    montarPaginacao(tbody, estado, async (delta) =>
+      carregarListaClientes(
+        busca,
+        filtroStatus,
+        delta ? await paginasPromissoria.mover(delta) : null,
+      ),
+    );
+    const clientesSnap = {
+      forEach: (fn) =>
+        estado.itens.forEach((c) => fn({ id: c.id, data: () => c })),
+    };
+    const [comprasSnap, pagamentosSnap] = await Promise.all([
+      documentosDosClientes(COL_COMPRAS, estado.itens),
+      documentosDosClientes(COL_PAGAMENTOS, estado.itens),
+    ]);
 
     const hoje = new Date();
 
     // Mapas agregados
-    const comprasPorCliente    = {};
+    const comprasPorCliente = {};
     const pagamentosPorCliente = {};
-    const vencidoPorCliente    = {};
+    const vencidoPorCliente = {};
 
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = d.data();
-      if (!comprasPorCliente[c.clienteId]) comprasPorCliente[c.clienteId] = { total: 0, qtd: 0 };
+      if (!comprasPorCliente[c.clienteId])
+        comprasPorCliente[c.clienteId] = { total: 0, qtd: 0 };
       comprasPorCliente[c.clienteId].total += c.valor || 0;
       comprasPorCliente[c.clienteId].qtd++;
       if (c.vencimento) {
@@ -957,39 +1401,51 @@ async function carregarListaClientes(busca = "", filtroStatus = "todos", estado 
       }
     });
 
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = d.data();
-      if (!pagamentosPorCliente[p.clienteId]) pagamentosPorCliente[p.clienteId] = 0;
+      if (!pagamentosPorCliente[p.clienteId])
+        pagamentosPorCliente[p.clienteId] = 0;
       pagamentosPorCliente[p.clienteId] += p.valor || 0;
     });
 
     let clientes = [];
-    clientesSnap.forEach(d => {
+    clientesSnap.forEach((d) => {
       const data = d.data();
       const totalComprado = comprasPorCliente[d.id]?.total || 0;
-      const qtdCompras    = comprasPorCliente[d.id]?.qtd   || 0;
-      const totalPago     = pagamentosPorCliente[d.id]      || 0;
-      const saldo         = totalComprado - totalPago;
-      const vencido       = vencidoPorCliente[d.id] || false;
+      const qtdCompras = comprasPorCliente[d.id]?.qtd || 0;
+      const totalPago = pagamentosPorCliente[d.id] || 0;
+      const saldo = totalComprado - totalPago;
+      const vencido = vencidoPorCliente[d.id] || false;
 
       let situacao = "Quitado";
       if (saldo > 0) situacao = vencido ? "Atrasado" : "Pendente";
 
-      clientes.push({ id: d.id, ...data, totalComprado, qtdCompras, totalPago, saldo, situacao });
+      clientes.push({
+        id: d.id,
+        ...data,
+        totalComprado,
+        qtdCompras,
+        totalPago,
+        saldo,
+        situacao,
+      });
     });
 
     // Filtros
     if (busca) {
       const b = busca.toLowerCase();
       const bSoDigitos = busca.replace(/\D/g, "");
-      clientes = clientes.filter(c =>
-        c.nome?.toLowerCase().includes(b) ||
-        c.telefone?.toLowerCase().includes(b) ||
-        (bSoDigitos && c.documento?.replace(/\D/g, "").includes(bSoDigitos))
+      clientes = clientes.filter(
+        (c) =>
+          c.nome?.toLowerCase().includes(b) ||
+          c.telefone?.toLowerCase().includes(b) ||
+          (bSoDigitos && c.documento?.replace(/\D/g, "").includes(bSoDigitos)),
       );
     }
     if (filtroStatus !== "todos") {
-      clientes = clientes.filter(c => c.situacao.toLowerCase() === filtroStatus.toLowerCase());
+      clientes = clientes.filter(
+        (c) => c.situacao.toLowerCase() === filtroStatus.toLowerCase(),
+      );
     }
 
     if (!clientes.length) {
@@ -997,33 +1453,38 @@ async function carregarListaClientes(busca = "", filtroStatus = "todos", estado 
       return;
     }
 
-    tbody.innerHTML = clientes.map(c => {
-      const badge = badgeSituacao(c.situacao);
-      return `
+    tbody.innerHTML = clientes
+      .map((c) => {
+        const badge = badgeSituacao(c.situacao);
+        return `
         <tr>
           <td data-label="Cliente"><strong>${escHtml(c.nome)}</strong>${c.telefone ? `<br><span style="font-size:var(--text-xs);color:var(--gray-500)">${escHtml(c.telefone)}</span>` : ""}</td>
           <td class="col-center" data-label="Compras">${c.qtdCompras}</td>
           <td data-label="Total Comprado">${formatarMoeda(c.totalComprado)}</td>
           <td data-label="Total Pago">${formatarMoeda(c.totalPago)}</td>
-          <td data-label="Saldo Devedor"><strong style="color:${c.saldo > 0 ? 'var(--color-danger)' : 'var(--color-success)'}">${formatarMoeda(Math.max(0, c.saldo))}</strong></td>
+          <td data-label="Saldo Devedor"><strong style="color:${c.saldo > 0 ? "var(--color-danger)" : "var(--color-success)"}">${formatarMoeda(Math.max(0, c.saldo))}</strong></td>
           <td data-label="Situação">${badge}</td>
           <td class="col-center td-actions-prom">
             <div class="actions-cell">
               <button class="btn-table-action btn-table-action--view" data-action="ver-cliente" data-id="${c.id}" title="Ver detalhes">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 12a2 2 0 100-4 2 2 0 000 4z"/><path fill-rule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clip-rule="evenodd"/></svg>
               </button>
-              ${c.situacao === "Atrasado" ? `
+              ${
+                c.situacao === "Atrasado"
+                  ? `
               <button class="btn-table-action" data-action="carta-anuencia" data-id="${c.id}" title="Gerar Carta de Anuência">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h5.586A2 2 0 0113 2.586L15.414 5A2 2 0 0116 6.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm3 6a1 1 0 000 2h6a1 1 0 100-2H7zm0 4a1 1 0 100 2h4a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
-              </button>` : ""}
+              </button>`
+                  : ""
+              }
               <button class="btn-table-action btn-table-action--delete" data-action="excluir-cliente" data-id="${c.id}" title="Excluir cliente">
                 <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
               </button>
             </div>
           </td>
         </tr>`;
-    }).join("");
-
+      })
+      .join("");
   } catch (err) {
     console.error("Erro ao carregar clientes:", err);
     tbody.innerHTML = `<tr><td colspan="7" class="empty-cell">Erro ao carregar dados.</td></tr>`;
@@ -1034,10 +1495,19 @@ async function documentosDosClientes(colecao, clientes) {
   const docs = [];
   // Compatível com o limite de consultas IN de versões anteriores do projeto.
   for (let i = 0; i < clientes.length; i += 10) {
-    const s = await getDocs(query(collection(db,colecao),where('clienteId','in',clientes.slice(i,i+10).map(c => c.id))));
+    const s = await getDocs(
+      query(
+        collection(db, colecao),
+        where(
+          "clienteId",
+          "in",
+          clientes.slice(i, i + 10).map((c) => c.id),
+        ),
+      ),
+    );
     docs.push(...s.docs);
   }
-  return { docs, forEach: fn => docs.forEach(fn) };
+  return { docs, forEach: (fn) => docs.forEach(fn) };
 }
 
 // ── Painel de detalhes do cliente ────────────────────────────
@@ -1050,8 +1520,15 @@ async function abrirPainelCliente(clienteId) {
   try {
     const [clienteSnap, comprasSnap, pagamentosSnap] = await Promise.all([
       getDoc(doc(db, COL_CLIENTES, clienteId)),
-      getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId))),
-      getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+      ),
+      getDocs(
+        query(
+          collection(db, COL_PAGAMENTOS),
+          where("clienteId", "==", clienteId),
+        ),
+      ),
     ]);
 
     if (!clienteSnap.exists()) {
@@ -1060,42 +1537,75 @@ async function abrirPainelCliente(clienteId) {
     }
 
     const cliente = { id: clienteSnap.id, ...clienteSnap.data() };
-    const hoje    = new Date();
+    const hoje = new Date();
 
-    let compras    = [];
+    let compras = [];
     let totalComprado = 0;
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = { id: d.id, ...d.data() };
       totalComprado += c.valor || 0;
       compras.push(c);
     });
-    compras.sort((a, b) => _dataParaOrdenacao(b.dataCompra) - _dataParaOrdenacao(a.dataCompra));
+    compras.sort(
+      (a, b) =>
+        _dataParaOrdenacao(b.dataCompra) - _dataParaOrdenacao(a.dataCompra),
+    );
 
     let pagamentos = [];
-    let totalPago  = 0;
+    let totalPago = 0;
     const pagoPorCompra = {};
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = { id: d.id, ...d.data() };
       totalPago += p.valor || 0;
-      if (p.compraId) pagoPorCompra[p.compraId] = (pagoPorCompra[p.compraId] || 0) + (p.valor || 0);
+      if (p.compraId)
+        pagoPorCompra[p.compraId] =
+          (pagoPorCompra[p.compraId] || 0) + (p.valor || 0);
       pagamentos.push(p);
     });
-    pagamentos.sort((a, b) => _dataParaOrdenacao(b.dataPagamento) - _dataParaOrdenacao(a.dataPagamento));
+    pagamentos.sort(
+      (a, b) =>
+        _dataParaOrdenacao(b.dataPagamento) -
+        _dataParaOrdenacao(a.dataPagamento),
+    );
 
     let saldo = totalComprado - totalPago;
 
     // Calcular juros sobre compras atrasadas + saldo individual de cada compra
     let totalJuros = 0;
-    compras = compras.map(c => {
-      const pagoCompra  = pagoPorCompra[c.id] || 0;
+    compras = compras.map((c) => {
+      const pagoCompra = pagoPorCompra[c.id] || 0;
       const saldoCompra = Math.max(0, (c.valor || 0) - pagoCompra);
-      if (!c.vencimento) return { ...c, juros: 0, valorComJuros: c.valor, pagoCompra, saldoCompra };
+      if (!c.vencimento)
+        return {
+          ...c,
+          juros: 0,
+          valorComJuros: c.valor,
+          pagoCompra,
+          saldoCompra,
+        };
       const venc = c.vencimento.toDate?.() || new Date(c.vencimento);
-      if (venc >= hoje) return { ...c, juros: 0, valorComJuros: c.valor, pagoCompra, saldoCompra };
-      const mesesAtraso = Math.max(0, Math.floor((hoje - venc) / (30.44 * 24 * 3600 * 1000)));
+      if (venc >= hoje)
+        return {
+          ...c,
+          juros: 0,
+          valorComJuros: c.valor,
+          pagoCompra,
+          saldoCompra,
+        };
+      const mesesAtraso = Math.max(
+        0,
+        Math.floor((hoje - venc) / (30.44 * 24 * 3600 * 1000)),
+      );
       const juros = (c.valor || 0) * JUROS_MENSAL * mesesAtraso;
       totalJuros += juros;
-      return { ...c, juros, valorComJuros: (c.valor || 0) + juros, mesesAtraso, pagoCompra, saldoCompra };
+      return {
+        ...c,
+        juros,
+        valorComJuros: (c.valor || 0) + juros,
+        mesesAtraso,
+        pagoCompra,
+        saldoCompra,
+      };
     });
 
     const saldoComJuros = Math.max(0, saldo + totalJuros);
@@ -1103,7 +1613,7 @@ async function abrirPainelCliente(clienteId) {
     // Determinar situação
     let situacao = "Quitado";
     if (saldo > 0) {
-      const temAtrasada = compras.some(c => {
+      const temAtrasada = compras.some((c) => {
         if (!c.vencimento) return false;
         const v = c.vencimento.toDate?.() || new Date(c.vencimento);
         return v < hoje;
@@ -1123,8 +1633,8 @@ async function abrirPainelCliente(clienteId) {
               <h2 class="page-title">${escHtml(cliente.nome)}</h2>
               <p class="page-subtitle">
                 ${cliente.documento ? `${cliente.tipo === "juridica" ? "CNPJ" : "CPF"}: ${escHtml(cliente.documento)} · ` : ""}
-                ${(cliente.telefone || cliente.celular) ? `📱 ${escHtml(cliente.celular || cliente.telefone)}` : ""}
-                ${cliente.cidade ? ` · ${escHtml(cliente.cidade)}${cliente.estado ? "/"+escHtml(cliente.estado) : ""}` : ""}
+                ${cliente.telefone || cliente.celular ? `📱 ${escHtml(cliente.celular || cliente.telefone)}` : ""}
+                ${cliente.cidade ? ` · ${escHtml(cliente.cidade)}${cliente.estado ? "/" + escHtml(cliente.estado) : ""}` : ""}
                 ${cliente.observacoes ? ` · ${escHtml(cliente.observacoes)}` : ""}
               </p>
             </div>
@@ -1169,14 +1679,16 @@ async function abrirPainelCliente(clienteId) {
               <strong class="stat-card__value stat-card__value--sm">${formatarMoeda(totalPago)}</strong>
             </div>
           </div>
-          <div class="stat-card ${saldo > 0 ? 'stat-card--gold' : 'stat-card--green'}">
+          <div class="stat-card ${saldo > 0 ? "stat-card--gold" : "stat-card--green"}">
             <div class="stat-card__icon"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg></div>
             <div class="stat-card__body">
               <span class="stat-card__label">Saldo Devedor</span>
               <strong class="stat-card__value stat-card__value--sm">${formatarMoeda(Math.max(0, saldo))}</strong>
             </div>
           </div>
-          ${totalJuros > 0 ? `
+          ${
+            totalJuros > 0
+              ? `
           <div class="stat-card" style="border-color:#FECACA">
             <div class="stat-card__icon" style="background:#FEE2E2;color:#DC2626"><svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg></div>
             <div class="stat-card__body">
@@ -1190,14 +1702,16 @@ async function abrirPainelCliente(clienteId) {
               <span class="stat-card__label">Total c/ Juros</span>
               <strong class="stat-card__value stat-card__value--sm" style="color:#DC2626">${formatarMoeda(saldoComJuros)}</strong>
             </div>
-          </div>` : ""}
+          </div>`
+              : ""
+          }
         </div>
 
         <!-- Situação badge -->
         <div style="margin-bottom:var(--space-6);display:flex;align-items:center;gap:12px">
           <span style="font-size:var(--text-sm);color:var(--gray-500);font-weight:500">Situação atual:</span>
           ${badgeSituacao(situacao)}
-          ${totalJuros > 0 ? `<span style="font-size:var(--text-xs);color:#DC2626;font-weight:500">· Juros de 2% a.m. aplicados sobre ${compras.filter(c=>c.mesesAtraso>0).length} compra(s) em atraso</span>` : ""}
+          ${totalJuros > 0 ? `<span style="font-size:var(--text-xs);color:#DC2626;font-weight:500">· Juros de 2% a.m. aplicados sobre ${compras.filter((c) => c.mesesAtraso > 0).length} compra(s) em atraso</span>` : ""}
         </div>
 
         <!-- Histórico de Compras -->
@@ -1233,13 +1747,21 @@ async function abrirPainelCliente(clienteId) {
                 </tr>
               </thead>
               <tbody>
-                ${compras.length === 0
-                  ? `<tr><td colspan="10" class="empty-cell">Nenhuma compra registrada.</td></tr>`
-                  : compras.map(c => {
-                    const venc = c.vencimento ? (c.vencimento.toDate?.() || new Date(c.vencimento)) : null;
-                    const atrasada = venc && venc < hoje;
-                    const statusCompra = atrasada ? "Atrasado" : (venc ? "Pendente" : "—");
-                    return `
+                ${
+                  compras.length === 0
+                    ? `<tr><td colspan="10" class="empty-cell">Nenhuma compra registrada.</td></tr>`
+                    : compras
+                        .map((c) => {
+                          const venc = c.vencimento
+                            ? c.vencimento.toDate?.() || new Date(c.vencimento)
+                            : null;
+                          const atrasada = venc && venc < hoje;
+                          const statusCompra = atrasada
+                            ? "Atrasado"
+                            : venc
+                              ? "Pendente"
+                              : "—";
+                          return `
                       <tr>
                         <td data-label="Data da Compra">${formatarDataLocal(c.dataCompra)}${c.parcelaTotal ? `<br><span style="display:inline-block;margin-top:2px;padding:1px 8px;border-radius:9999px;font-size:0.7rem;font-weight:600;background:var(--blue-050);color:var(--blue-600)">Parcela ${c.parcelaNumero}/${c.parcelaTotal}</span>` : ""}</td>
                         <td data-label="Valor">${formatarMoeda(c.valor)}</td>
@@ -1248,7 +1770,7 @@ async function abrirPainelCliente(clienteId) {
                         <td data-label="Total c/ Juros">${c.juros > 0 ? `<strong style="color:#DC2626">${formatarMoeda(c.valorComJuros)}</strong>` : formatarMoeda(c.valor)}</td>
                         <td data-label="Pago">${c.pagoCompra > 0 ? `<span style="color:var(--color-success)">${formatarMoeda(c.pagoCompra)}</span>` : "—"}</td>
                         <td data-label="Saldo">${c.saldoCompra > 0 ? `<strong style="color:var(--color-danger)">${formatarMoeda(c.saldoCompra)}</strong>` : `<span style="color:var(--color-success)">Quitado</span>`}</td>
-                        <td data-label="Status">${c.juros > 0 ? badgeSituacao("Atrasado") : (venc ? badgeSituacao("Pendente") : "—")}</td>
+                        <td data-label="Status">${c.juros > 0 ? badgeSituacao("Atrasado") : venc ? badgeSituacao("Pendente") : "—"}</td>
                         <td data-label="Obs." style="max-width:140px;white-space:normal;font-size:var(--text-xs);color:var(--gray-500)">${escHtml(c.observacoes || "")}${_htmlAnexos(c.anexos)}</td>
                         <td class="col-center" data-label="Ações">
                           <button class="btn-table-action" data-action="ver-comprovante-compra" data-id="${c.id}" title="Ver comprovante">
@@ -1265,7 +1787,9 @@ async function abrirPainelCliente(clienteId) {
                           </button>
                         </td>
                       </tr>`;
-                  }).join("")}
+                        })
+                        .join("")
+                }
               </tbody>
             </table>
           </div>
@@ -1300,11 +1824,15 @@ async function abrirPainelCliente(clienteId) {
                 </tr>
               </thead>
               <tbody>
-                ${pagamentos.length === 0
-                  ? `<tr><td colspan="6" class="empty-cell">Nenhum pagamento registrado.</td></tr>`
-                  : pagamentos.map(p => {
-                    const compraRel = p.compraId ? compras.find(c => c.id === p.compraId) : null;
-                    return `
+                ${
+                  pagamentos.length === 0
+                    ? `<tr><td colspan="6" class="empty-cell">Nenhum pagamento registrado.</td></tr>`
+                    : pagamentos
+                        .map((p) => {
+                          const compraRel = p.compraId
+                            ? compras.find((c) => c.id === p.compraId)
+                            : null;
+                          return `
                     <tr>
                       <td data-label="Data do Pagamento">${formatarDataLocal(p.dataPagamento)}</td>
                       <td data-label="Valor Pago"><strong style="color:var(--color-success)">${formatarMoeda(p.valor)}</strong></td>
@@ -1323,14 +1851,15 @@ async function abrirPainelCliente(clienteId) {
                         </button>
                       </td>
                     </tr>`;
-                  }).join("")}
+                        })
+                        .join("")
+                }
               </tbody>
             </table>
           </div>
         </div>
       </div>
     `;
-
   } catch (err) {
     console.error("Erro ao carregar detalhes do cliente:", err);
     painel.innerHTML = `<div class="empty-cell">Erro ao carregar dados do cliente.</div>`;
@@ -1339,13 +1868,39 @@ async function abrirPainelCliente(clienteId) {
 
 // ── Modais ───────────────────────────────────────────────────
 const ESTADOS_BR = [
-  "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
-  "PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
 ];
 
 function _mascararCpf(valor) {
   let v = valor.replace(/\D/g, "").substring(0, 11);
-  if (v.length > 9)      v = v.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2})$/, "$1.$2.$3-$4");
+  if (v.length > 9)
+    v = v.replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2})$/, "$1.$2.$3-$4");
   else if (v.length > 6) v = v.replace(/^(\d{3})(\d{3})(\d{0,3})$/, "$1.$2.$3");
   else if (v.length > 3) v = v.replace(/^(\d{3})(\d{0,3})$/, "$1.$2");
   return v;
@@ -1353,8 +1908,10 @@ function _mascararCpf(valor) {
 
 function _mascararCnpj(valor) {
   let v = valor.replace(/\D/g, "").substring(0, 14);
-  if (v.length > 12)     v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, "$1.$2.$3/$4-$5");
-  else if (v.length > 8) v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{0,4})$/, "$1.$2.$3/$4");
+  if (v.length > 12)
+    v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})$/, "$1.$2.$3/$4-$5");
+  else if (v.length > 8)
+    v = v.replace(/^(\d{2})(\d{3})(\d{3})(\d{0,4})$/, "$1.$2.$3/$4");
   else if (v.length > 5) v = v.replace(/^(\d{2})(\d{3})(\d{0,3})$/, "$1.$2.$3");
   else if (v.length > 2) v = v.replace(/^(\d{2})(\d{0,3})$/, "$1.$2");
   return v;
@@ -1373,10 +1930,14 @@ async function _buscarEnderecoPorCep(e) {
     const resp = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
     const data = await resp.json();
     if (data.erro) return;
-    if (document.getElementById("mPromEndereco")) document.getElementById("mPromEndereco").value = data.logradouro || "";
-    if (document.getElementById("mPromBairro"))   document.getElementById("mPromBairro").value   = data.bairro || "";
-    if (document.getElementById("mPromCidade"))   document.getElementById("mPromCidade").value   = data.localidade || "";
-    if (document.getElementById("mPromEstado"))   document.getElementById("mPromEstado").value   = data.uf || "";
+    if (document.getElementById("mPromEndereco"))
+      document.getElementById("mPromEndereco").value = data.logradouro || "";
+    if (document.getElementById("mPromBairro"))
+      document.getElementById("mPromBairro").value = data.bairro || "";
+    if (document.getElementById("mPromCidade"))
+      document.getElementById("mPromCidade").value = data.localidade || "";
+    if (document.getElementById("mPromEstado"))
+      document.getElementById("mPromEstado").value = data.uf || "";
     document.getElementById("mPromNumero")?.focus();
   } catch (err) {
     console.error("Erro ao buscar CEP:", err);
@@ -1385,7 +1946,9 @@ async function _buscarEnderecoPorCep(e) {
 
 function abrirModalNovoCliente() {
   const tipo = "fisica";
-  const optionsEstado = ESTADOS_BR.map(uf => `<option value="${uf}">${uf}</option>`).join("");
+  const optionsEstado = ESTADOS_BR.map(
+    (uf) => `<option value="${uf}">${uf}</option>`,
+  ).join("");
 
   const body = `
     <div class="cli-tipo-toggle" role="tablist">
@@ -1498,13 +2061,32 @@ function abrirModalNovoCliente() {
 
   abrirModal("Novo Cliente", body, footer, { tamanho: "lg" });
 
-  document.getElementById("btnPromTipoFisica").onclick = () => _alternarTipoClienteProm("fisica");
-  document.getElementById("btnPromTipoJuridica").onclick = () => _alternarTipoClienteProm("juridica");
+  document.getElementById("btnPromTipoFisica").onclick = () =>
+    _alternarTipoClienteProm("fisica");
+  document.getElementById("btnPromTipoJuridica").onclick = () =>
+    _alternarTipoClienteProm("juridica");
 
-  document.getElementById("mPromCpf")?.addEventListener("input", (e) => e.target.value = _mascararCpf(e.target.value));
-  document.getElementById("mPromCnpj")?.addEventListener("input", (e) => e.target.value = _mascararCnpj(e.target.value));
-  document.getElementById("mPromCep")?.addEventListener("input", (e) => e.target.value = _mascararCep(e.target.value));
-  document.getElementById("mPromCep")?.addEventListener("blur", _buscarEnderecoPorCep);
+  document
+    .getElementById("mPromCpf")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = _mascararCpf(e.target.value)),
+    );
+  document
+    .getElementById("mPromCnpj")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = _mascararCnpj(e.target.value)),
+    );
+  document
+    .getElementById("mPromCep")
+    ?.addEventListener(
+      "input",
+      (e) => (e.target.value = _mascararCep(e.target.value)),
+    );
+  document
+    .getElementById("mPromCep")
+    ?.addEventListener("blur", _buscarEnderecoPorCep);
 
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
   document.getElementById("btnSalvarNovoCliente").onclick = salvarNovoCliente;
@@ -1513,48 +2095,70 @@ function abrirModalNovoCliente() {
 
 function _alternarTipoClienteProm(tipo) {
   document.getElementById("mPromTipo").value = tipo;
-  document.getElementById("btnPromTipoFisica").classList.toggle("cli-tipo-btn--active", tipo === "fisica");
-  document.getElementById("btnPromTipoJuridica").classList.toggle("cli-tipo-btn--active", tipo === "juridica");
-  document.getElementById("mPromBlocoFisica").style.display   = tipo === "fisica"   ? "grid" : "none";
-  document.getElementById("mPromBlocoJuridica").style.display = tipo === "juridica" ? "grid" : "none";
-  document.getElementById("lblPromApelido").textContent = tipo === "juridica" ? "Nome Fantasia" : "Apelido";
-  document.getElementById("lblPromNome").textContent = `Nome ${tipo === "juridica" ? "/ Razão Social" : "completo"} *`;
+  document
+    .getElementById("btnPromTipoFisica")
+    .classList.toggle("cli-tipo-btn--active", tipo === "fisica");
+  document
+    .getElementById("btnPromTipoJuridica")
+    .classList.toggle("cli-tipo-btn--active", tipo === "juridica");
+  document.getElementById("mPromBlocoFisica").style.display =
+    tipo === "fisica" ? "grid" : "none";
+  document.getElementById("mPromBlocoJuridica").style.display =
+    tipo === "juridica" ? "grid" : "none";
+  document.getElementById("lblPromApelido").textContent =
+    tipo === "juridica" ? "Nome Fantasia" : "Apelido";
+  document.getElementById("lblPromNome").textContent =
+    `Nome ${tipo === "juridica" ? "/ Razão Social" : "completo"} *`;
 }
 
 async function salvarNovoCliente() {
   const tipo = document.getElementById("mPromTipo").value;
   const nome = document.getElementById("mPromNome").value.trim();
-  if (!nome) { window.mostrarToast?.("Informe o nome do cliente.", "error"); return; }
+  if (!nome) {
+    window.mostrarToast?.("Informe o nome do cliente.", "error");
+    return;
+  }
 
-  const documento = tipo === "fisica"
-    ? document.getElementById("mPromCpf").value.trim()
-    : document.getElementById("mPromCnpj").value.trim();
+  const documento =
+    tipo === "fisica"
+      ? document.getElementById("mPromCpf").value.trim()
+      : document.getElementById("mPromCnpj").value.trim();
 
   const btn = document.getElementById("btnSalvarNovoCliente");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     await addDoc(collection(db, COL_CLIENTES), {
       tipo,
       nome,
       documento,
-      apelido:           document.getElementById("mPromApelido").value.trim(),
-      rg:                tipo === "fisica"   ? document.getElementById("mPromRg").value.trim()   : "",
-      nascimento:        tipo === "fisica"   ? document.getElementById("mPromNascimento").value    : "",
-      inscricaoEstadual: tipo === "juridica" ? document.getElementById("mPromIe").value.trim()     : "",
-      email:             document.getElementById("mPromEmail").value.trim(),
-      telefone:          document.getElementById("mPromTelefone").value.trim(),
-      celular:           document.getElementById("mPromCelular").value.trim(),
-      cep:               document.getElementById("mPromCep").value.trim(),
-      endereco:          document.getElementById("mPromEndereco").value.trim(),
-      numero:            document.getElementById("mPromNumero").value.trim(),
-      complemento:       document.getElementById("mPromComplemento").value.trim(),
-      bairro:            document.getElementById("mPromBairro").value.trim(),
-      cidade:            document.getElementById("mPromCidade").value.trim(),
-      estado:            document.getElementById("mPromEstado").value,
-      observacoes:       document.getElementById("mPromObs").value.trim(),
-      ativo:             document.getElementById("mPromAtivo").checked,
-      criadoEm:          serverTimestamp()
+      apelido: document.getElementById("mPromApelido").value.trim(),
+      rg:
+        tipo === "fisica"
+          ? document.getElementById("mPromRg").value.trim()
+          : "",
+      nascimento:
+        tipo === "fisica"
+          ? document.getElementById("mPromNascimento").value
+          : "",
+      inscricaoEstadual:
+        tipo === "juridica"
+          ? document.getElementById("mPromIe").value.trim()
+          : "",
+      email: document.getElementById("mPromEmail").value.trim(),
+      telefone: document.getElementById("mPromTelefone").value.trim(),
+      celular: document.getElementById("mPromCelular").value.trim(),
+      cep: document.getElementById("mPromCep").value.trim(),
+      endereco: document.getElementById("mPromEndereco").value.trim(),
+      numero: document.getElementById("mPromNumero").value.trim(),
+      complemento: document.getElementById("mPromComplemento").value.trim(),
+      bairro: document.getElementById("mPromBairro").value.trim(),
+      cidade: document.getElementById("mPromCidade").value.trim(),
+      estado: document.getElementById("mPromEstado").value,
+      observacoes: document.getElementById("mPromObs").value.trim(),
+      ativo: document.getElementById("mPromAtivo").checked,
+      criadoEm: serverTimestamp(),
     });
     fecharModal();
     window.mostrarToast?.("Cliente cadastrado com sucesso!", "success");
@@ -1563,7 +2167,8 @@ async function salvarNovoCliente() {
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar cliente.", "error");
-    btn.disabled = false; btn.textContent = "Salvar Cliente";
+    btn.disabled = false;
+    btn.textContent = "Salvar Cliente";
   }
 }
 
@@ -1602,7 +2207,11 @@ function linhaCompraHtml(hojeStr, vencStr) {
 function abrirModalNovaCompra(clienteId) {
   if (!clienteId) return;
   const hoje = new Date();
-  const vencPadrao = new Date(hoje.getFullYear(), hoje.getMonth() + 1, hoje.getDate());
+  const vencPadrao = new Date(
+    hoje.getFullYear(),
+    hoje.getMonth() + 1,
+    hoje.getDate(),
+  );
   const vencStr = vencPadrao.toISOString().split("T")[0];
   const hojeStr = hoje.toISOString().split("T")[0];
 
@@ -1627,7 +2236,10 @@ function abrirModalNovaCompra(clienteId) {
   const container = document.getElementById("comprasRowsContainer");
 
   document.getElementById("btnAddCompraRow").onclick = () => {
-    container.insertAdjacentHTML("beforeend", linhaCompraHtml(hojeStr, vencStr));
+    container.insertAdjacentHTML(
+      "beforeend",
+      linhaCompraHtml(hojeStr, vencStr),
+    );
     _aplicarMascaraData(container);
   };
 
@@ -1638,17 +2250,24 @@ function abrirModalNovaCompra(clienteId) {
     if (rows.length > 1) {
       btn.closest(".compra-row").remove();
     } else {
-      rows[0].querySelectorAll("input").forEach(i => { if (i.type === "number" && i.classList.contains("compra-parcelas")) i.value = "1"; else if (i.type !== "date") i.value = ""; });
+      rows[0].querySelectorAll("input").forEach((i) => {
+        if (i.type === "number" && i.classList.contains("compra-parcelas"))
+          i.value = "1";
+        else if (i.type !== "date") i.value = "";
+      });
     }
   });
 
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
-  document.getElementById("btnSalvarNovaCompra").onclick = () => salvarNovaCompra(clienteId);
+  document.getElementById("btnSalvarNovaCompra").onclick = () =>
+    salvarNovaCompra(clienteId);
   container.querySelector(".compra-valor").focus();
 }
 
 async function salvarNovaCompra(clienteId) {
-  const linhas = Array.from(document.querySelectorAll("#comprasRowsContainer .compra-row"));
+  const linhas = Array.from(
+    document.querySelectorAll("#comprasRowsContainer .compra-row"),
+  );
 
   const lancamentos = [];
   for (const linha of linhas) {
@@ -1656,28 +2275,60 @@ async function salvarNovaCompra(clienteId) {
     const dataStr = linha.querySelector(".compra-data").value;
     const vencStr = linha.querySelector(".compra-venc").value;
     const obs = linha.querySelector(".compra-obs").value.trim();
-    const parcelas = Math.max(1, parseInt(linha.querySelector(".compra-parcelas").value, 10) || 1);
+    const parcelas = Math.max(
+      1,
+      parseInt(linha.querySelector(".compra-parcelas").value, 10) || 1,
+    );
     if (!valor && !obs) continue; // linha em branco, ignora
-    if (!valor || valor <= 0) { window.mostrarToast?.("Informe um valor válido em todas as compras preenchidas.", "error"); return; }
-    if (!dataStr) { window.mostrarToast?.("Informe a data em todas as compras preenchidas.", "error"); return; }
-    if (parcelas > 1 && !vencStr) { window.mostrarToast?.("Informe o 1º vencimento para compras parceladas.", "error"); return; }
+    if (!valor || valor <= 0) {
+      window.mostrarToast?.(
+        "Informe um valor válido em todas as compras preenchidas.",
+        "error",
+      );
+      return;
+    }
+    if (!dataStr) {
+      window.mostrarToast?.(
+        "Informe a data em todas as compras preenchidas.",
+        "error",
+      );
+      return;
+    }
+    if (parcelas > 1 && !vencStr) {
+      window.mostrarToast?.(
+        "Informe o 1º vencimento para compras parceladas.",
+        "error",
+      );
+      return;
+    }
     lancamentos.push({ valor, dataStr, vencStr, obs, parcelas });
   }
 
-  if (!lancamentos.length) { window.mostrarToast?.("Adicione ao menos uma compra.", "error"); return; }
+  if (!lancamentos.length) {
+    window.mostrarToast?.("Adicione ao menos uma compra.", "error");
+    return;
+  }
 
   // Expande cada lançamento em N parcelas (docs individuais em prom_compras)
   const compras = [];
-  lancamentos.forEach(l => {
+  lancamentos.forEach((l) => {
     const grupoId = `pg${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const valorParcela = Math.floor((l.valor / l.parcelas) * 100) / 100;
     const somaParcelas = valorParcela * (l.parcelas - 1);
     const vencBase = l.vencStr ? new Date(l.vencStr + "T23:59:59") : null;
 
     for (let i = 0; i < l.parcelas; i++) {
-      const valorAtual = i === l.parcelas - 1 ? Math.round((l.valor - somaParcelas) * 100) / 100 : valorParcela;
-      const vencAtual = vencBase ? new Date(vencBase.getTime() + i * 30 * 24 * 3600 * 1000) : null;
-      const obsAtual = l.parcelas > 1 ? `${l.obs ? l.obs + " — " : ""}Parcela ${i + 1}/${l.parcelas}` : l.obs;
+      const valorAtual =
+        i === l.parcelas - 1
+          ? Math.round((l.valor - somaParcelas) * 100) / 100
+          : valorParcela;
+      const vencAtual = vencBase
+        ? new Date(vencBase.getTime() + i * 30 * 24 * 3600 * 1000)
+        : null;
+      const obsAtual =
+        l.parcelas > 1
+          ? `${l.obs ? l.obs + " — " : ""}Parcela ${i + 1}/${l.parcelas}`
+          : l.obs;
       compras.push({
         valor: valorAtual,
         dataStr: l.dataStr,
@@ -1685,13 +2336,14 @@ async function salvarNovaCompra(clienteId) {
         obs: obsAtual,
         parcelaGrupoId: l.parcelas > 1 ? grupoId : null,
         parcelaNumero: l.parcelas > 1 ? i + 1 : null,
-        parcelaTotal: l.parcelas > 1 ? l.parcelas : null
+        parcelaTotal: l.parcelas > 1 ? l.parcelas : null,
       });
     }
   });
 
   const btn = document.getElementById("btnSalvarNovaCompra");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     const arquivos = document.getElementById("mCompraAnexos")?.files;
@@ -1702,24 +2354,41 @@ async function salvarNovaCompra(clienteId) {
       btn.textContent = "Salvando...";
     }
 
-    const refs = await Promise.all(compras.map(c => addDoc(collection(db, COL_COMPRAS), {
-      clienteId,
-      valor: c.valor,
-      dataCompra:      Timestamp.fromDate(new Date(c.dataStr + "T12:00:00")),
-      vencimento:      c.vencimento ? Timestamp.fromDate(c.vencimento) : null,
-      observacoes:     c.obs,
-      parcelaGrupoId:  c.parcelaGrupoId,
-      parcelaNumero:   c.parcelaNumero,
-      parcelaTotal:    c.parcelaTotal,
-      anexos,
-      criadoEm:        serverTimestamp()
-    })));
-    await Promise.all(refs.map((docRef, idx) => _registrarHistorico(
-      "compra", "criado", clienteId, docRef.id, compras[idx].valor,
-      compras[idx].parcelaTotal ? `Parcela ${compras[idx].parcelaNumero}/${compras[idx].parcelaTotal}` : ""
-    )));
+    const refs = await Promise.all(
+      compras.map((c) =>
+        addDoc(collection(db, COL_COMPRAS), {
+          clienteId,
+          valor: c.valor,
+          dataCompra: Timestamp.fromDate(new Date(c.dataStr + "T12:00:00")),
+          vencimento: c.vencimento ? Timestamp.fromDate(c.vencimento) : null,
+          observacoes: c.obs,
+          parcelaGrupoId: c.parcelaGrupoId,
+          parcelaNumero: c.parcelaNumero,
+          parcelaTotal: c.parcelaTotal,
+          anexos,
+          criadoEm: serverTimestamp(),
+        }),
+      ),
+    );
+    await Promise.all(
+      refs.map((docRef, idx) =>
+        _registrarHistorico(
+          "compra",
+          "criado",
+          clienteId,
+          docRef.id,
+          compras[idx].valor,
+          compras[idx].parcelaTotal
+            ? `Parcela ${compras[idx].parcelaNumero}/${compras[idx].parcelaTotal}`
+            : "",
+        ),
+      ),
+    );
     fecharModal();
-    window.mostrarToast?.(`${compras.length} compra(s) registrada(s) com sucesso!`, "success");
+    window.mostrarToast?.(
+      `${compras.length} compra(s) registrada(s) com sucesso!`,
+      "success",
+    );
     abrirPainelCliente(clienteId);
     atualizarIndicadoresConsultados();
 
@@ -1730,23 +2399,49 @@ async function salvarNovaCompra(clienteId) {
     for (const l of lancamentos) {
       const compraRef = refs[idxDoc];
       idxDoc += l.parcelas;
-      const { modo, win } = await perguntarComprovante("Compra registrada com sucesso! Deseja visualizar ou imprimir o comprovante?");
-      if (modo) await imprimirComprovanteCompra(clienteId, compraRef.id, l.valor, l.dataStr, l.vencStr, l.obs, modo, win);
+      const { modo, win } = await perguntarComprovante(
+        "Compra registrada com sucesso! Deseja visualizar ou imprimir o comprovante?",
+      );
+      if (modo)
+        await imprimirComprovanteCompra(
+          clienteId,
+          compraRef.id,
+          l.valor,
+          l.dataStr,
+          l.vencStr,
+          l.obs,
+          modo,
+          win,
+        );
     }
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao registrar compra(s).", "error");
-    btn.disabled = false; btn.textContent = "Registrar Compra(s)";
+    btn.disabled = false;
+    btn.textContent = "Registrar Compra(s)";
   }
 }
 
 // ── Comprovante de Compra / Venda a Prazo (impressão) ───────────
 // `winExistente`, se informado, já foi aberto de forma síncrona no clique do
 // usuário (necessário para não ser bloqueado como pop-up no mobile).
-async function imprimirComprovanteCompra(clienteId, compraId, valorCompra, dataStr, vencStr, obsCompra, modo = "print", winExistente = null) {
+async function imprimirComprovanteCompra(
+  clienteId,
+  compraId,
+  valorCompra,
+  dataStr,
+  vencStr,
+  obsCompra,
+  modo = "print",
+  winExistente = null,
+) {
   const win = winExistente || window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
@@ -1826,7 +2521,7 @@ async function imprimirComprovanteCompra(clienteId, compraId, valorCompra, dataS
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>
             <span class="rotulo">Data da Venda</span>
-            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span>
+            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path d="M17.707 9.293L10.414 2H4a2 2 0 00-2 2v6.414l7.293 7.293a1 1 0 001.414 0l7-7a1 1 0 000-1.414zM6 6a1 1 0 110 2 1 1 0 010-2z"/></svg>
@@ -1878,31 +2573,46 @@ async function imprimirComprovanteCompra(clienteId, compraId, valorCompra, dataS
   } catch (err) {
     console.error(err);
     win?.close?.();
-    window.mostrarToast?.("Compra salva, mas houve erro ao gerar o comprovante para impressão.", "warning");
+    window.mostrarToast?.(
+      "Compra salva, mas houve erro ao gerar o comprovante para impressão.",
+      "warning",
+    );
   }
 }
-
 
 // Gera o documento com TODO o histórico de pagamentos de um cliente
 // (não um pagamento específico — é a lista completa, pra imprimir ou baixar em PDF).
 async function imprimirHistoricoPagamentosCliente(clienteId, modo = "preview") {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const [clienteSnap, pagamentosSnap] = await Promise.all([
       getDoc(doc(db, COL_CLIENTES, clienteId)),
-      getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(
+          collection(db, COL_PAGAMENTOS),
+          where("clienteId", "==", clienteId),
+        ),
+      ),
     ]);
     const cliente = clienteSnap.data();
     const origem = window.location.origin;
     const agora = new Date();
 
     let pagamentos = [];
-    pagamentosSnap.forEach(d => pagamentos.push({ id: d.id, ...d.data() }));
-    pagamentos.sort((a, b) => _dataParaOrdenacao(b.dataPagamento) - _dataParaOrdenacao(a.dataPagamento));
+    pagamentosSnap.forEach((d) => pagamentos.push({ id: d.id, ...d.data() }));
+    pagamentos.sort(
+      (a, b) =>
+        _dataParaOrdenacao(b.dataPagamento) -
+        _dataParaOrdenacao(a.dataPagamento),
+    );
     const totalRecebido = pagamentos.reduce((s, p) => s + (p.valor || 0), 0);
 
     win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
@@ -1977,7 +2687,7 @@ async function imprimirHistoricoPagamentosCliente(clienteId, modo = "preview") {
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>
             <span class="rotulo">Data e Hora</span>
-            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span>
+            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
@@ -2001,15 +2711,21 @@ async function imprimirHistoricoPagamentosCliente(clienteId, modo = "preview") {
         <table>
           <thead><tr><th>Data do Pagamento</th><th>Nº Pagamento</th><th>Forma de Pagamento</th><th>Valor Pago (R$)</th></tr></thead>
           <tbody>
-            ${pagamentos.map(p => {
-              const dt = p.dataPagamento?.toDate?.() || new Date(p.dataPagamento);
-              return `<tr>
-                <td>${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</td>
+            ${
+              pagamentos
+                .map((p) => {
+                  const dt =
+                    p.dataPagamento?.toDate?.() || new Date(p.dataPagamento);
+                  return `<tr>
+                <td>${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td>
                 <td>PGT-${p.id.slice(-6).toUpperCase()}</td>
                 <td>${escHtml(p.forma || "—")}</td>
                 <td style="color:#059669;font-weight:700">${formatarMoeda(p.valor).replace("R$", "").trim()}</td>
               </tr>`;
-            }).join("") || `<tr><td colspan="4" style="text-align:center;color:#94A3B8">Nenhum pagamento registrado.</td></tr>`}
+                })
+                .join("") ||
+              `<tr><td colspan="4" style="text-align:center;color:#94A3B8">Nenhum pagamento registrado.</td></tr>`
+            }
           </tbody>
         </table>
       </div>
@@ -2047,21 +2763,30 @@ async function imprimirHistoricoPagamentosCliente(clienteId, modo = "preview") {
 async function imprimirHistoricoComprasCliente(clienteId, modo = "preview") {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const [clienteSnap, comprasSnap] = await Promise.all([
       getDoc(doc(db, COL_CLIENTES, clienteId)),
-      getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+      ),
     ]);
     const cliente = clienteSnap.data();
     const origem = window.location.origin;
     const agora = new Date();
 
     let compras = [];
-    comprasSnap.forEach(d => compras.push({ id: d.id, ...d.data() }));
-    compras.sort((a, b) => _dataParaOrdenacao(b.dataCompra) - _dataParaOrdenacao(a.dataCompra));
+    comprasSnap.forEach((d) => compras.push({ id: d.id, ...d.data() }));
+    compras.sort(
+      (a, b) =>
+        _dataParaOrdenacao(b.dataCompra) - _dataParaOrdenacao(a.dataCompra),
+    );
     const totalComprado = compras.reduce((s, c) => s + (c.valor || 0), 0);
 
     win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
@@ -2136,7 +2861,7 @@ async function imprimirHistoricoComprasCliente(clienteId, modo = "preview") {
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>
             <span class="rotulo">Data e Hora</span>
-            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span>
+            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
@@ -2160,16 +2885,23 @@ async function imprimirHistoricoComprasCliente(clienteId, modo = "preview") {
         <table>
           <thead><tr><th>Data da Compra</th><th>Nº Compra</th><th>Vencimento</th><th>Valor (R$)</th></tr></thead>
           <tbody>
-            ${compras.map(c => {
-              const dt = c.dataCompra?.toDate?.() || new Date(c.dataCompra);
-              const venc = c.vencimento?.toDate?.() || (c.vencimento ? new Date(c.vencimento) : null);
-              return `<tr>
-                <td>${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</td>
+            ${
+              compras
+                .map((c) => {
+                  const dt = c.dataCompra?.toDate?.() || new Date(c.dataCompra);
+                  const venc =
+                    c.vencimento?.toDate?.() ||
+                    (c.vencimento ? new Date(c.vencimento) : null);
+                  return `<tr>
+                <td>${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</td>
                 <td>COMPRA-${c.id.slice(-6).toUpperCase()}</td>
                 <td>${venc ? venc.toLocaleDateString("pt-BR") : "—"}</td>
                 <td style="color:#DC2626;font-weight:700">${formatarMoeda(c.valor).replace("R$", "").trim()}</td>
               </tr>`;
-            }).join("") || `<tr><td colspan="4" style="text-align:center;color:#94A3B8">Nenhuma compra registrada.</td></tr>`}
+                })
+                .join("") ||
+              `<tr><td colspan="4" style="text-align:center;color:#94A3B8">Nenhuma compra registrada.</td></tr>`
+            }
           </tbody>
         </table>
       </div>
@@ -2226,16 +2958,33 @@ function _dataParaOrdenacao(ts) {
 async function reabrirComprovanteCompra(clienteId, compraId, modo) {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const snap = await getDoc(doc(db, COL_COMPRAS, compraId));
-    if (!snap.exists()) { win.close(); window.mostrarToast?.("Compra não encontrada.", "error"); return; }
+    if (!snap.exists()) {
+      win.close();
+      window.mostrarToast?.("Compra não encontrada.", "error");
+      return;
+    }
     const c = snap.data();
     const dataStr = _timestampParaDataStr(c.dataCompra);
     const vencStr = c.vencimento ? _timestampParaDataStr(c.vencimento) : "";
-    await imprimirComprovanteCompra(clienteId, compraId, c.valor, dataStr, vencStr, c.observacoes || "", modo, win);
+    await imprimirComprovanteCompra(
+      clienteId,
+      compraId,
+      c.valor,
+      dataStr,
+      vencStr,
+      c.observacoes || "",
+      modo,
+      win,
+    );
   } catch (err) {
     console.error(err);
     win?.close?.();
@@ -2247,14 +2996,30 @@ async function reabrirComprovanteCompra(clienteId, compraId, modo) {
 async function reabrirComprovantePagamento(clienteId, pagamentoId, modo) {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const snap = await getDoc(doc(db, COL_PAGAMENTOS, pagamentoId));
-    if (!snap.exists()) { win.close(); window.mostrarToast?.("Pagamento não encontrado.", "error"); return; }
+    if (!snap.exists()) {
+      win.close();
+      window.mostrarToast?.("Pagamento não encontrado.", "error");
+      return;
+    }
     const p = snap.data();
-    await imprimirComprovantePagamento(clienteId, pagamentoId, p.valor, p.forma || "", p.observacoes || "", modo, win);
+    await imprimirComprovantePagamento(
+      clienteId,
+      pagamentoId,
+      p.valor,
+      p.forma || "",
+      p.observacoes || "",
+      modo,
+      win,
+    );
   } catch (err) {
     console.error(err);
     win?.close?.();
@@ -2277,32 +3042,54 @@ async function abrirModalNovoPagamento(clienteId) {
   let saldoDevedorTotal = 0;
   try {
     const [comprasSnap, pagamentosSnap] = await Promise.all([
-      getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId))),
-      getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+      ),
+      getDocs(
+        query(
+          collection(db, COL_PAGAMENTOS),
+          where("clienteId", "==", clienteId),
+        ),
+      ),
     ]);
 
     let totalComprado = 0;
-    comprasSnap.forEach(d => { totalComprado += d.data().valor || 0; });
+    comprasSnap.forEach((d) => {
+      totalComprado += d.data().valor || 0;
+    });
     let totalPago = 0;
-    pagamentosSnap.forEach(d => { totalPago += d.data().valor || 0; });
-    saldoDevedorTotal = Math.max(0, Math.round((totalComprado - totalPago) * 100) / 100);
+    pagamentosSnap.forEach((d) => {
+      totalPago += d.data().valor || 0;
+    });
+    saldoDevedorTotal = Math.max(
+      0,
+      Math.round((totalComprado - totalPago) * 100) / 100,
+    );
 
     const pagoPorCompra = {};
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = d.data();
-      if (p.compraId) pagoPorCompra[p.compraId] = (pagoPorCompra[p.compraId] || 0) + (p.valor || 0);
+      if (p.compraId)
+        pagoPorCompra[p.compraId] =
+          (pagoPorCompra[p.compraId] || 0) + (p.valor || 0);
     });
 
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = { id: d.id, ...d.data() };
       const pago = pagoPorCompra[c.id] || 0;
       const saldo = Math.round(((c.valor || 0) - pago) * 100) / 100;
       if (saldo > 0.004) comprasAbertas.push({ ...c, pago, saldo });
     });
-    comprasAbertas.sort((a, b) => _dataParaOrdenacao(a.dataCompra) - _dataParaOrdenacao(b.dataCompra));
+    comprasAbertas.sort(
+      (a, b) =>
+        _dataParaOrdenacao(a.dataCompra) - _dataParaOrdenacao(b.dataCompra),
+    );
   } catch (err) {
     console.error("Erro ao buscar compras em aberto:", err);
-    window.mostrarToast?.("Erro ao carregar o saldo devedor do cliente. Tente novamente.", "error");
+    window.mostrarToast?.(
+      "Erro ao carregar o saldo devedor do cliente. Tente novamente.",
+      "error",
+    );
   }
 
   const novoBody = `
@@ -2334,9 +3121,11 @@ async function abrirModalNovoPagamento(clienteId) {
       <div>
         <label class="field-label">Valor do Pagamento (R$) *</label>
         <input type="number" id="mPagValorGeral" class="field-input--plain" placeholder="0,00" min="0.01" step="0.01" max="${saldoDevedorTotal}" ${saldoDevedorTotal <= 0 ? "disabled" : ""} autocomplete="off" />
-        ${saldoDevedorTotal > 0
-          ? `<p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Saldo devedor do cliente: <strong>${formatarMoeda(saldoDevedorTotal)}</strong>${comprasAbertas.length > 0 ? " · o valor é abatido automaticamente nas compras em aberto, da mais antiga pra mais nova; se sobrar, vira crédito geral" : ""}</p>`
-          : `<p style="font-size:var(--text-xs);color:var(--color-danger);margin-top:4px">Este cliente não possui saldo devedor. Não é possível registrar um pagamento.</p>`}
+        ${
+          saldoDevedorTotal > 0
+            ? `<p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">Saldo devedor do cliente: <strong>${formatarMoeda(saldoDevedorTotal)}</strong>${comprasAbertas.length > 0 ? " · o valor é abatido automaticamente nas compras em aberto, da mais antiga pra mais nova; se sobrar, vira crédito geral" : ""}</p>`
+            : `<p style="font-size:var(--text-xs);color:var(--color-danger);margin-top:4px">Este cliente não possui saldo devedor. Não é possível registrar um pagamento.</p>`
+        }
       </div>
     </div>`;
 
@@ -2349,22 +3138,38 @@ async function abrirModalNovoPagamento(clienteId) {
     document.getElementById("btnCancelarModalProm").onclick = fecharModal;
   }
 
-  document.getElementById("btnSalvarNovoPagamento").onclick = () => salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal);
+  document.getElementById("btnSalvarNovoPagamento").onclick = () =>
+    salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal);
   document.getElementById("mPagData")?.focus();
 }
 
-async function salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal = 0) {
+async function salvarNovoPagamento(
+  clienteId,
+  comprasAbertas,
+  saldoDevedorTotal = 0,
+) {
   const dataStr = document.getElementById("mPagData").value;
-  const forma   = document.getElementById("mPagForma").value;
-  const obs     = document.getElementById("mPagObs").value.trim();
+  const forma = document.getElementById("mPagForma").value;
+  const obs = document.getElementById("mPagObs").value.trim();
 
-  if (!dataStr) { window.mostrarToast?.("Informe a data do pagamento.", "error"); return; }
+  if (!dataStr) {
+    window.mostrarToast?.("Informe a data do pagamento.", "error");
+    return;
+  }
 
   const lancamentos = [];
-  const valorTotal = parseFloat(document.getElementById("mPagValorGeral")?.value);
-  if (!valorTotal || valorTotal <= 0) { window.mostrarToast?.("Informe um valor válido.", "error"); return; }
+  const valorTotal = parseFloat(
+    document.getElementById("mPagValorGeral")?.value,
+  );
+  if (!valorTotal || valorTotal <= 0) {
+    window.mostrarToast?.("Informe um valor válido.", "error");
+    return;
+  }
   if (valorTotal > saldoDevedorTotal + 0.01) {
-    window.mostrarToast?.(`O pagamento não pode ser maior que o saldo devedor do cliente (${formatarMoeda(saldoDevedorTotal)}).`, "error");
+    window.mostrarToast?.(
+      `O pagamento não pode ser maior que o saldo devedor do cliente (${formatarMoeda(saldoDevedorTotal)}).`,
+      "error",
+    );
     return;
   }
 
@@ -2373,7 +3178,10 @@ async function salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal 
     for (const c of comprasAbertas) {
       if (restante <= 0.004) break;
       const alocado = Math.round(Math.min(c.saldo, restante) * 100) / 100;
-      if (alocado > 0) { lancamentos.push({ compraId: c.id, valor: alocado }); restante = Math.round((restante - alocado) * 100) / 100; }
+      if (alocado > 0) {
+        lancamentos.push({ compraId: c.id, valor: alocado });
+        restante = Math.round((restante - alocado) * 100) / 100;
+      }
     }
     if (restante > 0.004) lancamentos.push({ compraId: null, valor: restante }); // sobra vira crédito geral
   } else {
@@ -2381,7 +3189,8 @@ async function salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal 
   }
 
   const btn = document.getElementById("btnSalvarNovoPagamento");
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
 
   try {
     const arquivos = document.getElementById("mPagAnexos")?.files;
@@ -2392,46 +3201,92 @@ async function salvarNovoPagamento(clienteId, comprasAbertas, saldoDevedorTotal 
       btn.textContent = "Salvando...";
     }
 
-    const refs = await Promise.all(lancamentos.map(l => addDoc(collection(db, COL_PAGAMENTOS), {
-      clienteId,
-      compraId:      l.compraId || null,
-      valor:         l.valor,
-      dataPagamento: Timestamp.fromDate(new Date(dataStr + "T12:00:00")),
-      forma,
-      observacoes:   obs,
-      anexos,
-      criadoEm:      serverTimestamp()
-    })));
-    await Promise.all(refs.map((docRef, idx) => _registrarHistorico(
-      "pagamento", "criado", clienteId, docRef.id, lancamentos[idx].valor, forma ? `Forma: ${forma}` : ""
-    )));
+    const refs = await Promise.all(
+      lancamentos.map((l) =>
+        addDoc(collection(db, COL_PAGAMENTOS), {
+          clienteId,
+          compraId: l.compraId || null,
+          valor: l.valor,
+          dataPagamento: Timestamp.fromDate(new Date(dataStr + "T12:00:00")),
+          forma,
+          observacoes: obs,
+          anexos,
+          criadoEm: serverTimestamp(),
+        }),
+      ),
+    );
+    await Promise.all(
+      refs.map((docRef, idx) =>
+        _registrarHistorico(
+          "pagamento",
+          "criado",
+          clienteId,
+          docRef.id,
+          lancamentos[idx].valor,
+          forma ? `Forma: ${forma}` : "",
+        ),
+      ),
+    );
     fecharModal();
     window.mostrarToast?.("Pagamento registrado com sucesso!", "success");
     abrirPainelCliente(clienteId);
     atualizarIndicadoresConsultados();
 
     const valorTotalPago = lancamentos.reduce((s, l) => s + l.valor, 0);
-    const { modo, win } = await perguntarComprovante("Pagamento registrado com sucesso! Deseja visualizar ou imprimir o comprovante?");
-    if (modo) await imprimirComprovantePagamento(clienteId, refs[0].id, valorTotalPago, forma, obs, modo, win);
+    const { modo, win } = await perguntarComprovante(
+      "Pagamento registrado com sucesso! Deseja visualizar ou imprimir o comprovante?",
+    );
+    if (modo)
+      await imprimirComprovantePagamento(
+        clienteId,
+        refs[0].id,
+        valorTotalPago,
+        forma,
+        obs,
+        modo,
+        win,
+      );
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao registrar pagamento.", "error");
-    btn.disabled = false; btn.textContent = "Registrar Pagamento";
+    btn.disabled = false;
+    btn.textContent = "Registrar Pagamento";
   }
 }
 
 // ── Comprovante de Pagamento (impressão) ────────────────────────
-async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, forma, obs, modo = "print", winExistente = null, tituloDoc = null, fichaCompleta = false) {
+async function imprimirComprovantePagamento(
+  clienteId,
+  pagamentoId,
+  valorPago,
+  forma,
+  obs,
+  modo = "print",
+  winExistente = null,
+  tituloDoc = null,
+  fichaCompleta = false,
+) {
   const win = winExistente || window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do comprovante. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const [clienteSnap, comprasSnap, pagamentosSnap] = await Promise.all([
       getDoc(doc(db, COL_CLIENTES, clienteId)),
-      getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId))),
-      getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+      ),
+      getDocs(
+        query(
+          collection(db, COL_PAGAMENTOS),
+          where("clienteId", "==", clienteId),
+        ),
+      ),
     ]);
     const cliente = clienteSnap.data();
     const origem = window.location.origin;
@@ -2439,21 +3294,28 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
     // Monta a linha do tempo (compras aumentam o saldo, pagamentos diminuem)
     const linhas = [];
     let totalComprado = 0;
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = d.data();
       totalComprado += c.valor || 0;
       linhas.push({
-        data: c.dataCompra, tipo: "compra", numero: `COMPRA-${d.id.slice(-6).toUpperCase()}`,
-        forma: "Compra (Convênio)", valor: c.valor || 0
+        data: c.dataCompra,
+        tipo: "compra",
+        numero: `COMPRA-${d.id.slice(-6).toUpperCase()}`,
+        forma: "Compra (Convênio)",
+        valor: c.valor || 0,
       });
     });
     let totalPago = 0;
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = { id: d.id, ...d.data() };
       totalPago += p.valor || 0;
       linhas.push({
-        data: p.dataPagamento, tipo: "pagamento", numero: `PGT-${d.id.slice(-6).toUpperCase()}`,
-        forma: p.forma || "—", valor: p.valor || 0, id: d.id
+        data: p.dataPagamento,
+        tipo: "pagamento",
+        numero: `PGT-${d.id.slice(-6).toUpperCase()}`,
+        forma: p.forma || "—",
+        valor: p.valor || 0,
+        id: d.id,
       });
     });
     linhas.sort((a, b) => {
@@ -2466,7 +3328,7 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
     let saldoCorrente = 0;
     let saldoAnterior = 0;
     let saldoRestante = 0;
-    linhas.forEach(l => {
+    linhas.forEach((l) => {
       if (l.tipo === "compra") saldoCorrente += l.valor;
       else saldoCorrente -= l.valor;
       l.saldoApos = saldoCorrente;
@@ -2476,13 +3338,33 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
       }
     });
 
-    const pagamentoAtual = linhas.find(l => l.id === pagamentoId);
-    const numeroPagamento = pagamentoAtual?.numero || (pagamentoId ? `PGT-${pagamentoId.slice(-6).toUpperCase()}` : "—");
+    const pagamentoAtual = linhas.find((l) => l.id === pagamentoId);
+    const numeroPagamento =
+      pagamentoAtual?.numero ||
+      (pagamentoId ? `PGT-${pagamentoId.slice(-6).toUpperCase()}` : "—");
     const agora = new Date();
-    const historicoCompras    = fichaCompleta ? linhas.filter(l => l.tipo === "compra").slice().reverse().slice(0, 10) : [];
-    const historicoPagamentos = fichaCompleta ? linhas.filter(l => l.tipo === "pagamento").slice().reverse().slice(0, 10) : [];
-    const totalComprasHistorico    = historicoCompras.reduce((s, l) => s + l.valor, 0);
-    const totalPagamentosHistorico = historicoPagamentos.reduce((s, l) => s + l.valor, 0);
+    const historicoCompras = fichaCompleta
+      ? linhas
+          .filter((l) => l.tipo === "compra")
+          .slice()
+          .reverse()
+          .slice(0, 10)
+      : [];
+    const historicoPagamentos = fichaCompleta
+      ? linhas
+          .filter((l) => l.tipo === "pagamento")
+          .slice()
+          .reverse()
+          .slice(0, 10)
+      : [];
+    const totalComprasHistorico = historicoCompras.reduce(
+      (s, l) => s + l.valor,
+      0,
+    );
+    const totalPagamentosHistorico = historicoPagamentos.reduce(
+      (s, l) => s + l.valor,
+      0,
+    );
 
     win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
       <meta charset="UTF-8"><title>${escHtml(tituloDoc || `Comprovante de Pagamento — ${cliente.nome}`)}</title>
@@ -2568,7 +3450,7 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>
             <span class="rotulo">Data do Pagamento</span>
-            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span>
+            <span class="valor">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           <div class="item">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
@@ -2588,11 +3470,13 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
         </div>
       </div>
 
-      ${pagamentoId ? `
+      ${
+        pagamentoId
+          ? `
       <div class="resumo">
-        <div class="box"><div class="box-label">Saldo Anterior</div><div class="box-val" style="color:${saldoAnterior>0?'#DC2626':'#059669'}">${formatarMoeda(Math.max(0,saldoAnterior))}</div></div>
+        <div class="box"><div class="box-label">Saldo Anterior</div><div class="box-val" style="color:${saldoAnterior > 0 ? "#DC2626" : "#059669"}">${formatarMoeda(Math.max(0, saldoAnterior))}</div></div>
         <div class="box"><div class="box-label">Valor Pago</div><div class="box-val" style="color:#059669">${formatarMoeda(valorPago)}</div></div>
-        <div class="box"><div class="box-label">Saldo Restante</div><div class="box-val" style="color:${saldoRestante>0?'#DC2626':'#059669'}">${formatarMoeda(Math.max(0,saldoRestante))}</div></div>
+        <div class="box"><div class="box-label">Saldo Restante</div><div class="box-val" style="color:${saldoRestante > 0 ? "#DC2626" : "#059669"}">${formatarMoeda(Math.max(0, saldoRestante))}</div></div>
       </div>
 
       <div class="detalhes">
@@ -2615,40 +3499,60 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
             <div><span class="rotulo">Valor Pago</span><span class="valor" style="color:#059669">${formatarMoeda(valorPago)}</span></div>
           </div>
         </div>
-      </div>` : `
+      </div>`
+          : `
       <div class="resumo">
         <div class="box"><div class="box-label">Total Comprado</div><div class="box-val" style="color:#111">${formatarMoeda(totalComprado)}</div></div>
         <div class="box"><div class="box-label">Total Pago</div><div class="box-val" style="color:#059669">${formatarMoeda(totalPago)}</div></div>
-        <div class="box"><div class="box-label">Saldo Devedor</div><div class="box-val" style="color:${(totalComprado-totalPago)>0?'#DC2626':'#059669'}">${formatarMoeda(Math.max(0,totalComprado-totalPago))}</div></div>
-      </div>`}
+        <div class="box"><div class="box-label">Saldo Devedor</div><div class="box-val" style="color:${totalComprado - totalPago > 0 ? "#DC2626" : "#059669"}">${formatarMoeda(Math.max(0, totalComprado - totalPago))}</div></div>
+      </div>`
+      }
 
-      ${fichaCompleta ? `
+      ${
+        fichaCompleta
+          ? `
       <h3 class="secao">Dados da Compra (Convênio)</h3>
       <table><thead><tr><th>Data da Compra</th><th>Nº Compra</th><th>Fornecedor</th><th>Descrição</th><th>Valor Total</th></tr></thead><tbody>
-        ${historicoCompras.map(l => `<tr>
+        ${
+          historicoCompras
+            .map(
+              (l) => `<tr>
           <td>${formatarDataLocal(l.data)}</td>
           <td>${escHtml(l.numero)}</td>
           <td>Livraria Papelaria Futura LTDA</td>
           <td>${escHtml(l.forma)}</td>
           <td style="color:#DC2626">${formatarMoeda(l.valor)}</td>
-        </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:#94A3B8">Nenhuma compra registrada.</td></tr>`}
+        </tr>`,
+            )
+            .join("") ||
+          `<tr><td colspan="5" style="text-align:center;color:#94A3B8">Nenhuma compra registrada.</td></tr>`
+        }
       </tbody>
-      ${historicoCompras.length ? `<tfoot><tr><td colspan="4" style="font-weight:800;background:#F7F9FC">TOTAL DA COMPRA</td><td style="font-weight:800;background:#F7F9FC;color:#DC2626">${formatarMoeda(totalComprasHistorico)}</td></tr></tfoot>` : ''}
+      ${historicoCompras.length ? `<tfoot><tr><td colspan="4" style="font-weight:800;background:#F7F9FC">TOTAL DA COMPRA</td><td style="font-weight:800;background:#F7F9FC;color:#DC2626">${formatarMoeda(totalComprasHistorico)}</td></tr></tfoot>` : ""}
       </table>
 
       <h3 class="secao">Dados do Pagamento</h3>
       <table><thead><tr><th>Data do Pagamento</th><th>Nº Pagamento</th><th>Forma de Pagamento</th><th>Valor Pago</th><th>Saldo Após Pagamento</th></tr></thead><tbody>
-        ${historicoPagamentos.map(l => `<tr>
+        ${
+          historicoPagamentos
+            .map(
+              (l) => `<tr>
           <td>${formatarDataLocal(l.data)}</td>
           <td>${escHtml(l.numero)}</td>
           <td>${escHtml(l.forma)}</td>
           <td style="color:#059669">${formatarMoeda(l.valor)}</td>
-          <td style="color:${l.saldoApos>0?'#DC2626':'#059669'}">${formatarMoeda(Math.max(0,l.saldoApos))}</td>
-        </tr>`).join('') || `<tr><td colspan="5" style="text-align:center;color:#94A3B8">Nenhum pagamento registrado.</td></tr>`}
+          <td style="color:${l.saldoApos > 0 ? "#DC2626" : "#059669"}">${formatarMoeda(Math.max(0, l.saldoApos))}</td>
+        </tr>`,
+            )
+            .join("") ||
+          `<tr><td colspan="5" style="text-align:center;color:#94A3B8">Nenhum pagamento registrado.</td></tr>`
+        }
       </tbody>
-      ${historicoPagamentos.length ? `<tfoot><tr><td colspan="3" style="font-weight:800;background:#F7F9FC">TOTAL PAGO</td><td colspan="2" style="font-weight:800;background:#F7F9FC;color:#059669">${formatarMoeda(totalPagamentosHistorico)}</td></tr></tfoot>` : ''}
+      ${historicoPagamentos.length ? `<tfoot><tr><td colspan="3" style="font-weight:800;background:#F7F9FC">TOTAL PAGO</td><td colspan="2" style="font-weight:800;background:#F7F9FC;color:#059669">${formatarMoeda(totalPagamentosHistorico)}</td></tr></tfoot>` : ""}
       </table>
-      ` : ''}
+      `
+          : ""
+      }
 
       <div class="info-box">
         <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
@@ -2669,7 +3573,10 @@ async function imprimirComprovantePagamento(clienteId, pagamentoId, valorPago, f
   } catch (err) {
     console.error(err);
     win?.close?.();
-    window.mostrarToast?.("Pagamento salvo, mas houve erro ao gerar o comprovante para impressão.", "warning");
+    window.mostrarToast?.(
+      "Pagamento salvo, mas houve erro ao gerar o comprovante para impressão.",
+      "warning",
+    );
   }
 }
 
@@ -2685,22 +3592,31 @@ function confirmarExcluirCliente(clienteId) {
     <button class="btn-danger" id="btnConfirmarExcluirCliente">Excluir Permanentemente</button>`;
   abrirModal("Excluir Cliente", body, footer);
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
-  document.getElementById("btnConfirmarExcluirCliente").onclick = () => excluirCliente(clienteId);
+  document.getElementById("btnConfirmarExcluirCliente").onclick = () =>
+    excluirCliente(clienteId);
 }
 
 async function excluirCliente(clienteId) {
   const btn = document.getElementById("btnConfirmarExcluirCliente");
-  btn.disabled = true; btn.textContent = "Excluindo...";
+  btn.disabled = true;
+  btn.textContent = "Excluindo...";
   try {
     // Excluir cliente e todos os sub-documentos
     await deleteDoc(doc(db, COL_CLIENTES, clienteId));
     const [compras, pagamentos] = await Promise.all([
-      getDocs(query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId))),
-      getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)))
+      getDocs(
+        query(collection(db, COL_COMPRAS), where("clienteId", "==", clienteId)),
+      ),
+      getDocs(
+        query(
+          collection(db, COL_PAGAMENTOS),
+          where("clienteId", "==", clienteId),
+        ),
+      ),
     ]);
     await Promise.all([
-      ...compras.docs.map(d => deleteDoc(d.ref)),
-      ...pagamentos.docs.map(d => deleteDoc(d.ref))
+      ...compras.docs.map((d) => deleteDoc(d.ref)),
+      ...pagamentos.docs.map((d) => deleteDoc(d.ref)),
     ]);
     fecharModal();
     window.mostrarToast?.("Cliente excluído.", "success");
@@ -2710,14 +3626,18 @@ async function excluirCliente(clienteId) {
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao excluir cliente.", "error");
-    btn.disabled = false; btn.textContent = "Excluir Permanentemente";
+    btn.disabled = false;
+    btn.textContent = "Excluir Permanentemente";
   }
 }
 
 // ── Editar Compra já lançada ─────────────────────────────────
 async function abrirModalEditarCompra(clienteId, compraId) {
   const snap = await getDoc(doc(db, COL_COMPRAS, compraId));
-  if (!snap.exists()) { window.mostrarToast?.("Compra não encontrada.", "error"); return; }
+  if (!snap.exists()) {
+    window.mostrarToast?.("Compra não encontrada.", "error");
+    return;
+  }
   const c = snap.data();
   const dataStr = _timestampParaDataStr(c.dataCompra);
   const vencStr = c.vencimento ? _timestampParaDataStr(c.vencimento) : "";
@@ -2745,40 +3665,70 @@ async function abrirModalEditarCompra(clienteId, compraId) {
     <button class="btn-primary" id="btnSalvarEditCompra">Salvar Alterações</button>`;
   abrirModal("Editar Compra", body, footer);
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
-  document.getElementById("btnSalvarEditCompra").onclick = () => salvarEdicaoCompra(clienteId, compraId, c);
+  document.getElementById("btnSalvarEditCompra").onclick = () =>
+    salvarEdicaoCompra(clienteId, compraId, c);
 }
 
 async function salvarEdicaoCompra(clienteId, compraId, original) {
   const btn = document.getElementById("btnSalvarEditCompra");
-  const novoValor = parseFloat(document.getElementById("mEditCompraValor").value);
+  const novoValor = parseFloat(
+    document.getElementById("mEditCompraValor").value,
+  );
   const novaDataStr = document.getElementById("mEditCompraData").value;
   const novoVencStr = document.getElementById("mEditCompraVenc").value;
   const novaObs = document.getElementById("mEditCompraObs").value.trim();
 
-  if (!novoValor || novoValor <= 0) { window.mostrarToast?.("Informe um valor válido.", "error"); return; }
-  if (!novaDataStr) { window.mostrarToast?.("Informe a data da compra.", "error"); return; }
+  if (!novoValor || novoValor <= 0) {
+    window.mostrarToast?.("Informe um valor válido.", "error");
+    return;
+  }
+  if (!novaDataStr) {
+    window.mostrarToast?.("Informe a data da compra.", "error");
+    return;
+  }
 
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
   try {
     const dadosAtualizados = {
       valor: novoValor,
       dataCompra: Timestamp.fromDate(new Date(novaDataStr + "T12:00:00")),
-      vencimento: novoVencStr ? Timestamp.fromDate(new Date(novoVencStr + "T23:59:59")) : null,
-      observacoes: novaObs
+      vencimento: novoVencStr
+        ? Timestamp.fromDate(new Date(novoVencStr + "T23:59:59"))
+        : null,
+      observacoes: novaObs,
     };
     await updateDoc(doc(db, COL_COMPRAS, compraId), dadosAtualizados);
 
     // Monta um resumo do que mudou, pro histórico de alterações
     const mudancas = [];
-    if (novoValor !== original.valor) mudancas.push(`Valor: ${formatarMoeda(original.valor)} → ${formatarMoeda(novoValor)}`);
+    if (novoValor !== original.valor)
+      mudancas.push(
+        `Valor: ${formatarMoeda(original.valor)} → ${formatarMoeda(novoValor)}`,
+      );
     const dataOriginalStr = _timestampParaDataStr(original.dataCompra);
-    if (novaDataStr !== dataOriginalStr) mudancas.push(`Data: ${formatarDataLocal(original.dataCompra)} → ${new Date(novaDataStr+"T12:00:00").toLocaleDateString("pt-BR")}`);
-    const vencOriginalStr = original.vencimento ? _timestampParaDataStr(original.vencimento) : "";
-    if (novoVencStr !== vencOriginalStr) mudancas.push(`Vencimento: ${vencOriginalStr ? formatarDataLocal(original.vencimento) : "—"} → ${novoVencStr ? new Date(novoVencStr+"T23:59:59").toLocaleDateString("pt-BR") : "—"}`);
-    if (novaObs !== (original.observacoes || "")) mudancas.push(`Observações alteradas`);
+    if (novaDataStr !== dataOriginalStr)
+      mudancas.push(
+        `Data: ${formatarDataLocal(original.dataCompra)} → ${new Date(novaDataStr + "T12:00:00").toLocaleDateString("pt-BR")}`,
+      );
+    const vencOriginalStr = original.vencimento
+      ? _timestampParaDataStr(original.vencimento)
+      : "";
+    if (novoVencStr !== vencOriginalStr)
+      mudancas.push(
+        `Vencimento: ${vencOriginalStr ? formatarDataLocal(original.vencimento) : "—"} → ${novoVencStr ? new Date(novoVencStr + "T23:59:59").toLocaleDateString("pt-BR") : "—"}`,
+      );
+    if (novaObs !== (original.observacoes || ""))
+      mudancas.push(`Observações alteradas`);
 
-    await _registrarHistorico("compra", "editado", clienteId, compraId, novoValor,
-      mudancas.length ? mudancas.join(" · ") : "Sem alterações de valor");
+    await _registrarHistorico(
+      "compra",
+      "editado",
+      clienteId,
+      compraId,
+      novoValor,
+      mudancas.length ? mudancas.join(" · ") : "Sem alterações de valor",
+    );
 
     fecharModal();
     window.mostrarToast?.("Compra atualizada com sucesso!", "success");
@@ -2787,14 +3737,18 @@ async function salvarEdicaoCompra(clienteId, compraId, original) {
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar as alterações.", "error");
-    btn.disabled = false; btn.textContent = "Salvar Alterações";
+    btn.disabled = false;
+    btn.textContent = "Salvar Alterações";
   }
 }
 
 // ── Editar Pagamento já lançado ──────────────────────────────
 async function abrirModalEditarPagamento(clienteId, pagamentoId) {
   const snap = await getDoc(doc(db, COL_PAGAMENTOS, pagamentoId));
-  if (!snap.exists()) { window.mostrarToast?.("Pagamento não encontrado.", "error"); return; }
+  if (!snap.exists()) {
+    window.mostrarToast?.("Pagamento não encontrado.", "error");
+    return;
+  }
   const p = snap.data();
   const dataStr = _timestampParaDataStr(p.dataPagamento);
 
@@ -2810,8 +3764,19 @@ async function abrirModalEditarPagamento(clienteId, pagamentoId) {
     <div class="field">
       <label class="field-label">Forma de Pagamento</label>
       <select id="mEditPagForma" class="field-input--plain">
-        ${["Dinheiro","Pix","Cartão de Débito","Cartão de Crédito","Transferência","Outro"].map(f =>
-          `<option value="${f}" ${p.forma === f ? "selected" : ""}>${f}</option>`).join("")}
+        ${[
+          "Dinheiro",
+          "Pix",
+          "Cartão de Débito",
+          "Cartão de Crédito",
+          "Transferência",
+          "Outro",
+        ]
+          .map(
+            (f) =>
+              `<option value="${f}" ${p.forma === f ? "selected" : ""}>${f}</option>`,
+          )
+          .join("")}
       </select>
     </div>
     <div class="field">
@@ -2824,7 +3789,8 @@ async function abrirModalEditarPagamento(clienteId, pagamentoId) {
     <button class="btn-primary" id="btnSalvarEditPagamento">Salvar Alterações</button>`;
   abrirModal("Editar Pagamento", body, footer);
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
-  document.getElementById("btnSalvarEditPagamento").onclick = () => salvarEdicaoPagamento(clienteId, pagamentoId, p);
+  document.getElementById("btnSalvarEditPagamento").onclick = () =>
+    salvarEdicaoPagamento(clienteId, pagamentoId, p);
 }
 
 async function salvarEdicaoPagamento(clienteId, pagamentoId, original) {
@@ -2834,27 +3800,48 @@ async function salvarEdicaoPagamento(clienteId, pagamentoId, original) {
   const novaForma = document.getElementById("mEditPagForma").value;
   const novaObs = document.getElementById("mEditPagObs").value.trim();
 
-  if (!novoValor || novoValor <= 0) { window.mostrarToast?.("Informe um valor válido.", "error"); return; }
-  if (!novaDataStr) { window.mostrarToast?.("Informe a data do pagamento.", "error"); return; }
+  if (!novoValor || novoValor <= 0) {
+    window.mostrarToast?.("Informe um valor válido.", "error");
+    return;
+  }
+  if (!novaDataStr) {
+    window.mostrarToast?.("Informe a data do pagamento.", "error");
+    return;
+  }
 
-  btn.disabled = true; btn.textContent = "Salvando...";
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
   try {
     await updateDoc(doc(db, COL_PAGAMENTOS, pagamentoId), {
       valor: novoValor,
       dataPagamento: Timestamp.fromDate(new Date(novaDataStr + "T12:00:00")),
       forma: novaForma,
-      observacoes: novaObs
+      observacoes: novaObs,
     });
 
     const mudancas = [];
-    if (novoValor !== original.valor) mudancas.push(`Valor: ${formatarMoeda(original.valor)} → ${formatarMoeda(novoValor)}`);
+    if (novoValor !== original.valor)
+      mudancas.push(
+        `Valor: ${formatarMoeda(original.valor)} → ${formatarMoeda(novoValor)}`,
+      );
     const dataOriginalStr = _timestampParaDataStr(original.dataPagamento);
-    if (novaDataStr !== dataOriginalStr) mudancas.push(`Data: ${formatarDataLocal(original.dataPagamento)} → ${new Date(novaDataStr+"T12:00:00").toLocaleDateString("pt-BR")}`);
-    if (novaForma !== (original.forma || "")) mudancas.push(`Forma: ${original.forma || "—"} → ${novaForma}`);
-    if (novaObs !== (original.observacoes || "")) mudancas.push(`Observações alteradas`);
+    if (novaDataStr !== dataOriginalStr)
+      mudancas.push(
+        `Data: ${formatarDataLocal(original.dataPagamento)} → ${new Date(novaDataStr + "T12:00:00").toLocaleDateString("pt-BR")}`,
+      );
+    if (novaForma !== (original.forma || ""))
+      mudancas.push(`Forma: ${original.forma || "—"} → ${novaForma}`);
+    if (novaObs !== (original.observacoes || ""))
+      mudancas.push(`Observações alteradas`);
 
-    await _registrarHistorico("pagamento", "editado", clienteId, pagamentoId, novoValor,
-      mudancas.length ? mudancas.join(" · ") : "Sem alterações de valor");
+    await _registrarHistorico(
+      "pagamento",
+      "editado",
+      clienteId,
+      pagamentoId,
+      novoValor,
+      mudancas.length ? mudancas.join(" · ") : "Sem alterações de valor",
+    );
 
     fecharModal();
     window.mostrarToast?.("Pagamento atualizado com sucesso!", "success");
@@ -2863,7 +3850,8 @@ async function salvarEdicaoPagamento(clienteId, pagamentoId, original) {
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao salvar as alterações.", "error");
-    btn.disabled = false; btn.textContent = "Salvar Alterações";
+    btn.disabled = false;
+    btn.textContent = "Salvar Alterações";
   }
 }
 
@@ -2874,12 +3862,14 @@ function confirmarExcluirCompra(compraId) {
     <button class="btn-danger" id="btnConfirmarExcluirCompra">Excluir Compra</button>`;
   abrirModal("Excluir Compra", body, footer);
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
-  document.getElementById("btnConfirmarExcluirCompra").onclick = () => excluirCompra(compraId);
+  document.getElementById("btnConfirmarExcluirCompra").onclick = () =>
+    excluirCompra(compraId);
 }
 
 async function excluirCompra(compraId) {
   const btn = document.getElementById("btnConfirmarExcluirCompra");
-  btn.disabled = true; btn.textContent = "Excluindo...";
+  btn.disabled = true;
+  btn.textContent = "Excluindo...";
   try {
     // Precisamos saber o clienteId para reatualizar o painel
     const snap = await getDoc(doc(db, COL_COMPRAS, compraId));
@@ -2887,8 +3877,16 @@ async function excluirCompra(compraId) {
     const clienteId = dados?.clienteId;
     await deleteDoc(doc(db, COL_COMPRAS, compraId));
     if (clienteId) {
-      await _registrarHistorico("compra", "excluido", clienteId, compraId, dados?.valor,
-        dados?.parcelaTotal ? `Parcela ${dados.parcelaNumero}/${dados.parcelaTotal}` : "");
+      await _registrarHistorico(
+        "compra",
+        "excluido",
+        clienteId,
+        compraId,
+        dados?.valor,
+        dados?.parcelaTotal
+          ? `Parcela ${dados.parcelaNumero}/${dados.parcelaTotal}`
+          : "",
+      );
     }
     fecharModal();
     window.mostrarToast?.("Compra excluída.", "success");
@@ -2897,60 +3895,84 @@ async function excluirCompra(compraId) {
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao excluir compra.", "error");
-    btn.disabled = false; btn.textContent = "Excluir Compra";
+    btn.disabled = false;
+    btn.textContent = "Excluir Compra";
   }
 }
 
 // ── Impressão / Exportação ───────────────────────────────────
 async function imprimirCliente(clienteId) {
   try {
-    const pagamentosSnap = await getDocs(query(collection(db, COL_PAGAMENTOS), where("clienteId", "==", clienteId)));
+    const pagamentosSnap = await getDocs(
+      query(
+        collection(db, COL_PAGAMENTOS),
+        where("clienteId", "==", clienteId),
+      ),
+    );
     const pagamentos = [];
-    pagamentosSnap.forEach(d => pagamentos.push({ id: d.id, ...d.data() }));
+    pagamentosSnap.forEach((d) => pagamentos.push({ id: d.id, ...d.data() }));
 
     // Pega o pagamento mais recente, se existir — senão a ficha é gerada mesmo assim,
     // só sem os "Detalhes do Pagamento" (não tem nenhum pagamento pra detalhar).
     let ultimo = null;
     if (pagamentos.length) {
-      pagamentos.sort((a, b) => _dataParaOrdenacao(b.dataPagamento) - _dataParaOrdenacao(a.dataPagamento));
+      pagamentos.sort(
+        (a, b) =>
+          _dataParaOrdenacao(b.dataPagamento) -
+          _dataParaOrdenacao(a.dataPagamento),
+      );
       ultimo = pagamentos[0];
     }
 
-    await imprimirComprovantePagamento(clienteId, ultimo?.id || null, ultimo?.valor || 0, ultimo?.forma || "", ultimo?.observacoes || "", "print", null,
-      "FICHA COMPLETA DO CLIENTE (HISTÓRICO DE COMPRAS E PAGAMENTOS)", true);
+    await imprimirComprovantePagamento(
+      clienteId,
+      ultimo?.id || null,
+      ultimo?.valor || 0,
+      ultimo?.forma || "",
+      ultimo?.observacoes || "",
+      "print",
+      null,
+      "FICHA COMPLETA DO CLIENTE (HISTÓRICO DE COMPRAS E PAGAMENTOS)",
+      true,
+    );
   } catch (err) {
     console.error(err);
     window.mostrarToast?.("Erro ao gerar impressão.", "error");
   }
 }
 
-
 async function imprimirRelatorio() {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const [clientesSnap, comprasSnap, pagamentosSnap] = await Promise.all([
       getDocs(query(collection(db, COL_CLIENTES), orderBy("nome"))),
       getDocs(collection(db, COL_COMPRAS)),
-      getDocs(collection(db, COL_PAGAMENTOS))
+      getDocs(collection(db, COL_PAGAMENTOS)),
     ]);
 
     const comprasPorCliente = {};
     const pagamentosPorCliente = {};
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = d.data();
-      comprasPorCliente[c.clienteId] = (comprasPorCliente[c.clienteId] || 0) + (c.valor || 0);
+      comprasPorCliente[c.clienteId] =
+        (comprasPorCliente[c.clienteId] || 0) + (c.valor || 0);
     });
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = d.data();
-      pagamentosPorCliente[p.clienteId] = (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
+      pagamentosPorCliente[p.clienteId] =
+        (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
     });
 
     const clientes = [];
-    clientesSnap.forEach(d => {
+    clientesSnap.forEach((d) => {
       const data = d.data();
       const totalC = comprasPorCliente[d.id] || 0;
       const totalP = pagamentosPorCliente[d.id] || 0;
@@ -2960,9 +3982,12 @@ async function imprimirRelatorio() {
     const origem = window.location.origin;
     const agora = new Date();
     const idDoc = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const totalC = clientes.reduce((a,c)=>a+c.totalC,0);
-    const totalP = clientes.reduce((a,c)=>a+c.totalP,0);
-    const totalSaldo = Math.max(0, clientes.reduce((a,c)=>a+c.saldo,0));
+    const totalC = clientes.reduce((a, c) => a + c.totalC, 0);
+    const totalP = clientes.reduce((a, c) => a + c.totalP, 0);
+    const totalSaldo = Math.max(
+      0,
+      clientes.reduce((a, c) => a + c.saldo, 0),
+    );
 
     win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
       <meta charset="UTF-8"><title>Relatório de Promissórias</title>
@@ -3019,7 +4044,7 @@ async function imprimirRelatorio() {
         <div class="info-doc">
           <div class="linha">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>
-            <span>${agora.toLocaleDateString("pt-BR")}, ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</span>
+            <span>${agora.toLocaleDateString("pt-BR")}, ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
           <div class="linha">
             <svg class="ico" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm3 1h6v2H7V5zm0 4h6v2H7V9zm0 4h4v2H7v-2z" clip-rule="evenodd"/></svg>
@@ -3033,14 +4058,16 @@ async function imprimirRelatorio() {
       </div>
 
       <h2 class="titulo-relatorio">Papelaria Futura — Relatório de Promissórias</h2>
-      <p class="emitido">Emitido em ${agora.toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'})}</p>
+      <p class="emitido">Emitido em ${agora.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" })}</p>
 
       <table><thead><tr><th>Cliente</th><th>Telefone</th><th>Total Comprado</th><th>Total Pago</th><th>Saldo Devedor</th><th>Situação</th></tr></thead>
       <tbody>
-        ${clientes.map(c=>{
-          const s = c.saldo > 0 ? "Em aberto" : "Quitado";
-          return `<tr><td>${c.nome||''}</td><td>${c.telefone||''}</td><td>${formatarMoeda(c.totalC)}</td><td>${formatarMoeda(c.totalP)}</td><td style="color:${c.saldo>0?'#DC2626':'#059669'};font-weight:600">${formatarMoeda(Math.max(0,c.saldo))}</td><td style="color:${c.saldo>0?'#DC2626':'#059669'}">${s}</td></tr>`;
-        }).join('')}
+        ${clientes
+          .map((c) => {
+            const s = c.saldo > 0 ? "Em aberto" : "Quitado";
+            return `<tr><td>${c.nome || ""}</td><td>${c.telefone || ""}</td><td>${formatarMoeda(c.totalC)}</td><td>${formatarMoeda(c.totalP)}</td><td style="color:${c.saldo > 0 ? "#DC2626" : "#059669"};font-weight:600">${formatarMoeda(Math.max(0, c.saldo))}</td><td style="color:${c.saldo > 0 ? "#DC2626" : "#059669"}">${s}</td></tr>`;
+          })
+          .join("")}
       </tbody>
       <tfoot><tr><td colspan="2">TOTAL</td><td>${formatarMoeda(totalC)}</td><td>${formatarMoeda(totalP)}</td><td>${formatarMoeda(totalSaldo)}</td><td>—</td></tr></tfoot>
       </table>
@@ -3073,31 +4100,36 @@ async function imprimirRelatorio() {
 async function imprimirRelatorioInadimplencia() {
   const win = window.open("", "_blank");
   if (!win) {
-    window.mostrarToast?.("O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.", "error", 6000);
+    window.mostrarToast?.(
+      "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.",
+      "error",
+      6000,
+    );
     return;
   }
   try {
     const [clientesSnap, comprasSnap, pagamentosSnap] = await Promise.all([
       getDocs(query(collection(db, COL_CLIENTES), orderBy("nome"))),
       getDocs(collection(db, COL_COMPRAS)),
-      getDocs(collection(db, COL_PAGAMENTOS))
+      getDocs(collection(db, COL_PAGAMENTOS)),
     ]);
 
     const hoje = new Date();
     const comprasPorCliente = {};
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = d.data();
       if (!comprasPorCliente[c.clienteId]) comprasPorCliente[c.clienteId] = [];
       comprasPorCliente[c.clienteId].push(c);
     });
     const pagamentosPorCliente = {};
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = d.data();
-      pagamentosPorCliente[p.clienteId] = (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
+      pagamentosPorCliente[p.clienteId] =
+        (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
     });
 
     const devedores = [];
-    clientesSnap.forEach(d => {
+    clientesSnap.forEach((d) => {
       const cliente = d.data();
       const compras = comprasPorCliente[d.id] || [];
       const totalComprado = compras.reduce((s, c) => s + (c.valor || 0), 0);
@@ -3107,10 +4139,13 @@ async function imprimirRelatorioInadimplencia() {
 
       // Vencimento mais antigo em aberto (define os dias de atraso)
       let vencimentoMaisAntigo = null;
-      compras.forEach(c => {
+      compras.forEach((c) => {
         if (!c.vencimento) return;
-        const venc = c.vencimento.toDate ? c.vencimento.toDate() : new Date(c.vencimento);
-        if (!vencimentoMaisAntigo || venc < vencimentoMaisAntigo) vencimentoMaisAntigo = venc;
+        const venc = c.vencimento.toDate
+          ? c.vencimento.toDate()
+          : new Date(c.vencimento);
+        if (!vencimentoMaisAntigo || venc < vencimentoMaisAntigo)
+          vencimentoMaisAntigo = venc;
       });
 
       const diasAtraso = vencimentoMaisAntigo
@@ -3125,7 +4160,7 @@ async function imprimirRelatorioInadimplencia() {
         documento: cliente.documento || "",
         saldo,
         vencimentoMaisAntigo,
-        diasAtraso
+        diasAtraso,
       });
     });
 
@@ -3135,7 +4170,9 @@ async function imprimirRelatorioInadimplencia() {
     const origem = window.location.origin;
     const agora = new Date();
 
-    const linhasHTML = devedores.map(d2 => `
+    const linhasHTML = devedores
+      .map(
+        (d2) => `
       <tr>
         <td>${escHtml(d2.nome)}</td>
         <td>${escHtml(d2.telefone || "—")}</td>
@@ -3143,7 +4180,9 @@ async function imprimirRelatorioInadimplencia() {
         <td style="color:#DC2626;font-weight:600">${formatarMoeda(d2.saldo)}</td>
         <td>${d2.vencimentoMaisAntigo.toLocaleDateString("pt-BR")}</td>
         <td style="color:${d2.diasAtraso > 30 ? "#DC2626" : "#B45309"};font-weight:600">${d2.diasAtraso} dia${d2.diasAtraso > 1 ? "s" : ""}</td>
-      </tr>`).join("");
+      </tr>`,
+      )
+      .join("");
 
     win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head>
       <meta charset="UTF-8"><title>Relatório de Inadimplência — Papelaria Futura</title>
@@ -3187,7 +4226,7 @@ async function imprimirRelatorioInadimplencia() {
           </div>
         </div>
         <div class="meta">
-          Gerado em ${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
+          Gerado em ${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
         </div>
       </div>
 
@@ -3229,36 +4268,50 @@ async function exportarRelatorio() {
     const [clientesSnap, comprasSnap, pagamentosSnap] = await Promise.all([
       getDocs(query(collection(db, COL_CLIENTES), orderBy("nome"))),
       getDocs(collection(db, COL_COMPRAS)),
-      getDocs(collection(db, COL_PAGAMENTOS))
+      getDocs(collection(db, COL_PAGAMENTOS)),
     ]);
     const comprasPorCliente = {};
     const pagamentosPorCliente = {};
-    comprasSnap.forEach(d => {
+    comprasSnap.forEach((d) => {
       const c = d.data();
-      comprasPorCliente[c.clienteId] = (comprasPorCliente[c.clienteId] || 0) + (c.valor || 0);
+      comprasPorCliente[c.clienteId] =
+        (comprasPorCliente[c.clienteId] || 0) + (c.valor || 0);
     });
-    pagamentosSnap.forEach(d => {
+    pagamentosSnap.forEach((d) => {
       const p = d.data();
-      pagamentosPorCliente[p.clienteId] = (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
+      pagamentosPorCliente[p.clienteId] =
+        (pagamentosPorCliente[p.clienteId] || 0) + (p.valor || 0);
     });
 
-    const linhas = ["Nome;Telefone;Total Comprado;Total Pago;Saldo Devedor;Situação"];
-    clientesSnap.forEach(d => {
+    const linhas = [
+      "Nome;Telefone;Total Comprado;Total Pago;Saldo Devedor;Situação",
+    ];
+    clientesSnap.forEach((d) => {
       const c = d.data();
       const totalC = comprasPorCliente[d.id] || 0;
       const totalP = pagamentosPorCliente[d.id] || 0;
-      const saldo  = totalC - totalP;
-      const sit    = saldo > 0 ? "Em aberto" : "Quitado";
-      linhas.push(`"${c.nome||''}";${c.telefone||''};${totalC.toFixed(2)};${totalP.toFixed(2)};${Math.max(0,saldo).toFixed(2)};${sit}`);
+      const saldo = totalC - totalP;
+      const sit = saldo > 0 ? "Em aberto" : "Quitado";
+      linhas.push(
+        `"${c.nome || ""}";${c.telefone || ""};${totalC.toFixed(2)};${totalP.toFixed(2)};${Math.max(0, saldo).toFixed(2)};${sit}`,
+      );
     });
 
-    const blob = new Blob(["\uFEFF" + linhas.join("\n")], { type: "text/csv;charset=utf-8" });
-    const url  = URL.createObjectURL(blob);
-    const a    = Object.assign(document.createElement("a"), { href: url, download: `promissorias_${new Date().toISOString().split("T")[0]}.csv` });
+    const blob = new Blob(["\uFEFF" + linhas.join("\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement("a"), {
+      href: url,
+      download: `promissorias_${new Date().toISOString().split("T")[0]}.csv`,
+    });
     a.click();
     URL.revokeObjectURL(url);
     window.mostrarToast?.("Relatório exportado!", "success");
-  } catch (err) { console.error(err); window.mostrarToast?.("Erro ao exportar.", "error"); }
+  } catch (err) {
+    console.error(err);
+    window.mostrarToast?.("Erro ao exportar.", "error");
+  }
 }
 
 // ── Importação CSV / XLSX ────────────────────────────────────
@@ -3271,33 +4324,44 @@ async function importarCSV(file) {
     if (ext === "xlsx" || ext === "xls") {
       // ── Leitura via SheetJS ──────────────────────────────
       if (!window.XLSX) {
-        window.mostrarToast?.("Biblioteca XLSX ainda carregando, tente novamente.", "error");
+        window.mostrarToast?.(
+          "Biblioteca XLSX ainda carregando, tente novamente.",
+          "error",
+        );
         return;
       }
       const buffer = await file.arrayBuffer();
-      const wb     = window.XLSX.read(buffer, { type: "array", cellDates: true });
-      const ws     = wb.Sheets[wb.SheetNames[0]];
-      const dados  = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-      linhasRaw    = dados.map(row => row.map(cel => {
-        if (cel instanceof Date) {
-          // Formatar datas como DD/MM/YYYY para o parser já existente
-          const d = cel;
-          return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
-        }
-        return String(cel ?? "").trim();
-      }));
+      const wb = window.XLSX.read(buffer, { type: "array", cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const dados = window.XLSX.utils.sheet_to_json(ws, {
+        header: 1,
+        defval: "",
+      });
+      linhasRaw = dados.map((row) =>
+        row.map((cel) => {
+          if (cel instanceof Date) {
+            // Formatar datas como DD/MM/YYYY para o parser já existente
+            const d = cel;
+            return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+          }
+          return String(cel ?? "").trim();
+        }),
+      );
     } else {
       // ── Leitura de CSV puro ──────────────────────────────
       const texto = await file.text();
-      const sep   = texto.split("\n")[0].includes(";") ? ";" : ",";
-      linhasRaw   = texto
+      const sep = texto.split("\n")[0].includes(";") ? ";" : ",";
+      linhasRaw = texto
         .split(/\r?\n/)
-        .filter(l => l.trim())
-        .map(l => l.split(sep).map(v => v.trim().replace(/^"|"$/g, "")));
+        .filter((l) => l.trim())
+        .map((l) => l.split(sep).map((v) => v.trim().replace(/^"|"$/g, "")));
     }
   } catch (err) {
     console.error("Erro ao ler arquivo:", err);
-    window.mostrarToast?.("Erro ao ler o arquivo. Verifique o formato.", "error");
+    window.mostrarToast?.(
+      "Erro ao ler o arquivo. Verifique o formato.",
+      "error",
+    );
     return;
   }
 
@@ -3307,38 +4371,45 @@ async function importarCSV(file) {
   }
 
   // ── Mapear colunas pelo cabeçalho ────────────────────────
-  const cabecalho = linhasRaw[0].map(c => String(c).toUpperCase().replace(/\s+/g, " ").trim());
+  const cabecalho = linhasRaw[0].map((c) =>
+    String(c).toUpperCase().replace(/\s+/g, " ").trim(),
+  );
 
   const col = (...nomes) => {
     for (const n of nomes) {
-      const idx = cabecalho.findIndex(c => c.includes(n));
+      const idx = cabecalho.findIndex((c) => c.includes(n));
       if (idx !== -1) return idx;
     }
     return -1;
   };
 
-  const iNome       = col("NOME");
-  const iTelefone   = col("TELEFONE", "FONE", "CELULAR");
-  const iCompra1    = col("COMPRA 1");
-  const iDataC1     = col("DATA COMPRA 1");
-  const iCompra2    = col("COMPRA 2", "COMPRA  2");
-  const iDataC2     = col("DATA COMPRA 2", "DATA COMPRA  2");
-  const iCompra3    = col("COMPRA 3");
-  const iDataC3     = col("DATA COMPRA 3", "DATA COMPRA  3");
-  const iCompra4    = col("COMPRA 4");
-  const iDataC4     = col("DATA COMPRA 4", "DATA COMPRA  4");
-  const iCompra5    = col("COMPRA 5", "COMPRA  5");
-  const iDataC5     = col("DATA COMPRA 5", "DATA COMPRA  5");
+  const iNome = col("NOME");
+  const iTelefone = col("TELEFONE", "FONE", "CELULAR");
+  const iCompra1 = col("COMPRA 1");
+  const iDataC1 = col("DATA COMPRA 1");
+  const iCompra2 = col("COMPRA 2", "COMPRA  2");
+  const iDataC2 = col("DATA COMPRA 2", "DATA COMPRA  2");
+  const iCompra3 = col("COMPRA 3");
+  const iDataC3 = col("DATA COMPRA 3", "DATA COMPRA  3");
+  const iCompra4 = col("COMPRA 4");
+  const iDataC4 = col("DATA COMPRA 4", "DATA COMPRA  4");
+  const iCompra5 = col("COMPRA 5", "COMPRA  5");
+  const iDataC5 = col("DATA COMPRA 5", "DATA COMPRA  5");
   const iVencimento = col("DATA VENCIMENTO", "VENCIMENTO");
-  const iPago       = col("VALOR PAGO", "TOTAL PAGO");
-  const iDataPag    = col("DATA PAGAMENTO");
+  const iPago = col("VALOR PAGO", "TOTAL PAGO");
+  const iDataPag = col("DATA PAGAMENTO");
 
   if (iNome === -1) {
-    window.mostrarToast?.("Coluna NOME não encontrada. Verifique o arquivo.", "error");
+    window.mostrarToast?.(
+      "Coluna NOME não encontrada. Verifique o arquivo.",
+      "error",
+    );
     return;
   }
 
-  const dadosLinhas = linhasRaw.slice(1).filter(c => String(c[iNome] || "").trim());
+  const dadosLinhas = linhasRaw
+    .slice(1)
+    .filter((c) => String(c[iNome] || "").trim());
 
   if (!dadosLinhas.length) {
     window.mostrarToast?.("Nenhum cliente encontrado no arquivo.", "error");
@@ -3363,19 +4434,32 @@ async function importarCSV(file) {
             </tr>
           </thead>
           <tbody>
-            ${dadosLinhas.map(c => {
-              const nome = String(c[iNome] || "").trim();
-              const pares = [[iCompra1,iDataC1],[iCompra2,iDataC2],[iCompra3,iDataC3],[iCompra4,iDataC4],[iCompra5,iDataC5]];
-              const comprasValidas = pares.filter(([iv]) => iv !== -1 && parseFloat(c[iv]) > 0);
-              const totalComprado  = comprasValidas.reduce((s,[iv]) => s + (parseFloat(c[iv]) || 0), 0);
-              const totalPago      = iPago !== -1 ? (parseFloat(c[iPago]) || 0) : 0;
-              return `<tr style="border-bottom:1px solid var(--gray-100)">
+            ${dadosLinhas
+              .map((c) => {
+                const nome = String(c[iNome] || "").trim();
+                const pares = [
+                  [iCompra1, iDataC1],
+                  [iCompra2, iDataC2],
+                  [iCompra3, iDataC3],
+                  [iCompra4, iDataC4],
+                  [iCompra5, iDataC5],
+                ];
+                const comprasValidas = pares.filter(
+                  ([iv]) => iv !== -1 && parseFloat(c[iv]) > 0,
+                );
+                const totalComprado = comprasValidas.reduce(
+                  (s, [iv]) => s + (parseFloat(c[iv]) || 0),
+                  0,
+                );
+                const totalPago = iPago !== -1 ? parseFloat(c[iPago]) || 0 : 0;
+                return `<tr style="border-bottom:1px solid var(--gray-100)">
                 <td style="padding:7px 12px;color:var(--gray-800)">${escHtml(nome)}</td>
                 <td style="padding:7px 12px;text-align:right;color:var(--gray-600)">${comprasValidas.length}</td>
                 <td style="padding:7px 12px;text-align:right;color:var(--gray-700)">${formatarMoeda(totalComprado)}</td>
                 <td style="padding:7px 12px;text-align:right;color:#059669">${formatarMoeda(totalPago)}</td>
               </tr>`;
-            }).join("")}
+              })
+              .join("")}
           </tbody>
         </table>
       </div>
@@ -3393,56 +4477,76 @@ async function importarCSV(file) {
     btn.disabled = true;
     btn.textContent = "Importando...";
 
-    let importados = 0, ignorados = 0, erros = 0;
+    let importados = 0,
+      ignorados = 0,
+      erros = 0;
 
     const existentesSnap = await getDocs(collection(db, COL_CLIENTES));
     const nomesExistentes = new Set();
-    existentesSnap.forEach(d => nomesExistentes.add((d.data().nome || "").toUpperCase().trim()));
+    existentesSnap.forEach((d) =>
+      nomesExistentes.add((d.data().nome || "").toUpperCase().trim()),
+    );
 
     for (const c of dadosLinhas) {
       const nome = String(c[iNome] || "").trim();
       if (!nome) continue;
 
-      if (nomesExistentes.has(nome.toUpperCase())) { ignorados++; continue; }
+      if (nomesExistentes.has(nome.toUpperCase())) {
+        ignorados++;
+        continue;
+      }
 
       try {
         const clienteRef = await addDoc(collection(db, COL_CLIENTES), {
           nome,
-          telefone:    iTelefone !== -1 ? String(c[iTelefone] || "").trim() : "",
+          telefone: iTelefone !== -1 ? String(c[iTelefone] || "").trim() : "",
           observacoes: "",
-          criadoEm:    serverTimestamp()
+          criadoEm: serverTimestamp(),
         });
 
-        const clienteId  = clienteRef.id;
-        const vencimento = iVencimento !== -1 && c[iVencimento] ? parseDateCSV(String(c[iVencimento])) : null;
-        const pares      = [[iCompra1,iDataC1],[iCompra2,iDataC2],[iCompra3,iDataC3],[iCompra4,iDataC4],[iCompra5,iDataC5]];
+        const clienteId = clienteRef.id;
+        const vencimento =
+          iVencimento !== -1 && c[iVencimento]
+            ? parseDateCSV(String(c[iVencimento]))
+            : null;
+        const pares = [
+          [iCompra1, iDataC1],
+          [iCompra2, iDataC2],
+          [iCompra3, iDataC3],
+          [iCompra4, iDataC4],
+          [iCompra5, iDataC5],
+        ];
 
         for (const [iv, id] of pares) {
           if (iv === -1) continue;
           const valor = parseFloat(c[iv]);
           if (!valor || valor <= 0) continue;
-          const dataCompra = id !== -1 && c[id] ? parseDateCSV(String(c[id])) : new Date();
+          const dataCompra =
+            id !== -1 && c[id] ? parseDateCSV(String(c[id])) : new Date();
           await addDoc(collection(db, COL_COMPRAS), {
             clienteId,
             valor,
-            dataCompra:  Timestamp.fromDate(dataCompra || new Date()),
-            vencimento:  vencimento ? Timestamp.fromDate(vencimento) : null,
+            dataCompra: Timestamp.fromDate(dataCompra || new Date()),
+            vencimento: vencimento ? Timestamp.fromDate(vencimento) : null,
             observacoes: "",
-            criadoEm:    serverTimestamp()
+            criadoEm: serverTimestamp(),
           });
         }
 
         if (iPago !== -1) {
           const valorPago = parseFloat(c[iPago]);
           if (valorPago > 0) {
-            const dataPag = iDataPag !== -1 && c[iDataPag] ? parseDateCSV(String(c[iDataPag])) : new Date();
+            const dataPag =
+              iDataPag !== -1 && c[iDataPag]
+                ? parseDateCSV(String(c[iDataPag]))
+                : new Date();
             await addDoc(collection(db, COL_PAGAMENTOS), {
               clienteId,
-              valor:         valorPago,
+              valor: valorPago,
               dataPagamento: Timestamp.fromDate(dataPag || new Date()),
-              forma:         "Importado",
-              observacoes:   "Importado via planilha",
-              criadoEm:      serverTimestamp()
+              forma: "Importado",
+              observacoes: "Importado via planilha",
+              criadoEm: serverTimestamp(),
             });
           }
         }
@@ -3464,7 +4568,7 @@ async function importarCSV(file) {
     fecharModal();
     window.mostrarToast?.(
       `Importação concluída: ${importados} importado(s), ${ignorados} ignorado(s)${erros ? `, ${erros} com erro` : ""}.`,
-      importados > 0 ? "success" : "error"
+      importados > 0 ? "success" : "error",
     );
     carregarListaClientes();
     atualizarIndicadoresConsultados();
@@ -3475,10 +4579,12 @@ function parseDateCSV(valor) {
   if (!valor) return null;
   // Formato DD/MM/YYYY
   const dmY = valor.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (dmY) return new Date(parseInt(dmY[3]), parseInt(dmY[2]) - 1, parseInt(dmY[1]));
+  if (dmY)
+    return new Date(parseInt(dmY[3]), parseInt(dmY[2]) - 1, parseInt(dmY[1]));
   // Formato YYYY-MM-DD
   const Ymd = valor.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
-  if (Ymd) return new Date(parseInt(Ymd[1]), parseInt(Ymd[2]) - 1, parseInt(Ymd[3]));
+  if (Ymd)
+    return new Date(parseInt(Ymd[1]), parseInt(Ymd[2]) - 1, parseInt(Ymd[3]));
   // Tentar Date nativo
   const d = new Date(valor);
   return isNaN(d) ? null : d;
@@ -3487,9 +4593,9 @@ function parseDateCSV(valor) {
 // ── Helpers ──────────────────────────────────────────────────
 function badgeSituacao(situacao) {
   const map = {
-    "Quitado":  { bg: "#D1FAE5", color: "#065F46", label: "Quitado" },
-    "Pendente": { bg: "#FEF3C7", color: "#92400E", label: "Pendente" },
-    "Atrasado": { bg: "#FEE2E2", color: "#991B1B", label: "Atrasado" }
+    Quitado: { bg: "#D1FAE5", color: "#065F46", label: "Quitado" },
+    Pendente: { bg: "#FEF3C7", color: "#92400E", label: "Pendente" },
+    Atrasado: { bg: "#FEE2E2", color: "#991B1B", label: "Atrasado" },
   };
   const s = map[situacao] || map["Pendente"];
   return `<span style="display:inline-flex;align-items:center;padding:3px 10px;border-radius:9999px;font-size:0.75rem;font-weight:600;background:${s.bg};color:${s.color}">${s.label}</span>`;
@@ -3506,7 +4612,11 @@ function formatarDataHoraLocal(ts) {
   if (!ts) return "—";
   const d = ts.toDate ? ts.toDate() : new Date(ts);
   if (isNaN(d)) return "—";
-  return d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return (
+    d.toLocaleDateString("pt-BR") +
+    " às " +
+    d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+  );
 }
 
 // ── Histórico de Alterações (auditoria de compras/pagamentos) ──
@@ -3517,22 +4627,31 @@ async function abrirModalHistoricoCliente(clienteId) {
   document.getElementById("btnCancelarModalProm").onclick = fecharModal;
 
   try {
-    const snap = await getDocs(query(collection(db, COL_HISTORICO), where("clienteId", "==", clienteId)));
+    const snap = await getDocs(
+      query(collection(db, COL_HISTORICO), where("clienteId", "==", clienteId)),
+    );
     const registros = [];
-    snap.forEach(d => registros.push({ id: d.id, ...d.data() }));
+    snap.forEach((d) => registros.push({ id: d.id, ...d.data() }));
     registros.sort((a, b) => {
       const da = a.criadoEm?.toDate?.() || new Date(0);
       const db_ = b.criadoEm?.toDate?.() || new Date(0);
       return db_ - da;
     });
 
-    const acaoLabel = { criado: "Criou", excluido: "Excluiu", editado: "Editou" };
+    const acaoLabel = {
+      criado: "Criou",
+      excluido: "Excluiu",
+      editado: "Editou",
+    };
     const tipoLabel = { compra: "Compra", pagamento: "Pagamento" };
 
-    const html = registros.length === 0
-      ? `<p style="font-size:var(--text-sm);color:var(--gray-500);padding:8px 0">Nenhum registro de alteração encontrado para este cliente.</p>`
-      : `<ul class="historico-lista" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto">
-          ${registros.map(r => `
+    const html =
+      registros.length === 0
+        ? `<p style="font-size:var(--text-sm);color:var(--gray-500);padding:8px 0">Nenhum registro de alteração encontrado para este cliente.</p>`
+        : `<ul class="historico-lista" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto">
+          ${registros
+            .map(
+              (r) => `
             <li style="border:1px solid var(--gray-100);border-radius:var(--radius-md);padding:10px 12px">
               <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
                 <strong style="font-size:var(--text-sm);color:var(--gray-800)">
@@ -3545,7 +4664,9 @@ async function abrirModalHistoricoCliente(clienteId) {
                 Por ${escHtml(r.usuarioNome || "—")}${r.detalhes ? ` · ${escHtml(r.detalhes)}` : ""}
               </div>
             </li>
-          `).join("")}
+          `,
+            )
+            .join("")}
         </ul>`;
 
     const modalEl = document.getElementById("modalBody");
@@ -3553,13 +4674,18 @@ async function abrirModalHistoricoCliente(clienteId) {
   } catch (err) {
     console.error("Erro ao carregar histórico:", err);
     const modalEl = document.getElementById("modalBody");
-    if (modalEl) modalEl.innerHTML = `<p style="color:var(--color-danger)">Erro ao carregar histórico de alterações.</p>`;
+    if (modalEl)
+      modalEl.innerHTML = `<p style="color:var(--color-danger)">Erro ao carregar histórico de alterações.</p>`;
   }
 }
 
 function escHtml(str) {
   if (!str) return "";
-  return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 // Reutiliza o modal global do sistema
@@ -3567,7 +4693,10 @@ function abrirModal(titulo, body, footer, opcoes) {
   window.abrirModal?.(titulo, body, footer, opcoes);
   // Transforma os <input type="date"> do modal em campos com máscara dd/mm/aaaa
   // (digitação com barra automática + validação) mantendo o seletor de calendário nativo.
-  setTimeout(() => _aplicarMascaraData(document.getElementById("modalBody")), 0);
+  setTimeout(
+    () => _aplicarMascaraData(document.getElementById("modalBody")),
+    0,
+  );
 }
 
 // ── Máscara de data (digitar dd/mm/aaaa OU escolher no calendário) ─────────
@@ -3576,63 +4705,72 @@ function abrirModal(titulo, body, footer, opcoes) {
 // input original, mantendo o id/valor original 100% compatível com o resto do código).
 function _aplicarMascaraData(root) {
   if (!root) return;
-  root.querySelectorAll('input[type="date"]:not([data-mask-ok])').forEach(orig => {
-    orig.dataset.maskOk = "1";
+  root
+    .querySelectorAll('input[type="date"]:not([data-mask-ok])')
+    .forEach((orig) => {
+      orig.dataset.maskOk = "1";
 
-    const wrap = document.createElement("div");
-    wrap.className = "data-mask-wrap";
-    orig.parentNode.insertBefore(wrap, orig);
+      const wrap = document.createElement("div");
+      wrap.className = "data-mask-wrap";
+      orig.parentNode.insertBefore(wrap, orig);
 
-    const texto = document.createElement("input");
-    texto.type = "text";
-    texto.className = orig.className + " data-mask-texto";
-    texto.placeholder = "dd/mm/aaaa";
-    texto.maxLength = 10;
-    texto.inputMode = "numeric";
-    texto.autocomplete = "off";
+      const texto = document.createElement("input");
+      texto.type = "text";
+      texto.className = orig.className + " data-mask-texto";
+      texto.placeholder = "dd/mm/aaaa";
+      texto.maxLength = 10;
+      texto.inputMode = "numeric";
+      texto.autocomplete = "off";
 
-    const btnCal = document.createElement("button");
-    btnCal.type = "button";
-    btnCal.className = "data-mask-btn-cal";
-    btnCal.title = "Escolher no calendário";
-    btnCal.innerHTML = `<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>`;
+      const btnCal = document.createElement("button");
+      btnCal.type = "button";
+      btnCal.className = "data-mask-btn-cal";
+      btnCal.title = "Escolher no calendário";
+      btnCal.innerHTML = `<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>`;
 
-    orig.classList.add("data-mask-nativo");
-    orig.tabIndex = -1;
+      orig.classList.add("data-mask-nativo");
+      orig.tabIndex = -1;
 
-    wrap.appendChild(texto);
-    wrap.appendChild(btnCal);
-    wrap.appendChild(orig);
+      wrap.appendChild(texto);
+      wrap.appendChild(btnCal);
+      wrap.appendChild(orig);
 
-    // Preenche o campo de texto a partir do valor ISO inicial (se já vier preenchido)
-    _sincronizarTextoDaData(orig, texto);
+      // Preenche o campo de texto a partir do valor ISO inicial (se já vier preenchido)
+      _sincronizarTextoDaData(orig, texto);
 
-    // Digitação manual: só números, barra automática, validação por segmento
-    texto.addEventListener("input", () => {
-      let digitos = texto.value.replace(/\D/g, "").slice(0, 8);
-      digitos = _validarDigitosData(digitos);
-      texto.value = _formatarDigitosData(digitos);
-      if (digitos.length === 8) {
-        const dia = digitos.slice(0, 2), mes = digitos.slice(2, 4), ano = digitos.slice(4, 8);
-        orig.value = `${ano}-${mes}-${dia}`;
-      } else {
-        orig.value = "";
-      }
-      orig.dispatchEvent(new Event("input", { bubbles: true }));
-      orig.dispatchEvent(new Event("change", { bubbles: true }));
+      // Digitação manual: só números, barra automática, validação por segmento
+      texto.addEventListener("input", () => {
+        let digitos = texto.value.replace(/\D/g, "").slice(0, 8);
+        digitos = _validarDigitosData(digitos);
+        texto.value = _formatarDigitosData(digitos);
+        if (digitos.length === 8) {
+          const dia = digitos.slice(0, 2),
+            mes = digitos.slice(2, 4),
+            ano = digitos.slice(4, 8);
+          orig.value = `${ano}-${mes}-${dia}`;
+        } else {
+          orig.value = "";
+        }
+        orig.dispatchEvent(new Event("input", { bubbles: true }));
+        orig.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+
+      // Escolha pelo calendário nativo: sincroniza de volta pro campo de texto
+      orig.addEventListener("change", () =>
+        _sincronizarTextoDaData(orig, texto),
+      );
+      btnCal.addEventListener("click", () => {
+        if (typeof orig.showPicker === "function") orig.showPicker();
+        else orig.click();
+      });
     });
-
-    // Escolha pelo calendário nativo: sincroniza de volta pro campo de texto
-    orig.addEventListener("change", () => _sincronizarTextoDaData(orig, texto));
-    btnCal.addEventListener("click", () => {
-      if (typeof orig.showPicker === "function") orig.showPicker();
-      else orig.click();
-    });
-  });
 }
 
 function _sincronizarTextoDaData(origInput, textoInput) {
-  if (!origInput.value) { textoInput.value = ""; return; }
+  if (!origInput.value) {
+    textoInput.value = "";
+    return;
+  }
   const [ano, mes, dia] = origInput.value.split("-");
   textoInput.value = `${dia}/${mes}/${ano}`;
 }
@@ -3665,9 +4803,13 @@ function _validarDigitosData(digitos) {
   if (raw.length >= 4) {
     const dia = parseInt(raw.slice(0, 2), 10);
     const mes = parseInt(raw.slice(2, 4), 10);
-    const ano = raw.length >= 8 ? parseInt(raw.slice(4, 8), 10) : new Date().getFullYear();
+    const ano =
+      raw.length >= 8
+        ? parseInt(raw.slice(4, 8), 10)
+        : new Date().getFullYear();
     const diasNoMes = new Date(ano, mes, 0).getDate();
-    if (dia > diasNoMes) raw = String(diasNoMes).padStart(2, "0") + raw.slice(2);
+    if (dia > diasNoMes)
+      raw = String(diasNoMes).padStart(2, "0") + raw.slice(2);
   }
   return raw;
 }
@@ -3691,19 +4833,25 @@ function perguntarComprovante(mensagem) {
     `;
     abrirModal("Comprovante", body, footer);
 
-    document.getElementById("btnComprovanteFechar")?.addEventListener("click", () => {
-      fecharModal();
-      resolve({ modo: null, win: null });
-    });
-    document.getElementById("btnComprovanteVisualizar")?.addEventListener("click", () => {
-      const win = window.open("", "_blank");
-      fecharModal();
-      resolve({ modo: "preview", win });
-    });
-    document.getElementById("btnComprovanteImprimir")?.addEventListener("click", () => {
-      const win = window.open("", "_blank");
-      fecharModal();
-      resolve({ modo: "print", win });
-    });
+    document
+      .getElementById("btnComprovanteFechar")
+      ?.addEventListener("click", () => {
+        fecharModal();
+        resolve({ modo: null, win: null });
+      });
+    document
+      .getElementById("btnComprovanteVisualizar")
+      ?.addEventListener("click", () => {
+        const win = window.open("", "_blank");
+        fecharModal();
+        resolve({ modo: "preview", win });
+      });
+    document
+      .getElementById("btnComprovanteImprimir")
+      ?.addEventListener("click", () => {
+        const win = window.open("", "_blank");
+        fecharModal();
+        resolve({ modo: "print", win });
+      });
   });
 }

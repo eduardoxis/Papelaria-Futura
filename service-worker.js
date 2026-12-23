@@ -18,11 +18,22 @@ const APP_SHELL = [
   "./js/escolar-validade.js",
   "./js/logo-animation.js",
   "./css/responsivo.css",
-  "./css/loading.css", "./js/loading.js",
-  "./css/animations.css", "./js/utils/intro.js", "./assets/images/logo-intro.webp",
-  './js/operacoes-banco.js', './js/leituras-cache.js', './js/paginacao.js', './js/tabelas-paginadas.js',
+  "./css/loading.css",
+  "./js/loading.js",
+  "./css/animations.css",
+  "./js/utils/intro.js",
+  "./assets/images/logo-intro.webp",
+  "./js/operacoes-banco.js",
+  "./js/leituras-cache.js",
+  "./js/paginacao.js",
+  "./js/tabelas-paginadas.js",
   "./js/firebase-limites.js",
-  "./js/os-core.js", "./js/os-db.js", "./js/os-ui.js", "./js/os-painel.js", "./css/os.css", "./os/painel.html",
+  "./js/os-core.js",
+  "./js/os-db.js",
+  "./js/os-ui.js",
+  "./js/os-painel.js",
+  "./css/os.css",
+  "./os/painel.html",
   "./",
   "./index.html",
   "./login.html",
@@ -74,28 +85,35 @@ const APP_SHELL = [
   "./js/entrega.js",
   "./js/clientes.js",
   "./js/senhaCotacao.js",
-  "./js/pdf.js"
+  "./js/pdf.js",
 ];
 
 // ── INSTALL — cacheia o "app shell" ────────────────────────────
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
+    caches
+      .open(CACHE_NAME)
       .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+      .then(() => self.skipWaiting()),
   );
 });
 
 // ── ACTIVATE — remove caches de versões antigas ────────────────
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((nomes) =>
-      Promise.all(
-        nomes
-          .filter((nome) => nome.startsWith("papelaria-futura-") && nome !== CACHE_NAME)
-          .map((nome) => caches.delete(nome))
+    caches
+      .keys()
+      .then((nomes) =>
+        Promise.all(
+          nomes
+            .filter(
+              (nome) =>
+                nome.startsWith("papelaria-futura-") && nome !== CACHE_NAME,
+            )
+            .map((nome) => caches.delete(nome)),
+        ),
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -108,14 +126,18 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   // Respostas autenticadas da API nunca entram no cache do dispositivo.
-  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+  if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) {
     event.respondWith(fetch(request));
     return;
   }
   if (!/^https?:$/.test(url.protocol)) return;
 
   const ehExterno = url.origin !== self.location.origin;
-  const ehFirebase = ehExterno && /firestore|firebaseio|googleapis|gstatic\.com\/firebasejs|identitytoolkit/.test(url.href);
+  const ehFirebase =
+    ehExterno &&
+    /firestore|firebaseio|googleapis|gstatic\.com\/firebasejs|identitytoolkit/.test(
+      url.href,
+    );
 
   if (ehFirebase) {
     // Dados do Firebase: nunca cachear, sempre buscar da rede
@@ -126,27 +148,45 @@ self.addEventListener("fetch", (event) => {
   if (ehExterno) {
     // Apenas CDNs usados pelo site. Recursos de extensões e outros serviços
     // seguem direto pelo navegador, sem respostas Offline fabricadas pelo SW.
-    if (!['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com'].includes(url.hostname)) return;
+    if (
+      ![
+        "fonts.googleapis.com",
+        "fonts.gstatic.com",
+        "cdn.jsdelivr.net",
+        "cdnjs.cloudflare.com",
+      ].includes(url.hostname)
+    )
+      return;
     // Não reutilizar nem gravar erros 4xx/5xx. Antes, uma falha temporária
     // podia permanecer no cache e ser devolvida mesmo depois da recuperação.
     event.respondWith(
       caches.match(request, { cacheName: CACHE_NAME }).then((salvo) => {
-        const cached = salvo && (salvo.status === 200 || salvo.type === 'opaque') ? salvo : null;
-        const rede = fetch(request).then(async (resposta) => {
-            if (resposta.status === 200 || resposta.type === 'opaque') {
+        const cached =
+          salvo && (salvo.status === 200 || salvo.type === "opaque")
+            ? salvo
+            : null;
+        const rede = fetch(request)
+          .then(async (resposta) => {
+            if (resposta.status === 200 || resposta.type === "opaque") {
               try {
                 const cache = await caches.open(CACHE_NAME);
                 await cache.put(request, resposta.clone());
-              } catch (err) { console.warn("Falha ao atualizar cache:", err); }
+              } catch (err) {
+                console.warn("Falha ao atualizar cache:", err);
+              }
             }
             if (resposta.status >= 400 && cached) return cached;
             return resposta;
-          }).catch((erro) => { if (cached) return cached; throw erro; });
+          })
+          .catch((erro) => {
+            if (cached) return cached;
+            throw erro;
+          });
         // Mantém a atualização em segundo plano viva e trata sua rejeição
         // quando já há uma cópia válida sendo entregue ao navegador.
         if (cached) event.waitUntil(rede.catch(() => {}));
         return cached || rede;
-      })
+      }),
     );
     return;
   }
@@ -163,32 +203,24 @@ self.addEventListener("fetch", (event) => {
         }
         if (resposta && resposta.status === 200) {
           const copiaParaCache = resposta.clone();
-          caches.open(CACHE_NAME)
+          caches
+            .open(CACHE_NAME)
             .then((cache) => cache.put(request, copiaParaCache))
             .catch((err) => console.warn("Falha ao atualizar cache:", err));
         }
         return resposta;
       })
-      .catch(() => caches.match(request, { cacheName: CACHE_NAME }).then((cached) =>
-        cached?.status === 200 ? cached : new Response("Recurso indisponível: confira a conexão e recarregue a página.", { status: 503, statusText: "Offline" })
-      ))
+      .catch(() =>
+        caches
+          .match(request, { cacheName: CACHE_NAME })
+          .then((cached) =>
+            cached?.status === 200
+              ? cached
+              : new Response(
+                  "Recurso indisponível: confira a conexão e recarregue a página.",
+                  { status: 503, statusText: "Offline" },
+                ),
+          ),
+      ),
   );
 });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
