@@ -1,8 +1,5 @@
 import { validadeEscolar, dadosValidadeEscolar } from "./escolar-validade.js";
-import {
-  lerListaEscolarJson,
-  PROMPT_LISTA_ESCOLAR,
-} from "./escolar-lista-json.js";
+import { lerListaEscolarJson, PROMPT_LISTA_ESCOLAR } from "./escolar-lista-json.js";
 import {
   AVALIAR_PAPELARIA,
   CREDITO_DESENVOLVIMENTO,
@@ -13,11 +10,7 @@ import {
 } from "./contato-papelaria.js";
 import { abrirEnvioEscolar } from "./escolar-envio.js";
 import { desenharResumoEscolar } from "./escolar-resumo-pdf.js";
-import {
-  conferirLeitura,
-  dividirMaterial,
-  unirMateriais,
-} from "./escolar-conferencia.js";
+import { conferirLeitura, dividirMaterial, unirMateriais } from "./escolar-conferencia.js";
 import {
   centavos,
   moeda,
@@ -40,10 +33,7 @@ import {
 } from "./escolar-leitura.js";
 import { startListLoading, withLoading } from "./loading.js";
 import { montarPaginacao } from "./paginacao.js";
-import {
-  iniciarPaginacaoTabelas,
-  revelarRegistroPaginado,
-} from "./tabelas-paginadas.js";
+import { iniciarPaginacaoTabelas, revelarRegistroPaginado } from "./tabelas-paginadas.js";
 import { lerCatalogo, revisarImportacao } from "./escolar-importacao.js";
 import { formatarTextoPdf } from "./escolar-texto-pdf.js";
 import { blobPdfComLinksNovaAba } from "./pdf-links.js";
@@ -51,14 +41,10 @@ import { blobPdfComLinksNovaAba } from "./pdf-links.js";
 const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,
-    (ch) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        ch
-      ],
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch],
   );
 const dinheiro = (c) => (Number.isInteger(c) ? moeda.format(c / 100) : "—");
-const qtd = (n) =>
-  ((n ?? 1000) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+const qtd = (n) => ((n ?? 1000) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const btn = (texto, acao, classe = "", extra = "") =>
   `<button type="button" class="${classe.startsWith("btn-") ? classe : "es-btn " + classe}" data-es="${acao}" ${extra}>${texto}</button>`;
 const statusItem = {
@@ -93,42 +79,30 @@ function baixar(blob, nome) {
 }
 async function pdfOrcamento(itens, avisos, orcamento) {
   if (!window.jspdf?.jsPDF)
-    throw new Error(
-      "Não foi possível carregar o gerador de PDF. Verifique a conexão.",
-    );
+    throw new Error("Não foi possível carregar o gerador de PDF. Verifique a conexão.");
   const pdf = new window.jspdf.jsPDF();
-  if (!pdf.autoTable)
-    throw new Error("O gerador de tabelas do PDF está indisponível.");
+  if (!pdf.autoTable) throw new Error("O gerador de tabelas do PDF está indisponível.");
   const tabelaPdf = (opcoes) =>
     pdf.autoTable({
       ...opcoes,
-      ...(opcoes.head
-        ? { head: opcoes.head.map((linha) => linha.map(formatarTextoPdf)) }
-        : {}),
+      ...(opcoes.head ? { head: opcoes.head.map((linha) => linha.map(formatarTextoPdf)) } : {}),
       body: opcoes.body.map((linha) => linha.map(formatarTextoPdf)),
     });
 
   const artes = await Promise.all(
     ["cabecalho"].map(async (parte) => {
       const imagem = new Image();
-      imagem.src = new URL(
-        "../img/lista-escolar-" + parte + ".png",
-        import.meta.url,
-      ).href;
+      imagem.src = new URL("../img/lista-escolar-" + parte + ".png", import.meta.url).href;
       await imagem.decode();
       return imagem;
     }),
   );
   const imagemRodape = new Image();
-  imagemRodape.src = new URL(
-    "../img/rodape-orcamento-localizacao.png",
-    import.meta.url,
-  ).href;
+  imagemRodape.src = new URL("../img/rodape-orcamento-localizacao.png", import.meta.url).href;
   await imagemRodape.decode();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
-  const alturaArte = (arte) =>
-    (largura * arte.naturalHeight) / arte.naturalWidth;
+  const alturaArte = (arte) => (largura * arte.naturalHeight) / arte.naturalWidth;
   const margens = {
     top: 11,
     bottom: alturaArte(imagemRodape) + 6,
@@ -158,12 +132,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     margin: margens,
     startY: alturaArte(artes[0]) + 5,
     theme: "plain",
-    head: [
-      [
-        "CLIENTE",
-        orcamento?.numero ? "LISTA Nº " + orcamento.numero : "LISTA ESCOLAR",
-      ],
-    ],
+    head: [["CLIENTE", orcamento?.numero ? "LISTA Nº " + orcamento.numero : "LISTA ESCOLAR"]],
     body: [
       [
         dadosCliente.join("\n"),
@@ -263,8 +232,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const legenda = [
     "Legenda: Em falta = indisponível e fora do total. A confirmar = preço pendente.",
   ];
-  if (orcamento?.elaboradoPor)
-    legenda.unshift("Elaborado por: " + orcamento.elaboradoPor);
+  if (orcamento?.elaboradoPor) legenda.unshift("Elaborado por: " + orcamento.elaboradoPor);
   if (legenda.length)
     tabelaPdf({
       margin: margens,
@@ -290,18 +258,13 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   });
 
   const observacoes = [];
-  if (orcamento?.observacao?.trim())
-    observacoes.push([orcamento.observacao.trim()]);
+  if (orcamento?.observacao?.trim()) observacoes.push([orcamento.observacao.trim()]);
   const faltantes = linhas.filter(({ item }) => item.emFalta);
   if (faltantes.length) {
     observacoes.push(["ITENS EM FALTA:"]);
     for (const { item, descricao } of faltantes)
       observacoes.push([
-        qtd(item.quantidade ?? 1000) +
-          " " +
-          (item.unidade || "UN") +
-          " - " +
-          descricao,
+        qtd(item.quantidade ?? 1000) + " " + (item.unidade || "UN") + " - " + descricao,
       ]);
   }
   tabelaPdf({
@@ -333,15 +296,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   });
 
   pdf.setPage(1);
-  pdf.addImage(
-    artes[0],
-    "PNG",
-    0,
-    0,
-    largura,
-    alturaArte(artes[0]),
-    "cabecalho-escolar",
-  );
+  pdf.addImage(artes[0], "PNG", 0, 0, largura, alturaArte(artes[0]), "cabecalho-escolar");
   const escalaCabecalhoEscolar = largura / 1059;
   pdf.link(
     380 * escalaCabecalhoEscolar,
@@ -421,8 +376,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 export function iniciarEscolar(isAdmin, endpoint) {
   iniciarPaginacaoTabelas();
   const acessar = endpoint;
-  endpoint = (...args) =>
-    withLoading(() => acessar(...args), "Processando lista escolar");
+  endpoint = (...args) => withLoading(() => acessar(...args), "Processando lista escolar");
   const cliente = document.getElementById("page-listas-escolares");
   const produtosPage = document.getElementById("page-produtos-escolares");
   const registrosPage = document.getElementById("page-orcamentos-escolares");
@@ -486,10 +440,8 @@ export function iniciarEscolar(isAdmin, endpoint) {
     cabecalho.append(acoes);
   }
   const corpo = (p) => p.querySelector(".es-corpo");
-  const acoesLista = () =>
-    btn("Escolher arquivos", "escolher") + btn("Tirar foto", "camera");
-  const podeEditar = () =>
-    !["Finalizado", "Cancelado"].includes(estado.orcamento?.status);
+  const acoesLista = () => btn("Escolher arquivos", "escolher") + btn("Tirar foto", "camera");
+  const podeEditar = () => !["Finalizado", "Cancelado"].includes(estado.orcamento?.status);
   const estaOcupado = () => Boolean(estado.progresso || estado.envio);
   function desenharProgresso() {
     const regiao = cliente.querySelector(".es-progresso");
@@ -503,15 +455,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
   const svgVoltar =
     '<svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>';
   function paginaAtualDosItens() {
-    return cliente.querySelector(".excel-table tbody")?.dataset
-      .paginacaoLocalPagina;
+    return cliente.querySelector(".excel-table tbody")?.dataset.paginacaoLocalPagina;
   }
   function localizarMaterialPendente() {
     const item = estado.itens.find((i) => i.status !== "identificado");
     if (!item) return;
-    const revisar = [
-      ...cliente.querySelectorAll('.excel-table [data-es="revisar"]'),
-    ].find((botao) => botao.dataset.id === item.id);
+    const revisar = [...cliente.querySelectorAll('.excel-table [data-es="revisar"]')].find(
+      (botao) => botao.dataset.id === item.id,
+    );
     if (!revisar) return;
     revelarRegistroPaginado(revisar.closest("tr"));
     revisar.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -519,8 +470,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
   }
 
   function renderCliente(paginaItens = 1) {
-    if (!estado.cadastro.validade)
-      estado.cadastro.validade = validadeEscolar(estado.orcamento);
+    if (!estado.cadastro.validade) estado.cadastro.validade = validadeEscolar(estado.orcamento);
     const r = resumir(estado.itens, estado.orcamento?.desconto);
     const semEdicao = !podeEditar();
     const topo = cliente.querySelector(".page-header");
@@ -537,9 +487,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
         `<span class="es-status ${i.status}">${i.emFalta ? "Em falta" : statusItem[i.status]}</span>`,
         botaoRevisar(i.id, semEdicao) +
-          (semEdicao
-            ? ""
-            : btn("Remover", "remover-item", "es-discreto", dados(i.id))),
+          (semEdicao ? "" : btn("Remover", "remover-item", "es-discreto", dados(i.id))),
       ]);
     const cab = [
       "#",
@@ -652,8 +600,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       ${semEdicao ? "" : '<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar itens da lista escolar em JSON" hidden>'}
       <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
     const corpoItens = cliente.querySelector(".excel-table tbody");
-    if (corpoItens)
-      corpoItens.dataset.paginacaoLocalPagina = String(paginaItens);
+    if (corpoItens) corpoItens.dataset.paginacaoLocalPagina = String(paginaItens);
     desenharProgresso();
   }
   renderCliente();
@@ -670,8 +617,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       }
     }
     const proxima = [...estado.arquivos];
-    if (substituto != null && validos.length)
-      proxima.splice(substituto, 1, validos[0]);
+    if (substituto != null && validos.length) proxima.splice(substituto, 1, validos[0]);
     else
       for (const arquivo of validos) {
         if (
@@ -684,18 +630,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
         )
           proxima.push(arquivo);
       }
-    if (
-      proxima.length > LIMITE_ARQUIVOS ||
-      proxima.reduce((n, a) => n + a.size, 0) > LIMITE_BYTES
-    )
+    if (proxima.length > LIMITE_ARQUIVOS || proxima.reduce((n, a) => n + a.size, 0) > LIMITE_BYTES)
       throw new Error("Selecione até 12 arquivos, somando no máximo 20 MB.");
     estado.arquivos = proxima;
     renderCliente();
-    avisar(
-      cliente,
-      problemas.length ? problemas.join(" ") : "",
-      !!problemas.length,
-    );
+    avisar(cliente, problemas.length ? problemas.join(" ") : "", !!problemas.length);
   }
   function alterarInputs(ativo) {
     cliente.querySelectorAll("button,input,select,textarea").forEach((el) => {
@@ -711,13 +650,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       }
     });
   }
-  async function registrarLeitura(
-    itens,
-    avisos,
-    { cadastro, anexar = false },
-    sinal,
-    progresso,
-  ) {
+  async function registrarLeitura(itens, avisos, { cadastro, anexar = false }, sinal, progresso) {
     const anteriores = anexar ? estado.itens : [],
       atual = anexar ? estado.orcamento : null;
     if (anteriores.length + itens.length > MAX_ITENS)
@@ -740,9 +673,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       progresso("Calculando valores e registrando orçamento");
       const cancelar = cliente.querySelector('[data-es="cancelar-leitura"]');
       if (cancelar) cancelar.disabled = true;
-      const alertas = [
-        ...new Set([...(anexar ? estado.avisos : []), ...avisos]),
-      ].slice(0, 40);
+      const alertas = [...new Set([...(anexar ? estado.avisos : []), ...avisos])].slice(0, 40);
       let salvo;
       try {
         salvo = await endpoint("salvar", {
@@ -827,8 +758,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
   }
   async function importarListaJson(arquivo, nova = false) {
     if (estaOcupado()) throw Error("Aguarde a operação em andamento.");
-    if (!nova && !podeEditar())
-      throw Error("Reabra o orçamento antes de importar materiais.");
+    if (!nova && !podeEditar()) throw Error("Reabra o orçamento antes de importar materiais.");
     if (!/\.json$/i.test(arquivo.name) || arquivo.size > 2000000)
       throw Error("Selecione um arquivo .json de até 2 MB.");
     const leitura = lerListaEscolarJson(await arquivo.text(), {
@@ -857,27 +787,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
     try {
       const itens = await conferirLeitura(leitura.itens, leitura.avisos, sinal);
       const cadastro = Object.fromEntries(
-        [
-          "cliente",
-          "colegio",
-          "turma",
-          "validade",
-          "observacao",
-          "telefone",
-        ].map((c) => [
+        ["cliente", "colegio", "turma", "validade", "observacao", "telefone"].map((c) => [
           c,
           (!nova && estado.cadastro[c]) ||
             leitura.cadastro[c] ||
             (c === "validade" ? validadeEscolar() : ""),
         ]),
       );
-      await registrarLeitura(
-        itens,
-        leitura.avisos,
-        { cadastro, anexar: !nova },
-        sinal,
-        progresso,
-      );
+      await registrarLeitura(itens, leitura.avisos, { cadastro, anexar: !nova }, sinal, progresso);
       if (nova) {
         estado.arquivos = [];
         estado.arquivar = false;
@@ -922,20 +839,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
       progresso("Conferindo materiais antes da consulta ao catálogo");
       itens = await conferirLeitura(itens, avisos, sinal, estado.arquivos);
       sinal.throwIfAborted();
-      await registrarLeitura(
-        itens,
-        avisos,
-        { cadastro: estado.cadastro },
-        sinal,
-        progresso,
-      );
+      await registrarLeitura(itens, avisos, { cadastro: estado.cadastro }, sinal, progresso);
     } catch (e) {
       if (e.name === "AbortError" && !sinal.aborted) controle.abort();
       if (sinal.aborted)
-        avisar(
-          cliente,
-          "Leitura cancelada. Os arquivos estão disponíveis para tentar novamente.",
-        );
+        avisar(cliente, "Leitura cancelada. Os arquivos estão disponíveis para tentar novamente.");
       else throw e;
     } finally {
       estado.cancelar = null;
@@ -978,11 +886,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const select = dialog.querySelector("input[name=produto]");
     const atuais = estado.revisaoEm;
     const candidatos = [...estado.produtosRevisao];
-    if (
-      valor &&
-      atuais?.produtoId === valor &&
-      !candidatos.some((p) => p.id === valor)
-    ) {
+    if (valor && atuais?.produtoId === valor && !candidatos.some((p) => p.id === valor)) {
       candidatos.unshift({
         id: valor,
         nome: atuais.nome,
@@ -996,20 +900,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
         .filter((p) => p.id !== select.value)
         .map((p) =>
           btn(
-            esc(p.nome) +
-              " · " +
-              esc(p.unidade) +
-              " · " +
-              dinheiro(p.valorCentavos),
+            esc(p.nome) + " · " + esc(p.unidade) + " · " + dinheiro(p.valorCentavos),
             "selecionar-produto",
             "btn-secondary",
             dados(p.id),
           ),
         )
         .join("") +
-      (select.value
-        ? btn("Desvincular produto", "selecionar-produto", "btn-ghost")
-        : "");
+      (select.value ? btn("Desvincular produto", "selecionar-produto", "btn-ghost") : "");
     atualizarUnidade(dialog);
   }
   function atualizarUnidade(dialog) {
@@ -1030,9 +928,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
   async function aplicarMaterial(form) {
     const d = new FormData(form),
       antigo = estado.revisaoEm;
-    const q = d.get("quantidade").trim()
-      ? quantidadeMil(d.get("quantidade"))
-      : 1000;
+    const q = d.get("quantidade").trim() ? quantidadeMil(d.get("quantidade")) : 1000;
     const texto = limparNomeMaterial(d.get("texto")),
       unidade = d.get("unidade").trim().toUpperCase();
     if (!texto || (d.get("quantidade").trim() && !q))
@@ -1040,17 +936,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
     let p = estado.produtosRevisao.find((p) => p.id === d.get("produto"));
     if (!p && antigo?.produtoId && antigo.produtoId === d.get("produto"))
       p = { ...antigo, id: antigo.produtoId };
-    if (p && !q)
-      throw new Error("Confirme a quantidade antes de associar o produto.");
+    if (p && !q) throw new Error("Confirme a quantidade antes de associar o produto.");
     if (!antigo && estado.itens.length >= MAX_ITENS)
       throw new Error("O orçamento aceita até 150 materiais.");
     const precoManual = d.get("precoManual").trim();
     const memorizar = isAdmin && d.has("aprender");
     if (memorizar && !p) {
       if (!q || !unidade || !precoManual)
-        throw new Error(
-          "Informe quantidade, unidade e preço para cadastrar o produto.",
-        );
+        throw new Error("Informe quantidade, unidade e preço para cadastrar o produto.");
       p = await endpoint("produto_memorizar", {
         produto: { nome: texto, unidade, valorUnitario: precoManual },
       });
@@ -1065,14 +958,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
       quantidade: q,
       unidade: unidade || "UN",
       unidadeInferida:
-        form.elements.unidade.dataset.unidadeInferida === "true" &&
-        (!unidade || unidade === "UN"),
+        form.elements.unidade.dataset.unidadeInferida === "true" && (!unidade || unidade === "UN"),
     };
     if (p) {
       const converterQ =
-        unidade && unidade !== p.unidade && !novo.unidadeInferida
-          ? converter(novo, p)
-          : q;
+        unidade && unidade !== p.unidade && !novo.unidadeInferida ? converter(novo, p) : q;
       if (converterQ == null)
         throw new Error(
           "Preencha a quantidade na unidade de venda " +
@@ -1086,11 +976,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
           produtoId: p.id,
           emFalta: novo.emFalta,
         });
-        if (
-          memoria?.salvoNoBanco !== true ||
-          memoria.produtoId !== p.id ||
-          !memoria.associacoes
-        ) {
+        if (memoria?.salvoNoBanco !== true || memoria.produtoId !== p.id || !memoria.associacoes) {
           throw new Error(
             "Não foi possível confirmar a gravação da associação no banco. Tente novamente.",
           );
@@ -1105,9 +991,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         };
       const precoCatalogo = p.precoCatalogoCentavos ?? p.valorCentavos;
       const precoPersonalizadoCentavos =
-        precoInformado != null && precoInformado !== precoCatalogo
-          ? precoInformado
-          : null;
+        precoInformado != null && precoInformado !== precoCatalogo ? precoInformado : null;
       const valorCentavos = precoPersonalizadoCentavos ?? precoCatalogo;
       Object.assign(novo, {
         quantidade: converterQ,
@@ -1119,10 +1003,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         precoCatalogoCentavos: precoCatalogo,
         precoPersonalizadoCentavos,
         valorCentavos,
-        subtotalCentavos: subtotalItemEscolar(
-          { ...novo, quantidade: converterQ },
-          valorCentavos,
-        ),
+        subtotalCentavos: subtotalItemEscolar({ ...novo, quantidade: converterQ }, valorCentavos),
       });
     } else {
       Object.assign(novo, {
@@ -1132,32 +1013,23 @@ export function iniciarEscolar(isAdmin, endpoint) {
     }
     if (novo.status !== "identificado" && novo.precoManualCentavos != null) {
       novo.valorCentavos = novo.precoManualCentavos;
-      novo.subtotalCentavos = subtotalItemEscolar(
-        novo,
-        novo.precoManualCentavos,
-      );
+      novo.subtotalCentavos = subtotalItemEscolar(novo, novo.precoManualCentavos);
     }
-    if (antigo)
-      estado.itens = estado.itens.map((i) => (i.id === antigo.id ? novo : i));
+    if (antigo) estado.itens = estado.itens.map((i) => (i.id === antigo.id ? novo : i));
     else estado.itens.push(novo);
     form.closest("dialog").close();
     renderCliente(paginaAtualDosItens());
     if (memorizar) {
       try {
         if (!(await salvar()))
-          throw new Error(
-            "Aguarde a operação em andamento e salve o orçamento.",
-          );
+          throw new Error("Aguarde a operação em andamento e salve o orçamento.");
       } catch (erro) {
         throw new Error(
           "A associação foi salva no banco para próximas listas, mas o orçamento ainda precisa ser salvo. " +
             erro.message,
         );
       }
-      avisar(
-        cliente,
-        "Orçamento salvo e associação memorizada no banco para próximas listas.",
-      );
+      avisar(cliente, "Orçamento salvo e associação memorizada no banco para próximas listas.");
     }
   }
   function abrirBlob(blob, nome) {
@@ -1168,9 +1040,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const dialog = cliente.querySelector("dialog");
     const url = URL.createObjectURL(arquivo);
     dialog.innerHTML = `<div class="es-cab-linha"><h2 id="es-dialog-titulo">${esc(arquivo.name || "Arquivo original")}</h2>${btn("Fechar", "fechar")}</div>`;
-    const previa = document.createElement(
-      tipo === "application/pdf" ? "iframe" : "img",
-    );
+    const previa = document.createElement(tipo === "application/pdf" ? "iframe" : "img");
     previa.src = url;
     previa.title = "Prévia de " + (arquivo.name || "arquivo");
     previa.alt = previa.title;
@@ -1205,9 +1075,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     alterarInputs(false);
     avisar(cliente, "Salvando orçamento…");
     try {
-      const arquivos = estado.arquivar
-        ? await serializarArquivos(estado.arquivos)
-        : [];
+      const arquivos = estado.arquivar ? await serializarArquivos(estado.arquivos) : [];
       const salvo = await endpoint("salvar", {
         ...dadosVersao(),
         itens: estado.itens,
@@ -1243,19 +1111,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
       } else {
         outro.quantidade += item.quantidade;
         outro.subtotalCentavos = subtotalItemEscolar(outro);
-        outro.original = [
-          ...new Set([outro.original, item.original].filter(Boolean)),
-        ]
+        outro.original = [...new Set([outro.original, item.original].filter(Boolean))]
           .join(" / ")
           .slice(0, 300);
       }
     }
     estado.itens = resultado;
     renderCliente();
-    avisar(
-      cliente,
-      "Materiais iguais foram agrupados e as quantidades foram somadas.",
-    );
+    avisar(cliente, "Materiais iguais foram agrupados e as quantidades foram somadas.");
   }
   async function arquivoParaCompartilhar(orcamento = null) {
     return new File(
@@ -1319,8 +1182,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     avisar(cliente, "");
   }
   const clienteAcoes = {
-    "importar-lista-json": () =>
-      cliente.querySelector(".es-importar-lista-json")?.click(),
+    "importar-lista-json": () => cliente.querySelector(".es-importar-lista-json")?.click(),
     "prompt-lista-json": mostrarPromptListaJson,
     "selecionar-produto": (id) => {
       const dialog = cliente.querySelector("dialog");
@@ -1345,10 +1207,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       renderCliente();
     },
     visualizar: async (id) =>
-      previaArquivo(
-        estado.arquivos[id],
-        await tipoArquivo(estado.arquivos[id]),
-      ),
+      previaArquivo(estado.arquivos[id], await tipoArquivo(estado.arquivos[id])),
     "arquivo-salvo": async (id) => {
       const arquivo = await endpoint("arquivo", {
         id: estado.orcamento.id,
@@ -1372,18 +1231,13 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const dialog = cliente.querySelector("dialog");
       dialog.dataset.removerItem = id;
       dialog.innerHTML = `<div class="es-confirmacao-remocao"><header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Remover material?</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Deseja remover este material da lista?</p><p><strong>${esc(item.nome || item.texto)}</strong></p></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>${btn("Remover material", "confirmar-remover-item", "btn-danger", dados(id))}</footer></div>`;
-      dialog.addEventListener(
-        "close",
-        () => delete dialog.dataset.removerItem,
-        { once: true },
-      );
+      dialog.addEventListener("close", () => delete dialog.dataset.removerItem, { once: true });
       dialog.showModal();
       dialog.querySelector('.modal-footer [data-es="fechar"]').focus();
     },
     "confirmar-remover-item": (id) => {
       const dialog = cliente.querySelector("dialog");
-      if (!podeEditar() || !dialog.open || dialog.dataset.removerItem !== id)
-        return;
+      if (!podeEditar() || !dialog.open || dialog.dataset.removerItem !== id) return;
       const paginaItens = paginaAtualDosItens();
       estado.itens = estado.itens.filter((i) => i.id !== id);
       dialog.close();
@@ -1396,12 +1250,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         texto = dialog.querySelector('[name="texto"]')?.value || item.texto;
       dialog.innerHTML =
         '<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Dividir material</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Escreva um produto por linha, com sua quantidade. Exemplo: 1 Caixa de lápis de cor e, na linha seguinte, 4 Cadernos 96 folhas. Os preços e associações serão revisados para cada novo produto.</p><textarea class="field-input es-texto-divisao" rows="6" aria-label="Um produto por linha"></textarea></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>' +
-        btn(
-          "Confirmar divisão",
-          "confirmar-divisao",
-          "btn-primary",
-          dados(id),
-        ) +
+        btn("Confirmar divisão", "confirmar-divisao", "btn-primary", dados(id)) +
         "</footer>";
       dialog.querySelector("textarea").value = texto;
     },
@@ -1409,10 +1258,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const i = estado.itens.findIndex((item) => item.id === id);
       if (i < 0 || !podeEditar()) return;
       const dialog = cliente.querySelector("dialog"),
-        novos = dividirMaterial(
-          estado.itens[i],
-          dialog.querySelector("textarea").value,
-        );
+        novos = dividirMaterial(estado.itens[i], dialog.querySelector("textarea").value);
       if (estado.itens.length + novos.length - 1 > MAX_ITENS)
         throw Error("Limite de 150 materiais.");
       estado.itens.splice(i, 1, ...novos);
@@ -1435,11 +1281,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     "confirmar-uniao": (id) => {
       const i = estado.itens.findIndex((item) => item.id === id);
       if (i < 1 || !podeEditar()) return;
-      estado.itens.splice(
-        i - 1,
-        2,
-        unirMateriais(estado.itens[i - 1], estado.itens[i]),
-      );
+      estado.itens.splice(i - 1, 2, unirMateriais(estado.itens[i - 1], estado.itens[i]));
       cliente.querySelector("dialog").close();
       renderCliente();
     },
@@ -1454,11 +1296,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       } else localizarMaterialPendente();
     },
     "revisar-paginas": () => {
-      if (
-        confirm(
-          "Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?",
-        )
-      ) {
+      if (confirm("Confirma que conferiu as páginas com aviso e incluiu os materiais faltantes?")) {
         estado.avisos = [];
         renderCliente();
       }
@@ -1470,8 +1308,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         validade: estado.cadastro.validade,
       });
       baixar(blobPdfComLinksNovaAba(pdf), "orcamento-escolar.pdf");
-      if (estado.itens.some((i) => i.status !== "identificado"))
-        localizarMaterialPendente();
+      if (estado.itens.some((i) => i.status !== "identificado")) localizarMaterialPendente();
     },
     "enviar-cliente": () =>
       abrirEnvioEscolar(
@@ -1500,9 +1337,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     nova: () => {
       if (
         !estado.itens.length ||
-        confirm(
-          "Iniciar uma nova lista? Alterações sem salvar serão descartadas.",
-        )
+        confirm("Iniciar uma nova lista? Alterações sem salvar serão descartadas.")
       )
         reset();
     },
@@ -1527,19 +1362,14 @@ export function iniciarEscolar(isAdmin, endpoint) {
     "cancelar-orcamento": () => trocarStatus("Cancelado"),
     reabrir: () => trocarStatus("Aguardando revisão"),
     "excluir-orcamento": async () => {
-      if (!confirm("Excluir este orçamento e seus documentos originais?"))
-        return;
+      if (!confirm("Excluir este orçamento e seus documentos originais?")) return;
       await endpoint("excluir", dadosVersao());
       reset();
       avisar(cliente, "Orçamento excluído.");
     },
   };
   async function trocarStatus(status) {
-    if (
-      !confirm(
-        `Alterar o status para “${status}”? Salve as alterações antes de continuar.`,
-      )
-    )
+    if (!confirm(`Alterar o status para “${status}”? Salve as alterações antes de continuar.`))
       return;
     carregarOrcamento(await endpoint("status", { ...dadosVersao(), status }));
   }
@@ -1551,15 +1381,10 @@ export function iniciarEscolar(isAdmin, endpoint) {
     if (cursor && area.querySelector("tbody")) {
       const lote = document.createElement("div");
       lote.innerHTML = htmlOrcamentos(r.registros);
-      area
-        .querySelector("tbody")
-        .append(...(lote.querySelector("tbody")?.children || []));
+      area.querySelector("tbody").append(...(lote.querySelector("tbody")?.children || []));
     } else area.insertAdjacentHTML("beforeend", htmlOrcamentos(r.registros));
     if (r.proximo)
-      area.insertAdjacentHTML(
-        "beforeend",
-        btn("Carregar mais", "meus-mais", "", dados(r.proximo)),
-      );
+      area.insertAdjacentHTML("beforeend", btn("Carregar mais", "meus-mais", "", dados(r.proximo)));
   }
   function acionar(pagina, acoes) {
     pagina.addEventListener("click", (e) => {
@@ -1572,16 +1397,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
   acionar(cliente, clienteAcoes);
   cliente.addEventListener("click", (e) => {
     const celula = e.target.closest(".es-lista-grade tbody td");
-    if (celula && !e.target.closest("input,button,select,textarea,a"))
-      celula.focus();
+    if (celula && !e.target.closest("input,button,select,textarea,a")) celula.focus();
   });
   cliente.addEventListener("keydown", (e) => {
     const celula = e.target.closest(".es-lista-grade tbody td");
-    if (
-      !celula ||
-      !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
-    )
-      return;
+    if (!celula || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
     const campo = e.target.closest("input,textarea");
     if (
       campo &&
@@ -1590,13 +1410,8 @@ export function iniciarEscolar(isAdmin, endpoint) {
     ) {
       const noComeco = campo.selectionStart === 0 && campo.selectionEnd === 0;
       const noFim =
-        campo.selectionStart === campo.value.length &&
-        campo.selectionEnd === campo.value.length;
-      if (
-        (e.key === "ArrowLeft" && !noComeco) ||
-        (e.key === "ArrowRight" && !noFim)
-      )
-        return;
+        campo.selectionStart === campo.value.length && campo.selectionEnd === campo.value.length;
+      if ((e.key === "ArrowLeft" && !noComeco) || (e.key === "ArrowRight" && !noFim)) return;
     }
     const tabela = celula.closest("table"),
       linhas = [...tabela.tBodies[0].rows].filter(
@@ -1620,16 +1435,10 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const resumo = resumir(estado.itens, estado.orcamento?.desconto);
     const total = cliente.querySelector(".total-value");
     if (total) total.textContent = dinheiro(resumo.totalCentavos);
-    const valores = [
-      resumo.subtotalCentavos,
-      resumo.descontoCentavos,
-      resumo.totalCentavos,
-    ];
-    cliente
-      .querySelectorAll(".cotacao-desconto-resumo strong")
-      .forEach((el, i) => {
-        el.textContent = dinheiro(valores[i]);
-      });
+    const valores = [resumo.subtotalCentavos, resumo.descontoCentavos, resumo.totalCentavos];
+    cliente.querySelectorAll(".cotacao-desconto-resumo strong").forEach((el, i) => {
+      el.textContent = dinheiro(valores[i]);
+    });
   }
   cliente.addEventListener("change", (e) => {
     const el = e.target;
@@ -1651,15 +1460,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
             ? "—"
             : dinheiro(item.subtotalCentavos);
           atualizarTotaisDaLista();
-          avisar(
-            cliente,
-            "Preço atualizado. Salve o orçamento para guardar a alteração.",
-          );
+          avisar(cliente, "Preço atualizado. Salve o orçamento para guardar a alteração.");
         } catch (erro) {
-          el.value =
-            item.precoManualCentavos == null
-              ? ""
-              : dinheiro(item.precoManualCentavos);
+          el.value = item.precoManualCentavos == null ? "" : dinheiro(item.precoManualCentavos);
           throw erro;
         }
       });
@@ -1673,8 +1476,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
   });
   let temporizadorProdutos;
   cliente.addEventListener("input", (e) => {
-    if (e.target.matches("[name=unidade]"))
-      e.target.dataset.unidadeInferida = "false";
+    if (e.target.matches("[name=unidade]")) e.target.dataset.unidadeInferida = "false";
     if (e.target.matches("[data-es-cadastro]"))
       estado.cadastro[e.target.dataset.esCadastro] = e.target.value;
     if (e.target.matches(".es-pesquisar-material")) {
@@ -1683,34 +1485,20 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const termo = campo.value.trim();
       clearTimeout(temporizadorProdutos);
       const select = dialog.querySelector("input[name=produto]");
-      const selecionado = estado.produtosRevisao.find(
-        (p) => p.id === select.value,
-      );
+      const selecionado = estado.produtosRevisao.find((p) => p.id === select.value);
       estado.produtosRevisao = selecionado ? [selecionado] : [];
       renderOpcoes(dialog, select.value);
       if (termo.length < 3) return;
       temporizadorProdutos = setTimeout(
         () =>
           executar(cliente, async () => {
-            if (
-              !campo.isConnected ||
-              !dialog.open ||
-              campo.value.trim() !== termo
-            )
-              return;
+            if (!campo.isConnected || !dialog.open || campo.value.trim() !== termo) return;
             const encontrados = await endpoint("pesquisar_produtos", {
               texto: termo,
             });
-            if (
-              !campo.isConnected ||
-              !dialog.open ||
-              campo.value.trim() !== termo
-            )
-              return;
+            if (!campo.isConnected || !dialog.open || campo.value.trim() !== termo) return;
             const valor = select.value;
-            const selecionado = estado.produtosRevisao.find(
-              (p) => p.id === valor,
-            );
+            const selecionado = estado.produtosRevisao.find((p) => p.id === valor);
             estado.produtosRevisao =
               selecionado && !encontrados.some((p) => p.id === valor)
                 ? [selecionado, ...encontrados]
@@ -1763,7 +1551,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
           msg.setAttribute("role", "alert");
           botao.before(msg);
         }
-        msg.textContent = erro.message;
+        msg.textContent =
+          erro?.code === "resource-exhausted" ||
+          /quota exceeded|resource-exhausted/i.test(erro?.message || "")
+            ? "O Firebase atingiu o limite temporário de leituras. Esta alteração não foi salva; aguarde a liberação da cota antes de tentar novamente."
+            : erro.message;
       } finally {
         botao.disabled = false;
         delete e.target.dataset.salvando;
@@ -1825,15 +1617,12 @@ export function iniciarEscolar(isAdmin, endpoint) {
     </section>
     <section class="es-painel"><div class="es-cab-linha"><h2>Associações aprendidas</h2>${btn("Carregar associações", "associacoes")}</div><div class="es-associacoes"></div></section>
     <dialog class="es-dialog" aria-labelledby="es-importacao-titulo"></dialog>`;
-    produtosPage.querySelector(".es-prod-lista").textContent =
-      "Carregando produtos…";
+    produtosPage.querySelector(".es-prod-lista").textContent = "Carregando produtos…";
   }
   async function renderTabelaProdutos(atualizar = false) {
     const token = ++consultaProdutos;
     const filtro = produtosPage.querySelector(".es-filtro-unidade").value;
-    const busca = normalizar(
-      produtosPage.querySelector(".es-busca-produto").value,
-    );
+    const busca = normalizar(produtosPage.querySelector(".es-busca-produto").value);
     const area = produtosPage.querySelector(".es-prod-lista");
     const r = await endpoint("produtos_pagina", {
       pagina: paginaProdutos,
@@ -1850,8 +1639,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const excluir = produtosPage.querySelector('[data-es="excluir-produtos"]');
     excluir.disabled = !estado.selecionados.size;
     excluir.textContent =
-      "Excluir selecionados" +
-      (estado.selecionados.size ? ` (${estado.selecionados.size})` : "");
+      "Excluir selecionados" + (estado.selecionados.size ? ` (${estado.selecionados.size})` : "");
     area.innerHTML = visiveis.length
       ? tabela(
           ["Selecionar", "Nome", "Unidade", "Valor unitário", "Ações"],
@@ -1894,11 +1682,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     }
   }
   async function excluirProdutos(ids) {
-    if (
-      !ids.length ||
-      !confirm(`Excluir ${ids.length} produto(s) do catálogo?`)
-    )
-      return;
+    if (!ids.length || !confirm(`Excluir ${ids.length} produto(s) do catálogo?`)) return;
     for (let i = 0; i < ids.length; i += 200)
       await endpoint("produto_excluir", { ids: ids.slice(i, i + 200) });
     await carregarProdutos();
@@ -1915,13 +1699,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
       unidade: p.unidade,
       valorUnitario: p.valorCentavos / 100,
     }));
-  const exemplo = [
-    { nome: "Borracha branca", unidade: "UN", valorUnitario: 2 },
-  ];
+  const exemplo = [{ nome: "Borracha branca", unidade: "UN", valorUnitario: 2 }];
   async function exportarCatalogo(json, modelo) {
-    const registros = modelo
-      ? exemplo
-      : paraExportar(await endpoint("catalogo"));
+    const registros = modelo ? exemplo : paraExportar(await endpoint("catalogo"));
     const csv = (v) => {
       const texto = String(v);
       const seguro = /^[=+@\-\t\r]/.test(texto) ? "'" + texto : texto;
@@ -1932,9 +1712,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       : "\uFEFFnome;unidade;valorUnitario\r\n" +
         registros
           .map((p) =>
-            [p.nome, p.unidade, p.valorUnitario.toFixed(2).replace(".", ",")]
-              .map(csv)
-              .join(";"),
+            [p.nome, p.unidade, p.valorUnitario.toFixed(2).replace(".", ",")].map(csv).join(";"),
           )
           .join("\r\n");
     baixar(
@@ -1945,8 +1723,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     );
   }
   async function exibirImportacao(arquivo) {
-    if (arquivo.size > 300000)
-      throw new Error("O arquivo de importação aceita até 300 KB.");
+    if (arquivo.size > 300000) throw new Error("O arquivo de importação aceita até 300 KB.");
     const json = /\.json$/i.test(arquivo.name);
     if (!json && !/\.csv$/i.test(arquivo.name))
       throw new Error("Selecione um arquivo JSON ou CSV.");
@@ -1954,14 +1731,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
     try {
       registros = lerCatalogo(await arquivo.text(), json);
     } catch (e) {
-      throw new Error(
-        json ? "JSON inválido. Use o arquivo de modelo." : e.message,
-      );
+      throw new Error(json ? "JSON inválido. Use o arquivo de modelo." : e.message);
     }
-    estado.importacao = revisarImportacao(
-      registros,
-      await endpoint("catalogo"),
-    );
+    estado.importacao = revisarImportacao(registros, await endpoint("catalogo"));
     const dialog = produtosPage.querySelector("dialog");
     dialog.innerHTML = `<form class="es-form es-importacao">
       <div class="es-cab-linha"><h2 id="es-importacao-titulo">Prévia da importação</h2>${btn("Fechar", "fechar-importacao")}</div>
@@ -1985,10 +1757,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
   async function carregarAssociacoes() {
     const registros = await endpoint("associacoes");
     const associados = new Map(
-      (registros.length ? await endpoint("catalogo") : []).map((p) => [
-        p.id,
-        p.nome,
-      ]),
+      (registros.length ? await endpoint("catalogo") : []).map((p) => [p.id, p.nome]),
     );
     produtosPage.querySelector(".es-associacoes").innerHTML = registros.length
       ? tabela(
@@ -2014,8 +1783,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         valorUnitario: (p.valorCentavos / 100).toFixed(2).replace(".", ","),
       }))
         form.elements[k].value = v;
-      produtosPage.querySelector(".es-painel h2").textContent =
-        "Editar produto";
+      produtosPage.querySelector(".es-painel h2").textContent = "Editar produto";
       form.elements.nome.focus();
     },
     "excluir-produto": (id) => excluirProdutos([id]),
@@ -2074,8 +1842,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const botao = produtosPage.querySelector('[data-es="excluir-produtos"]');
       botao.disabled = !estado.selecionados.size;
       botao.textContent =
-        "Excluir selecionados" +
-        (estado.selecionados.size ? ` (${estado.selecionados.size})` : "");
+        "Excluir selecionados" + (estado.selecionados.size ? ` (${estado.selecionados.size})` : "");
     }
     if (el.matches(".es-importar-arquivo") && el.files.length) {
       const arquivo = el.files[0];
@@ -2100,9 +1867,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
           await carregarProdutos();
           avisar(produtosPage, "Produto salvo.");
         } else {
-          const produtos = estado.importacao
-            .filter((r) => !r.erro)
-            .map((r) => r.produto);
+          const produtos = estado.importacao.filter((r) => !r.erro).map((r) => r.produto);
           const r = await endpoint("produto_importar", {
             produtos,
             duplicados: campos.duplicados,
@@ -2160,9 +1925,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const registros = estado.registros.filter((o) => {
       const dia = diaLista.format(new Date(o.criadoEm));
       return (
-        [o.cliente, o.colegio, o.turma].some((valor) =>
-          normalizar(valor).includes(busca),
-        ) &&
+        [o.cliente, o.colegio, o.turma].some((valor) => normalizar(valor).includes(busca)) &&
         (!inicio || dia >= inicio) &&
         (!fim || dia <= fim)
       );
@@ -2170,9 +1933,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     const alvo = registrosPage.querySelector("#es-listas-pagina");
     alvo.innerHTML =
       htmlOrcamentos(registros, true) +
-      (busca || inicio || fim
-        ? nota("Os filtros se aplicam à página atual.")
-        : "");
+      (busca || inicio || fim ? nota("Os filtros se aplicam à página atual.") : "");
     montarPaginacao(
       alvo,
       {
@@ -2193,12 +1954,10 @@ export function iniciarEscolar(isAdmin, endpoint) {
     if (!e.target.matches(".es-importar-lista-json")) return;
     const arquivo = e.target.files[0];
     e.target.value = "";
-    if (arquivo)
-      executar(registrosPage, () => importarListaJson(arquivo, true));
+    if (arquivo) executar(registrosPage, () => importarListaJson(arquivo, true));
   });
   acionar(registrosPage, {
-    "importar-lista-json": () =>
-      registrosPage.querySelector(".es-importar-lista-json")?.click(),
+    "importar-lista-json": () => registrosPage.querySelector(".es-importar-lista-json")?.click(),
     "prompt-lista-json": mostrarPromptListaJson,
     "enviar-salvo": enviarSalvo,
     "limpar-filtros": () => {
@@ -2206,10 +1965,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       renderRegistros();
     },
     "nova-lista": () => {
-      if (
-        estado.itens.length &&
-        !confirm("Iniciar nova lista e descartar alterações sem salvar?")
-      )
+      if (estado.itens.length && !confirm("Iniciar nova lista e descartar alterações sem salvar?"))
         return;
       reset();
       window.navegar("listas-escolares");

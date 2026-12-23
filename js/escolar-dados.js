@@ -27,22 +27,18 @@ export function validarProduto(valor) {
 }
 
 export function itemEscolar(valor) {
-  const texto =
-    typeof valor.texto === "string" ? valor.texto.trim().slice(0, 220) : "";
+  const texto = typeof valor.texto === "string" ? valor.texto.trim().slice(0, 220) : "";
   if (!texto) throw new Error("Informe o nome do material.");
   const quantidade = valor.quantidade ?? 1000;
   if (
     quantidade != null &&
-    (!Number.isSafeInteger(quantidade) ||
-      quantidade < 1 ||
-      quantidade > 10000000)
+    (!Number.isSafeInteger(quantidade) || quantidade < 1 || quantidade > 10000000)
   ) {
     throw new Error("Quantidade inválida.");
   }
   const id = valor.id ?? crypto.randomUUID();
   if (!idValido(id)) throw new Error("Identificador de material inválido.");
-  const produtoId =
-    quantidade && idValido(valor.produtoId) ? valor.produtoId : null;
+  const produtoId = quantidade && idValido(valor.produtoId) ? valor.produtoId : null;
   const precoManualCentavos =
     Number.isSafeInteger(valor.precoManualCentavos) &&
     valor.precoManualCentavos >= 0 &&
@@ -63,29 +59,22 @@ export function itemEscolar(valor) {
     emFalta: valor.emFalta === true,
     precoManualCentavos,
     precoPersonalizadoCentavos,
-    original:
-      typeof valor.original === "string" ? valor.original.slice(0, 300) : "",
-    unidade:
-      typeof valor.unidade === "string"
-        ? valor.unidade.trim().slice(0, 24) || null
-        : null,
-    unidadeInferida:
-      valor.unidadeInferida === true || !String(valor.unidade ?? "").trim(),
+    original: typeof valor.original === "string" ? valor.original.slice(0, 300) : "",
+    unidade: typeof valor.unidade === "string" ? valor.unidade.trim().slice(0, 24) || null : null,
+    unidadeInferida: valor.unidadeInferida === true || !String(valor.unidade ?? "").trim(),
     motivo: typeof valor.motivo === "string" ? valor.motivo.slice(0, 180) : "",
     status: valor.status === "confirmar" ? "confirmar" : "nao_identificado",
   };
 }
 
-export const idValido = (id) =>
-  typeof id === "string" && /^[a-zA-Z0-9_-]{12,64}$/.test(id);
+export const idValido = (id) => typeof id === "string" && /^[a-zA-Z0-9_-]{12,64}$/.test(id);
 
 export function aplicarPrecos(itens, precos) {
   return itens.map((valor) => {
     const item = itemEscolar(valor);
     const p = precos.get(item.produtoId);
     if (!p) {
-      const valorCentavos =
-        item.precoPersonalizadoCentavos ?? item.precoManualCentavos;
+      const valorCentavos = item.precoPersonalizadoCentavos ?? item.precoManualCentavos;
       return {
         ...item,
         unidade: item.unidade || "UN",
@@ -112,28 +101,16 @@ export function aplicarPrecos(itens, precos) {
 }
 
 const registro = (snap) => ({ ...snap.data(), id: snap.id });
-const encerrado = (status) =>
-  ["Finalizado", "Cancelado", "Excluindo"].includes(status);
+const encerrado = (status) => ["Finalizado", "Cancelado", "Excluindo"].includes(status);
 const PARTES = 320000;
 
 async function hash(texto) {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(texto),
-  );
-  return Array.from(new Uint8Array(bytes), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, "0")).join("");
 }
-const chaveProduto = (p) =>
-  hash(normalizar(p.nome) + "|" + normalizar(p.unidade));
+const chaveProduto = (p) => hash(normalizar(p.nome) + "|" + normalizar(p.unidade));
 
-export function criarAcessoEscolar(
-  sdk,
-  db,
-  sessao,
-  { isAdmin = false, nome = "" } = {},
-) {
+export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = "" } = {}) {
   const {
     collection,
     doc,
@@ -156,10 +133,8 @@ export function criarAcessoEscolar(
     associacoes: collection(db, "escolar_associacoes"),
   };
   const produto = (id) => doc(refs.produtos, id);
-  const preco = (ref, tabela, id) =>
-    doc(ref, "escolar_precos", tabela + "_" + id);
-  const arquivoRef = (ref, id, i) =>
-    doc(ref, "escolar_originais", id + "-" + i);
+  const preco = (ref, tabela, id) => doc(ref, "escolar_precos", tabela + "_" + id);
+  const arquivoRef = (ref, id, i) => doc(ref, "escolar_originais", id + "-" + i);
   const obter = getDocFromServer;
   const listar = getDocsFromServer;
   const admin = () => {
@@ -190,8 +165,7 @@ export function criarAcessoEscolar(
     guardarCache(chave, entrada);
     return entrada.promessa;
   }
-  const obterHistorico = (ref) =>
-    memorizar("historico:" + ref.path, () => obter(ref));
+  const obterHistorico = (ref) => memorizar("historico:" + ref.path, () => obter(ref));
   const cursoresProdutos = new Map();
   function invalidarMutacao(op) {
     if (op.startsWith("produto_")) {
@@ -211,14 +185,9 @@ export function criarAcessoEscolar(
     }
   }
   let canal;
-  if (
-    typeof window !== "undefined" &&
-    typeof BroadcastChannel !== "undefined"
-  ) {
+  if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
     try {
-      canal = new BroadcastChannel(
-        "pf-escolar-" + (db.app?.options?.projectId || "local"),
-      );
+      canal = new BroadcastChannel("pf-escolar-" + (db.app?.options?.projectId || "local"));
       canal.onmessage = () => {
         limparCache();
         cursoresProdutos.clear();
@@ -231,42 +200,40 @@ export function criarAcessoEscolar(
 
   async function catalogo() {
     return memorizar("catalogo", async () => {
-      const snap = await listar(
-        query(refs.produtos, orderBy("nome"), limit(2001)),
-      );
-      if (snap.size > 2000)
-        throw new Error("O catálogo excede 2.000 produtos.");
+      const snap = await listar(query(refs.produtos, orderBy("nome"), limit(2001)));
+      if (snap.size > 2000) throw new Error("O catálogo excede 2.000 produtos.");
       return snap.docs.map(registro);
     });
   }
 
   async function gravarProduto(p, duplicados, atual) {
     const key = await chaveProduto(p);
-    return runTransaction(db, async (tx) => {
-      const chave = doc(refs.chaves, key);
-      const reserva = await tx.get(chave);
-      const antigo = atual && (await tx.get(produto(atual)));
-      if (atual && !antigo.exists()) throw new Error("Produto não encontrado.");
-      const existente = reserva.data()?.produtoId;
-      if (existente && existente !== atual) {
-        if (!duplicados || atual)
-          throw new Error("Já existe um produto com esse nome e unidade.");
-        if (duplicados === "ignorar") return false;
-        if (duplicados === "reusar") {
-          const salvo = await tx.get(produto(existente));
-          if (!salvo.exists())
-            throw new Error("O cadastro vinculado não foi encontrado.");
-          return registro(salvo);
+    return runTransaction(
+      db,
+      async (tx) => {
+        const chave = doc(refs.chaves, key);
+        const reserva = await tx.get(chave);
+        const antigo = atual && (await tx.get(produto(atual)));
+        if (atual && !antigo.exists()) throw new Error("Produto não encontrado.");
+        const existente = reserva.data()?.produtoId;
+        if (existente && existente !== atual) {
+          if (!duplicados || atual)
+            throw new Error("Já existe um produto com esse nome e unidade.");
+          if (duplicados === "ignorar") return false;
+          if (duplicados === "reusar") {
+            const salvo = await tx.get(produto(existente));
+            if (!salvo.exists()) throw new Error("O cadastro vinculado não foi encontrado.");
+            return registro(salvo);
+          }
         }
-      }
-      const pRef =
-        atual || existente ? produto(atual || existente) : doc(refs.produtos);
-      if (antigo && antigo.data().chave !== key)
-        tx.delete(doc(refs.chaves, antigo.data().chave));
-      tx.set(chave, { produtoId: pRef.id });
-      tx.set(pRef, { ...p, chave: key });
-      return duplicados === "reusar" ? { ...p, id: pRef.id } : true;
-    });
+        const pRef = atual || existente ? produto(atual || existente) : doc(refs.produtos);
+        if (antigo && antigo.data().chave !== key) tx.delete(doc(refs.chaves, antigo.data().chave));
+        tx.set(chave, { produtoId: pRef.id });
+        tx.set(pRef, { ...p, chave: key });
+        return duplicados === "reusar" ? { ...p, id: pRef.id } : true;
+      },
+      { maxAttempts: 1 },
+    );
   }
 
   async function lerOrcamento(snap) {
@@ -282,10 +249,7 @@ export function criarAcessoEscolar(
     const ids = [...new Set(itens.map((i) => i.produtoId).filter(Boolean))];
     const precos = new Map(
       await Promise.all(
-        ids.map(async (id) => [
-          id,
-          (await obterHistorico(preco(snap.ref, o.tabela, id))).data(),
-        ]),
+        ids.map(async (id) => [id, (await obterHistorico(preco(snap.ref, o.tabela, id))).data()]),
       ),
     );
     const calculados = aplicarPrecos(itens, precos);
@@ -300,9 +264,7 @@ export function criarAcessoEscolar(
         a.partes > 0 &&
         a.partes <= 9,
     );
-    const avisos = o.avisos
-      .filter((a) => typeof a === "string")
-      .map((a) => a.slice(0, 220));
+    const avisos = o.avisos.filter((a) => typeof a === "string").map((a) => a.slice(0, 220));
     const resumo = resumir(calculados, o.desconto);
     let status = o.fase;
     if (status === "Em revisão")
@@ -335,31 +297,20 @@ export function criarAcessoEscolar(
     for (const id of new Set(itens.map((i) => i.produtoId).filter(Boolean))) {
       const existente = cache.get("historico:" + preco(ref, tabela, id).path);
       // O preço já gravado nessa tabela é imutável; reprecificar sempre volta ao servidor.
-      if (
-        !forcar &&
-        existente?.ate > Date.now() &&
-        (await existente.promessa).exists()
-      )
-        continue;
+      if (!forcar && existente?.ate > Date.now() && (await existente.promessa).exists()) continue;
       ids.push(id);
     }
     for (let offset = 0; offset < ids.length; offset += 8) {
       const grupo = ids.slice(offset, offset + 8);
       await runTransaction(db, async (tx) => {
-        const existentes = await Promise.all(
-          grupo.map((id) => tx.get(preco(ref, tabela, id))),
-        );
+        const existentes = await Promise.all(grupo.map((id) => tx.get(preco(ref, tabela, id))));
         const faltantes = existentes.flatMap((snap, i) =>
           forcar || !snap.exists() ? [grupo[i]] : [],
         );
-        const produtos = await Promise.all(
-          faltantes.map((id) => tx.get(produto(id))),
-        );
+        const produtos = await Promise.all(faltantes.map((id) => tx.get(produto(id))));
         for (const snap of produtos) {
           if (!snap.exists())
-            throw new Error(
-              "Um produto saiu do catálogo. Revise a associação para continuar.",
-            );
+            throw new Error("Um produto saiu do catálogo. Revise a associação para continuar.");
           const { nome, unidade, valorCentavos } = snap.data();
           tx.set(preco(ref, tabela, snap.id), {
             produtoId: snap.id,
@@ -376,8 +327,7 @@ export function criarAcessoEscolar(
   async function gravarOrcamento(ref, corpo, forcar) {
     const anterior = await obter(ref);
     const base = versaoAtual(anterior, corpo.versao);
-    if (encerrado(base.fase))
-      throw new Error("Reabra o orçamento antes de editar.");
+    if (encerrado(base.fase)) throw new Error("Reabra o orçamento antes de editar.");
     const itens = (forcar ? base.itens : corpo.itens)
       ?.map(itemEscolar)
       .map((item) => ({ ...item, unidade: item.unidade || "UN" }));
@@ -399,18 +349,13 @@ export function criarAcessoEscolar(
       const arquivo = {
         id: crypto.randomUUID(),
         nome: String(a.nome || "Documento").slice(0, 150),
-        tipo: await tipoArquivo(
-          new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))]),
-        ),
+        tipo: await tipoArquivo(new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))])),
         bytes: bin.length,
         partes: Math.ceil(a.base64.length / PARTES),
       };
       arquivos.push(arquivo);
       for (let i = 0; i < arquivo.partes; i++)
-        partes.push([
-          arquivoRef(ref, arquivo.id, i),
-          a.base64.slice(i * PARTES, (i + 1) * PARTES),
-        ]);
+        partes.push([arquivoRef(ref, arquivo.id, i), a.base64.slice(i * PARTES, (i + 1) * PARTES)]);
     }
     await registrarPrecos(ref, itens, tabela, forcar);
     await runTransaction(db, async (tx) => {
@@ -447,9 +392,7 @@ export function criarAcessoEscolar(
       if (typeof observacao !== "string" || observacao.length > 4000)
         throw Error("A observação deve ter até 4.000 caracteres.");
       const telefone = validarTelefoneCliente(
-        !forcar && corpo.cadastro?.telefone != null
-          ? corpo.cadastro.telefone
-          : base.telefone || "",
+        !forcar && corpo.cadastro?.telefone != null ? corpo.cadastro.telefone : base.telefone || "",
       );
       tx.update(ref, {
         ...cadastro,
@@ -462,9 +405,7 @@ export function criarAcessoEscolar(
         arquivos,
         avisos: forcar
           ? base.avisos
-          : (corpo.avisos ?? [])
-              .slice(0, 40)
-              .map((v) => String(v).slice(0, 220)),
+          : (corpo.avisos ?? []).slice(0, 40).map((v) => String(v).slice(0, 220)),
         fase: "Em revisão",
         versao: base.versao + 1,
       });
@@ -476,8 +417,7 @@ export function criarAcessoEscolar(
     await runTransaction(db, async (tx) => {
       const anterior = await tx.get(ref);
       const base = versaoAtual(anterior, versao);
-      if (base.fase !== "Excluindo")
-        tx.update(ref, { fase: "Excluindo", versao: base.versao + 1 });
+      if (base.fase !== "Excluindo") tx.update(ref, { fase: "Excluindo", versao: base.versao + 1 });
     });
     for (const grupo of ["escolar_precos", "escolar_originais"]) {
       const sub = collection(ref, grupo);
@@ -495,12 +435,7 @@ export function criarAcessoEscolar(
 
   const operacoes = {
     catalogo,
-    async produtos_pagina({
-      pagina = 1,
-      busca = "",
-      unidade = "",
-      atualizar = false,
-    }) {
+    async produtos_pagina({ pagina = 1, busca = "", unidade = "", atualizar = false }) {
       admin();
       if (atualizar) {
         limparCache();
@@ -512,9 +447,7 @@ export function criarAcessoEscolar(
       // existente: catálogo completo apenas quando esses recursos são usados.
       if (termo || unidade || cache.get("catalogo")?.ate > Date.now()) {
         const produtos = (await catalogo()).filter(
-          (p) =>
-            (!unidade || p.unidade === unidade) &&
-            normalizar(p.nome).includes(termo),
+          (p) => (!unidade || p.unidade === unidade) && normalizar(p.nome).includes(termo),
         );
         pagina = Math.min(pagina, Math.max(1, Math.ceil(produtos.length / 30)));
         return {
@@ -539,10 +472,7 @@ export function criarAcessoEscolar(
               "O catálogo foi atualizado durante a consulta. Atualize a página de produtos.",
             );
           if (snap.docs.length)
-            cursoresProdutos.set(
-              n,
-              snap.docs[Math.min(29, snap.docs.length - 1)],
-            );
+            cursoresProdutos.set(n, snap.docs[Math.min(29, snap.docs.length - 1)]);
           return {
             pagina: n,
             itens: snap.docs.slice(0, 30).map(registro),
@@ -593,20 +523,14 @@ export function criarAcessoEscolar(
       const resultados = await Promise.all(
         itens.slice(0, MAX_ITENS).map(async (entrada) => {
           const item = itemEscolar(entrada);
-          const chave = await hash(
-            "reconhecimento:" + chaveAprendizado(item.texto),
-          );
+          const chave = await hash("reconhecimento:" + chaveAprendizado(item.texto));
           let associacao = (
-            await memorizar("associacao:" + chave, () =>
-              obter(doc(refs.associacoes, chave)),
-            )
+            await memorizar("associacao:" + chave, () => obter(doc(refs.associacoes, chave)))
           ).data();
           if (!associacao) {
             const antiga = await hash(normalizar(item.texto));
             associacao = (
-              await memorizar("associacao:" + antiga, () =>
-                obter(doc(refs.associacoes, antiga)),
-              )
+              await memorizar("associacao:" + antiga, () => obter(doc(refs.associacoes, antiga)))
             ).data();
           }
           const resultado = identificar(item, produtos, associacao?.produtoId);
@@ -638,8 +562,7 @@ export function criarAcessoEscolar(
         unicos.set(await chaveProduto(p), p);
       }
       let gravados = 0;
-      for (const p of unicos.values())
-        if (await gravarProduto(p, duplicados)) gravados++;
+      for (const p of unicos.values()) if (await gravarProduto(p, duplicados)) gravados++;
       return { gravados, ignorados: produtos.length - gravados };
     },
     async produto_excluir({ ids }) {
@@ -658,32 +581,21 @@ export function criarAcessoEscolar(
     async associacoes() {
       admin();
       return memorizar("associacoes", async () =>
-        (
-          await listar(query(refs.associacoes, orderBy("texto"), limit(2000)))
-        ).docs.map(registro),
+        (await listar(query(refs.associacoes, orderBy("texto"), limit(2000)))).docs.map(registro),
       );
     },
-    async associar(
-      { texto, textos = [], produtoId, emFalta = false },
-      _sinal,
-      usuario,
-    ) {
+    async associar({ texto, textos = [], produtoId, emFalta = false }, _sinal, usuario) {
       admin();
-      if (!idValido(produtoId))
-        throw new Error("Selecione um produto válido para memorizar.");
+      if (!idValido(produtoId)) throw new Error("Selecione um produto válido para memorizar.");
       const variantes = new Map();
-      for (const valor of [
-        texto,
-        ...(Array.isArray(textos) ? textos.slice(0, 2) : []),
-      ]) {
+      for (const valor of [texto, ...(Array.isArray(textos) ? textos.slice(0, 2) : [])]) {
         const nome = String(valor ?? "")
             .trim()
             .slice(0, 220),
           chave = "reconhecimento:" + chaveAprendizado(nome);
         if (chave !== "reconhecimento:") variantes.set(chave, nome);
       }
-      if (!variantes.size)
-        throw new Error("Informe o texto do material para memorizar.");
+      if (!variantes.size) throw new Error("Informe o texto do material para memorizar.");
       const lote = writeBatch(db);
       for (const [chave, nome] of variantes)
         lote.set(doc(refs.associacoes, await hash(chave)), {
@@ -707,8 +619,7 @@ export function criarAcessoEscolar(
         const anterior = await tx.get(contador);
         sinal?.throwIfAborted();
         const numero = (anterior.data()?.ultimo ?? 0) + 1;
-        if (!Number.isSafeInteger(numero))
-          throw new Error("Limite da numeração atingido.");
+        if (!Number.isSafeInteger(numero)) throw new Error("Limite da numeração atingido.");
         const ref = doc(refs.orcamentos, String(numero));
         tx.set(contador, { ultimo: numero });
         tx.set(ref, {
@@ -726,54 +637,42 @@ export function criarAcessoEscolar(
         return { id: ref.id, versao: 1 };
       });
     },
-    async orcamentos(
-      { cursor, apenasMeus, tamanho, atualizar },
-      _sinal,
-      usuario,
-    ) {
+    async orcamentos({ cursor, apenasMeus, tamanho, atualizar }, _sinal, usuario) {
       if (atualizar) limparCache();
-      return memorizar(
-        "orcamentos:" + JSON.stringify([cursor, apenasMeus, tamanho]),
-        async () => {
-          const filtros =
-            !isAdmin || apenasMeus ? [where("dono", "==", usuario.uid)] : [];
-          filtros.push(orderBy("criadoEm", "desc"));
-          let depois = cursor
-            ? await memorizar("cursor:" + cursor, () =>
-                obter(doc(refs.orcamentos, cursor)),
-              )
-            : null;
-          const porPagina = 30;
-          // Compatível com as regras atuais: cada consulta aceita até 21 documentos.
-          const docs = [];
-          while (docs.length < porPagina + 1) {
-            const tamanhoLote = Math.min(21, porPagina + 1 - docs.length);
-            const lote = await listar(
-              query(
-                refs.orcamentos,
-                ...filtros,
-                ...(depois ? [startAfter(depois)] : []),
-                limit(tamanhoLote),
-              ),
-            );
-            docs.push(...lote.docs);
-            if (lote.size < tamanhoLote) break;
-            depois = lote.docs.at(-1);
-          }
-          const snap = { docs, size: docs.length };
-          for (const documento of snap.docs)
-            guardarCache("cursor:" + documento.id, {
-              ate: Date.now() + 120000,
-              promessa: Promise.resolve(documento),
-            });
-          return {
-            registros: await Promise.all(
-              snap.docs.slice(0, porPagina).map(lerOrcamento),
+      return memorizar("orcamentos:" + JSON.stringify([cursor, apenasMeus, tamanho]), async () => {
+        const filtros = !isAdmin || apenasMeus ? [where("dono", "==", usuario.uid)] : [];
+        filtros.push(orderBy("criadoEm", "desc"));
+        let depois = cursor
+          ? await memorizar("cursor:" + cursor, () => obter(doc(refs.orcamentos, cursor)))
+          : null;
+        const porPagina = 30;
+        // Compatível com as regras atuais: cada consulta aceita até 21 documentos.
+        const docs = [];
+        while (docs.length < porPagina + 1) {
+          const tamanhoLote = Math.min(21, porPagina + 1 - docs.length);
+          const lote = await listar(
+            query(
+              refs.orcamentos,
+              ...filtros,
+              ...(depois ? [startAfter(depois)] : []),
+              limit(tamanhoLote),
             ),
-            proximo: snap.size > porPagina ? snap.docs[porPagina - 1].id : null,
-          };
-        },
-      );
+          );
+          docs.push(...lote.docs);
+          if (lote.size < tamanhoLote) break;
+          depois = lote.docs.at(-1);
+        }
+        const snap = { docs, size: docs.length };
+        for (const documento of snap.docs)
+          guardarCache("cursor:" + documento.id, {
+            ate: Date.now() + 120000,
+            promessa: Promise.resolve(documento),
+          });
+        return {
+          registros: await Promise.all(snap.docs.slice(0, porPagina).map(lerOrcamento)),
+          proximo: snap.size > porPagina ? snap.docs[porPagina - 1].id : null,
+        };
+      });
     },
     async orcamento({ id }) {
       return lerOrcamento(await obter(doc(refs.orcamentos, id)));
@@ -795,17 +694,12 @@ export function criarAcessoEscolar(
         throw new Error("Status inválido.");
       if (status === "Finalizado") {
         const o = await lerOrcamento(await obter(ref));
-        if (
-          !o.itens.length ||
-          o.avisos.length ||
-          o.resumo.confirmados < o.resumo.totalItens
-        )
+        if (!o.itens.length || o.avisos.length || o.resumo.confirmados < o.resumo.totalItens)
           throw new Error("Resolva as pendências antes de finalizar.");
       }
       await runTransaction(db, async (tx) => {
         const base = versaoAtual(await tx.get(ref), versao);
-        if (base.fase === "Excluindo")
-          throw new Error("Este orçamento está em exclusão.");
+        if (base.fase === "Excluindo") throw new Error("Este orçamento está em exclusão.");
         tx.update(ref, {
           fase: status === "Aguardando revisão" ? "Em revisão" : status,
           versao: versao + 1,
@@ -823,12 +717,9 @@ export function criarAcessoEscolar(
       if (!a || !Number.isInteger(a.partes) || a.partes < 1 || a.partes > 9)
         throw new Error("Arquivo não encontrado.");
       const partes = await Promise.all(
-        Array.from({ length: a.partes }, (_, i) =>
-          obter(arquivoRef(ref, a.id, i)),
-        ),
+        Array.from({ length: a.partes }, (_, i) => obter(arquivoRef(ref, a.id, i))),
       );
-      if (partes.some((p) => !p.exists()))
-        throw new Error("Arquivo incompleto.");
+      if (partes.some((p) => !p.exists())) throw new Error("Arquivo incompleto.");
       const base64 = partes.map((p) => p.data().dados).join("");
       const tipo = await tipoArquivo(
         new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))]),
@@ -864,13 +755,9 @@ export function criarAcessoEscolar(
       }
     } catch (e) {
       if (e.code === "permission-denied")
-        throw new Error(
-          "Acesso recusado. Verifique a conta e as regras publicadas do Firebase.",
-        );
+        throw new Error("Acesso recusado. Verifique a conta e as regras publicadas do Firebase.");
       if (e.code === "unavailable")
-        throw new Error(
-          "O Firebase está indisponível. Verifique a conexão e tente novamente.",
-        );
+        throw new Error("O Firebase está indisponível. Verifique a conexão e tente novamente.");
       throw e;
     }
   };
