@@ -78,12 +78,14 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     columnStyles:{0:{cellWidth:112},1:{cellWidth:76}},
   });
 
+  let tabelaAnteriorQuebrouPagina = false;
   for (let inicio = 0; inicio < linhas.length;) {
     const limite = inicio === 0 ? 10 : 22;
     const grupo = linhas.slice(inicio, inicio + limite);
-    if (inicio > 0) pdf.addPage();
+    const paginasAntesDaTabela = pdf.getNumberOfPages();
+    if (inicio > 0 && !tabelaAnteriorQuebrouPagina) pdf.addPage();
     tabelaPdf({
-      margin:margens, startY:inicio === 0 ? pdf.lastAutoTable.finalY + 7 : margens.top, theme:'grid',
+      margin:margens, startY:inicio === 0 || tabelaAnteriorQuebrouPagina ? pdf.lastAutoTable.finalY + 5 : margens.top, theme:'grid',
       head:[['ITEM','DESCRIÇÃO / PRODUTO','STATUS','UNIDADE DE MEDIDA','QUANTIDADE','VALOR UNITÁRIO','VALOR TOTAL']],
       body:grupo.map(({item,descricao,preco}, indice) => {
         const disponibilidade = item.emFalta ? 'Em falta' : Number.isInteger(preco) ? 'Disponível' : 'A confirmar';
@@ -97,6 +99,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
       columnStyles:{0:{cellWidth:13,halign:'center'},1:{cellWidth:44},2:{cellWidth:25,halign:'center',fontSize:8,cellPadding:2},3:{cellWidth:22,halign:'center'},
         4:{cellWidth:22,halign:'center'},5:{cellWidth:29,halign:'right'},6:{cellWidth:33,halign:'right',fontStyle:'bold'}},
     });
+    tabelaAnteriorQuebrouPagina = pdf.getNumberOfPages() > paginasAntesDaTabela;
     inicio += grupo.length;
   }
 
