@@ -11,6 +11,7 @@ import { montarPaginacao } from './paginacao.js';
 import { iniciarPaginacaoTabelas, revelarRegistroPaginado } from './tabelas-paginadas.js';
 import { lerCatalogo, revisarImportacao } from './escolar-importacao.js';
 import { formatarTextoPdf } from './escolar-texto-pdf.js';
+import { blobPdfComLinksNovaAba } from './pdf-links.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g,ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dinheiro = (c) => Number.isInteger(c) ? moeda.format(c/100) : '—';
@@ -566,7 +567,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     avisar(cliente,'Materiais iguais foram agrupados e as quantidades foram somadas.');
   }
   async function arquivoParaCompartilhar(orcamento=null) {
-    return new File([(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||{...estado.orcamento,validade:estado.cadastro.validade,observacao:estado.cadastro.observacao})).output('blob')],'orcamento-escolar.pdf',{type:'application/pdf'});
+    return new File([blobPdfComLinksNovaAba(await pdfOrcamento(orcamento?.itens||estado.itens,orcamento?.avisos||estado.avisos,orcamento||{...estado.orcamento,validade:estado.cadastro.validade,observacao:estado.cadastro.observacao}))],'orcamento-escolar.pdf',{type:'application/pdf'});
   }
   async function compartilhar(mensagem='',orcamento=null) {
     const arquivo=await arquivoParaCompartilhar(orcamento);
@@ -663,7 +664,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     salvar:() => salvar(),
     pdf:async () => {
       const pdf = await pdfOrcamento(estado.itens,estado.avisos,{...estado.orcamento,validade:estado.cadastro.validade});
-      baixar(pdf.output('blob'),'orcamento-escolar.pdf');
+      baixar(blobPdfComLinksNovaAba(pdf),'orcamento-escolar.pdf');
       if (estado.itens.some(i => i.status !== 'identificado')) localizarMaterialPendente();
     },
     'enviar-cliente':()=>abrirEnvioEscolar(estado.cadastro.cliente||estado.orcamento?.cliente,compartilhar,resumir(estado.itens,estado.orcamento?.desconto).totalCentavos,{telefone:estado.cadastro.telefone||'',prepararPdf:()=>arquivoParaCompartilhar(),baixarPdf:arquivo=>baixar(arquivo,arquivo.name)}),
@@ -672,7 +673,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     imprimir:async () => {
       const pdf = await pdfOrcamento(estado.itens,estado.avisos,{...estado.orcamento,validade:estado.cadastro.validade});
       pdf.autoPrint();
-      const blob = pdf.output('blob'), url = URL.createObjectURL(blob);
+      const blob = blobPdfComLinksNovaAba(pdf), url = URL.createObjectURL(blob);
       if (!window.open(url,'_blank')) abrirBlob(blob,'orcamento-escolar.pdf');
       setTimeout(()=>URL.revokeObjectURL(url),60000);
     },
@@ -1131,7 +1132,7 @@ export function iniciarEscolar(isAdmin,endpoint) {
     "pdf-salvo":async id => {
       const o = await endpoint("orcamento",{id});
       const pdf = await pdfOrcamento(o.itens,o.avisos,o);
-      baixar(pdf.output("blob"),"orcamento-escolar.pdf");
+      baixar(blobPdfComLinksNovaAba(pdf),"orcamento-escolar.pdf");
     },
     atualizar:() => carregarRegistros(),
     'abrir-orcamento':async (id) => {

@@ -3,12 +3,13 @@
 // ============================================================
 // Sobe a versão do cache sempre que alterar arquivos estáticos
 // para forçar os usuários a receberem a versão nova.
-const CACHE_VERSION = "pf-cache-orcamento-rodape-localizacao-v105";
+const CACHE_VERSION = "pf-cache-pdf-links-nova-aba-v106";
 const CACHE_NAME = `papelaria-futura-${CACHE_VERSION}`;
 
 const APP_SHELL = [
   "./js/orcamento-totais.js",
   "./js/escolar-texto-pdf.js",
+  "./js/pdf-links.js",
   "./js/escolar-colegios.js",
   "./js/escolar-envio.js",
   "./js/telefone-cliente.js",

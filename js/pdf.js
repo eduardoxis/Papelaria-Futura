@@ -1,6 +1,7 @@
 import {AVALIAR_PAPELARIA, CREDITO_DESENVOLVIMENTO, INSTAGRAM_PAPELARIA, MAPS_PAPELARIA, WHATSAPP_PAPELARIA, telefoneNaArte} from './contato-papelaria.js';
 import { withLoading } from "./loading.js";
 import { lerTotaisOrcamento, calcularItemOrcamento } from "./orcamento-totais.js";
+import { blobPdfComLinksNovaAba } from "./pdf-links.js";
 
 // ============================================================
 // pdf.js — Gerador de Cotação PDF — Papelaria Futura Centro
@@ -23,7 +24,7 @@ async function carregarImagemBase64(caminho) {
 // Faz o download pelo navegador com um Blob. É mais confiável que doc.save()
 // em telas que mantêm o PDF gerado, mas não acionam o download automaticamente.
 function baixarPdf(doc, nomeArquivo, retornarArquivo = false) {
-  const blob = doc.output("blob");
+  const blob = blobPdfComLinksNovaAba(doc);
   if (retornarArquivo) return new File([blob], nomeArquivo, { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
