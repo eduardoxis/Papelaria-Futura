@@ -5,10 +5,7 @@ import * as sdk from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firesto
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { auth } from "./firebase-config.js";
 import { criarCacheLeituras, colecoesRelacionadas } from "./leituras-cache.js";
-import {
-  executarFirebaseComLimite,
-  iniciarLoadingBanco,
-} from "./firebase-limites.js";
+import { executarFirebaseComLimite, iniciarLoadingBanco } from "./firebase-limites.js";
 const documentos = criarCacheLeituras({ igual: (a, b) => a === b });
 const leiturasServidor = criarCacheLeituras({ igual: sdk.queryEqual });
 const leiturasDocumentosServidor = criarCacheLeituras({
@@ -16,9 +13,7 @@ const leiturasDocumentosServidor = criarCacheLeituras({
 });
 const chaveDocumento = (ref) => {
   const projeto =
-    ref.firestore?._databaseId?.projectId ||
-    ref.firestore?.app?.options?.projectId ||
-    "";
+    ref.firestore?._databaseId?.projectId || ref.firestore?.app?.options?.projectId || "";
   return projeto + "\0" + ref.path;
 };
 export function getDoc(ref) {
@@ -37,40 +32,29 @@ export function getDoc(ref) {
 }
 export function getDocFromServer(ref) {
   const caminho = ref.path || "";
-  if (!caminho)
-    return executarFirebaseComLimite(() => sdk.getDocFromServer(ref));
+  if (!caminho) return executarFirebaseComLimite(() => sdk.getDocFromServer(ref));
   const colecao = caminho.slice(0, caminho.lastIndexOf("/"));
-  return leiturasDocumentosServidor
-    .ler(
-      chaveDocumento(ref),
-      () => executarFirebaseComLimite(() => sdk.getDocFromServer(ref)),
-      {
-        dono: auth.currentUser?.uid || "",
-        colecao,
-        ttl: 0,
-      },
-    )
-    .then((resultado) => {
-      invalidarDadosEmMemoria([colecao]);
-      return resultado;
-    });
+  return leiturasDocumentosServidor.ler(
+    chaveDocumento(ref),
+    () => executarFirebaseComLimite(() => sdk.getDocFromServer(ref)),
+    {
+      dono: auth.currentUser?.uid || "",
+      colecao,
+      ttl: 0,
+    },
+  );
 }
 export function getDocsFromServer(consulta) {
   const colecao = caminhoConsulta(consulta);
-  return leiturasServidor
-    .ler(
-      consulta,
-      () => executarFirebaseComLimite(() => sdk.getDocsFromServer(consulta)),
-      {
-        dono: auth.currentUser?.uid || "",
-        colecao,
-        ttl: 0,
-      },
-    )
-    .then((resultado) => {
-      if (colecao) invalidarDadosEmMemoria([colecao]);
-      return resultado;
-    });
+  return leiturasServidor.ler(
+    consulta,
+    () => executarFirebaseComLimite(() => sdk.getDocsFromServer(consulta)),
+    {
+      dono: auth.currentUser?.uid || "",
+      colecao,
+      ttl: 0,
+    },
+  );
 }
 export const getAggregateFromServer = (...a) =>
   executarFirebaseComLimite(() => sdk.getAggregateFromServer(...a));
@@ -78,12 +62,9 @@ export function onSnapshot(ref, ...args) {
   const concluir = iniciarLoadingBanco();
   const receber = () => {
     concluir();
-    invalidarLeituras([
-      ref.type === "document" ? caminhoGravacao(ref) : caminhoConsulta(ref),
-    ]);
+    invalidarLeituras([ref.type === "document" ? caminhoGravacao(ref) : caminhoConsulta(ref)]);
   };
-  const observer = (a) =>
-    a && typeof a === "object" && ("next" in a || "error" in a);
+  const observer = (a) => a && typeof a === "object" && ("next" in a || "error" in a);
   let indiceCallback = 0;
   const observar = args.map((a) => {
     if (typeof a === "function") {
@@ -108,10 +89,7 @@ export function onSnapshot(ref, ...args) {
       };
     return a;
   });
-  if (
-    !args.some(observer) &&
-    args.filter((a) => typeof a === "function").length === 1
-  ) {
+  if (!args.some(observer) && args.filter((a) => typeof a === "function").length === 1) {
     observar.push((e) => {
       concluir();
       console.error("Falha ao acompanhar os dados:", e);
@@ -135,16 +113,9 @@ const resumos = criarCacheLeituras();
 let revisaoGeral = 0;
 const revisoes = new Map();
 export function versaoLeituras(consulta) {
-  const caminho =
-    typeof consulta === "string" ? consulta : caminhoConsulta(consulta);
-  const relevantes = [...revisoes].filter(([c]) =>
-    colecoesRelacionadas(caminho, c),
-  );
-  return JSON.stringify([
-    auth.currentUser?.uid || "",
-    revisaoGeral,
-    relevantes,
-  ]);
+  const caminho = typeof consulta === "string" ? consulta : caminhoConsulta(consulta);
+  const relevantes = [...revisoes].filter(([c]) => colecoesRelacionadas(caminho, c));
+  return JSON.stringify([auth.currentUser?.uid || "", revisaoGeral, relevantes]);
 }
 const catalogosEstaveis = new Set([
   "pf_servicos",
@@ -153,8 +124,7 @@ const catalogosEstaveis = new Set([
   "clientes_cadastro",
   "pf_comissao_vendedores",
 ]);
-const caminhoConsulta = (referencia) =>
-  referencia.path || consultas.get(referencia) || "";
+const caminhoConsulta = (referencia) => referencia.path || consultas.get(referencia) || "";
 const caminhoGravacao = (referencia) => {
   const partes = referencia.path.split("/");
   if (referencia.type !== "collection") partes.pop();
@@ -177,15 +147,11 @@ export function query(origem, ...filtros) {
 }
 export function getDocs(consulta) {
   const colecao = caminhoConsulta(consulta);
-  return cache.ler(
-    consulta,
-    () => executarFirebaseComLimite(() => sdk.getDocs(consulta)),
-    {
-      dono: auth.currentUser?.uid || "",
-      colecao,
-      ttl: catalogosEstaveis.has(colecao) ? 300000 : 120000,
-    },
-  );
+  return cache.ler(consulta, () => executarFirebaseComLimite(() => sdk.getDocs(consulta)), {
+    dono: auth.currentUser?.uid || "",
+    colecao,
+    ttl: catalogosEstaveis.has(colecao) ? 300000 : 120000,
+  });
 }
 let canal;
 if (typeof window !== "undefined") {
@@ -201,12 +167,7 @@ if (typeof window !== "undefined") {
     "click",
     (e) => {
       const botao = e.target.closest?.("button");
-      if (
-        botao &&
-        /atualizar|consultar novamente|tentar novamente/i.test(
-          botao.textContent,
-        )
-      )
+      if (botao && /atualizar|consultar novamente|tentar novamente/i.test(botao.textContent))
         invalidarLeituras();
     },
     true,
@@ -221,10 +182,7 @@ export function invalidarLeituras(colecoes = null, avisar = false) {
     if (canal) canal.postMessage({ colecoes });
     else
       try {
-        localStorage.setItem(
-          "pf_listas_revisao",
-          String(Date.now()) + Math.random(),
-        );
+        localStorage.setItem("pf_listas_revisao", String(Date.now()) + Math.random());
       } catch {}
   }
 }
@@ -257,21 +215,14 @@ export function memorizarResumo(chave, colecao, executar, ttl = 120000) {
   });
 }
 async function gravar(acao, colecoes) {
-  invalidarLeituras(colecoes);
-  try {
-    return await executarFirebaseComLimite(acao);
-  } finally {
-    invalidarLeituras(colecoes, true);
-  }
+  const resultado = await executarFirebaseComLimite(acao);
+  invalidarLeituras(colecoes, true);
+  return resultado;
 }
-export const addDoc = (r, ...a) =>
-  gravar(() => sdk.addDoc(r, ...a), [caminhoGravacao(r)]);
-export const setDoc = (r, ...a) =>
-  gravar(() => sdk.setDoc(r, ...a), [caminhoGravacao(r)]);
-export const updateDoc = (r, ...a) =>
-  gravar(() => sdk.updateDoc(r, ...a), [caminhoGravacao(r)]);
-export const deleteDoc = (r) =>
-  gravar(() => sdk.deleteDoc(r), [caminhoGravacao(r)]);
+export const addDoc = (r, ...a) => gravar(() => sdk.addDoc(r, ...a), [caminhoGravacao(r)]);
+export const setDoc = (r, ...a) => gravar(() => sdk.setDoc(r, ...a), [caminhoGravacao(r)]);
+export const updateDoc = (r, ...a) => gravar(() => sdk.updateDoc(r, ...a), [caminhoGravacao(r)]);
+export const deleteDoc = (r) => gravar(() => sdk.deleteDoc(r), [caminhoGravacao(r)]);
 export function writeBatch(db) {
   const lote = sdk.writeBatch(db),
     colecoes = new Set();
@@ -286,24 +237,22 @@ export function writeBatch(db) {
 }
 export async function runTransaction(db, executar, opcoes) {
   const colecoes = new Set();
-  try {
-    return await executarFirebaseComLimite(() =>
-      sdk.runTransaction(
-        db,
-        (tx) => {
-          const fachada = { get: (r) => tx.get(r) };
-          for (const metodo of ["set", "update", "delete"])
-            fachada[metodo] = (r, ...a) => {
-              colecoes.add(caminhoGravacao(r));
-              tx[metodo](r, ...a);
-              return fachada;
-            };
-          return executar(fachada);
-        },
-        opcoes,
-      ),
-    );
-  } finally {
-    invalidarLeituras([...colecoes], true);
-  }
+  const resultado = await executarFirebaseComLimite(() =>
+    sdk.runTransaction(
+      db,
+      (tx) => {
+        const fachada = { get: (r) => tx.get(r) };
+        for (const metodo of ["set", "update", "delete"])
+          fachada[metodo] = (r, ...a) => {
+            colecoes.add(caminhoGravacao(r));
+            tx[metodo](r, ...a);
+            return fachada;
+          };
+        return executar(fachada);
+      },
+      opcoes,
+    ),
+  );
+  if (colecoes.size) invalidarLeituras([...colecoes], true);
+  return resultado;
 }

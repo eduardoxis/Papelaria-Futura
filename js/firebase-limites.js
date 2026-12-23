@@ -2,15 +2,14 @@ export const MENSAGEM_COTA_FIREBASE =
   "O Firebase atingiu a cota de operações do projeto. Aguarde a liberação da cota antes de tentar novamente.";
 export function ehCotaFirebase(erro) {
   return (
-    String(erro?.code || "").replace(/^firestore\//, "") ===
-      "resource-exhausted" ||
+    String(erro?.code || "").replace(/^firestore\//, "") === "resource-exhausted" ||
     /quota exceeded/i.test(String(erro?.message || ""))
   );
 }
 export function criarControleCotaFirebase({
   agora = () => Date.now(),
   armazenamento = () => globalThis.localStorage,
-  pausaMs = 60000,
+  pausaMs = 300000,
 } = {}) {
   let pausaAte = 0;
   const chave = "pf_firestore_pausa_cota_ate";
@@ -64,9 +63,7 @@ export function iniciarLoadingBanco(texto = "Carregando dados") {
   const id = Symbol();
   const emitir = (inicio) => {
     if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("pf-operacao", { detail: { id, inicio, texto } }),
-      );
+      window.dispatchEvent(new CustomEvent("pf-operacao", { detail: { id, inicio, texto } }));
     }
   };
   emitir(true);

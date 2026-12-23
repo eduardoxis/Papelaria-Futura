@@ -119,6 +119,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     orderBy,
     limit,
     startAfter,
+    documentId,
     getDocFromServer,
     getDocsFromServer,
     writeBatch,
@@ -199,11 +200,55 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
   }
 
   async function catalogo() {
-    return memorizar("catalogo", async () => {
-      const snap = await listar(query(refs.produtos, orderBy("nome"), limit(2001)));
-      if (snap.size > 2000) throw new Error("O catálogo excede 2.000 produtos.");
-      return snap.docs.map(registro);
-    });
+    return memorizar(
+      "catalogo",
+      async () => {
+        const snap = await listar(query(refs.produtos, orderBy("nome"), limit(2001)));
+        if (snap.size > 2000) throw new Error("O catálogo excede 2.000 produtos.");
+        return snap.docs.map(registro);
+      },
+      300000,
+    );
+  }
+
+  async function buscarAssociacoes(chaves) {
+    const ids = [...new Set(chaves)].filter(Boolean);
+    const resultado = new Map();
+    if (!isAdmin || typeof documentId !== "function") {
+      await Promise.all(
+        ids.map(async (id) => {
+          const valor = await memorizar("associacao:" + id, async () => {
+            const snap = await obter(doc(refs.associacoes, id));
+            return snap.exists() ? snap.data() : null;
+          });
+          resultado.set(id, valor);
+        }),
+      );
+      return resultado;
+    }
+    const pendentes = [];
+    for (const id of ids) {
+      const chave = "associacao:" + id;
+      const existente = cache.get(chave);
+      if (existente && existente.ate > Date.now()) resultado.set(id, await existente.promessa);
+      else pendentes.push(id);
+    }
+    for (let inicio = 0; inicio < pendentes.length; inicio += 30) {
+      const lote = pendentes.slice(inicio, inicio + 30).sort();
+      const encontrados = await memorizar("associacoes-lote:" + lote.join(","), async () => {
+        const snap = await listar(query(refs.associacoes, where(documentId(), "in", lote)));
+        return new Map(snap.docs.map((docSnap) => [docSnap.id, docSnap.data()]));
+      });
+      for (const id of lote) {
+        const valor = encontrados.get(id) || null;
+        resultado.set(id, valor);
+        guardarCache("associacao:" + id, {
+          ate: Date.now() + 120000,
+          promessa: Promise.resolve(valor),
+        });
+      }
+    }
+    return resultado;
   }
 
   async function gravarProduto(p, duplicados, atual) {
@@ -520,29 +565,30 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       const produtos = await catalogo();
       sinal?.throwIfAborted();
       const p = new Map(produtos.map((i) => [i.id, i]));
-      const resultados = await Promise.all(
+      const preparados = await Promise.all(
         itens.slice(0, MAX_ITENS).map(async (entrada) => {
           const item = itemEscolar(entrada);
-          const chave = await hash("reconhecimento:" + chaveAprendizado(item.texto));
-          let associacao = (
-            await memorizar("associacao:" + chave, () => obter(doc(refs.associacoes, chave)))
-          ).data();
-          if (!associacao) {
-            const antiga = await hash(normalizar(item.texto));
-            associacao = (
-              await memorizar("associacao:" + antiga, () => obter(doc(refs.associacoes, antiga)))
-            ).data();
-          }
-          const resultado = identificar(item, produtos, associacao?.produtoId);
-          // A disponibilidade aprendida acompanha a associação do texto com o produto.
-          // A importação nova não traz esse campo, então usamos o valor memorizado.
-          resultado.emFalta = item.emFalta || associacao?.emFalta === true;
           return {
-            ...aplicarPrecos([resultado], p)[0],
-            sugestoes: resultado.sugestoes,
+            item,
+            chave: await hash("reconhecimento:" + chaveAprendizado(item.texto)),
+            antiga: await hash(normalizar(item.texto)),
           };
         }),
       );
+      const associacoes = await buscarAssociacoes(preparados.map(({ chave }) => chave));
+      const semAssociacao = preparados.filter(({ chave }) => !associacoes.get(chave));
+      const antigas = await buscarAssociacoes(semAssociacao.map(({ antiga }) => antiga));
+      const resultados = preparados.map(({ item, chave, antiga }) => {
+        const associacao = associacoes.get(chave) || antigas.get(antiga);
+        const resultado = identificar(item, produtos, associacao?.produtoId);
+        // A disponibilidade aprendida acompanha a associação do texto com o produto.
+        // A importação nova não traz esse campo, então usamos o valor memorizado.
+        resultado.emFalta = item.emFalta || associacao?.emFalta === true;
+        return {
+          ...aplicarPrecos([resultado], p)[0],
+          sugestoes: resultado.sugestoes,
+        };
+      });
       return { catalogoVazio: !produtos.length, itens: resultados };
     },
     async produto_memorizar({ produto: p }) {
@@ -562,7 +608,17 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         unicos.set(await chaveProduto(p), p);
       }
       let gravados = 0;
-      for (const p of unicos.values()) if (await gravarProduto(p, duplicados)) gravados++;
+      try {
+        for (const p of unicos.values()) if (await gravarProduto(p, duplicados)) gravados++;
+      } catch (erro) {
+        if (gravados) {
+          invalidarMutacao("produto_importar");
+          try {
+            canal?.postMessage({ alteracao: true });
+          } catch {}
+        }
+        throw erro;
+      }
       return { gravados, ignorados: produtos.length - gravados };
     },
     async produto_excluir({ ids }) {
@@ -743,16 +799,14 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         /^(produto_|associar$|desassociar$|inicio$|salvar$|reprecificar$|status$|excluir$)/.test(
           op,
         );
-      try {
-        return await operacoes[op](corpo, sinal, usuario);
-      } finally {
-        if (mutacao) {
-          invalidarMutacao(op);
-          try {
-            canal?.postMessage({ alteracao: true });
-          } catch {}
-        }
+      const resultado = await operacoes[op](corpo, sinal, usuario);
+      if (mutacao) {
+        invalidarMutacao(op);
+        try {
+          canal?.postMessage({ alteracao: true });
+        } catch {}
       }
+      return resultado;
     } catch (e) {
       if (e.code === "permission-denied")
         throw new Error("Acesso recusado. Verifique a conta e as regras publicadas do Firebase.");
