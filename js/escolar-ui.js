@@ -80,7 +80,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   let tabelaAnteriorQuebrouPagina = false;
   for (let inicio = 0; inicio < linhas.length;) {
-    const limite = inicio === 0 ? 10 : 22;
+    const limite = inicio === 0 ? 12 : 28;
     const grupo = linhas.slice(inicio, inicio + limite);
     const paginasAntesDaTabela = pdf.getNumberOfPages();
     if (inicio > 0 && !tabelaAnteriorQuebrouPagina) pdf.addPage();
@@ -92,7 +92,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
         return [inicio + indice + 1, descricao, disponibilidade, item.unidade || 'UN',
           qtd(item.quantidade ?? 1000), dinheiro(preco), item.emFalta ? '—' : dinheiro(item.subtotalCentavos)];
       }),
-      styles:{fontSize:8.5,cellPadding:3.1,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
+      styles:{fontSize:8,cellPadding:2.2,lineColor:[190,205,228],lineWidth:.15,overflow:'linebreak'},
       bodyStyles:{fillColor:[235,243,254]},
       alternateRowStyles:{fillColor:[244,248,254]},
       headStyles:{fillColor:azul,halign:'center',valign:'middle'},
