@@ -49,7 +49,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     return imagem;
   }));
   const imagemRodape = new Image();
-  imagemRodape.src = new URL('../img/rodape-escolar-localizacao.png', import.meta.url).href;
+  imagemRodape.src = new URL('../img/rodape-orcamento-localizacao.png', import.meta.url).href;
   await imagemRodape.decode();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
