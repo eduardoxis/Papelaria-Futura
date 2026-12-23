@@ -80,7 +80,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
 
   let tabelaAnteriorQuebrouPagina = false;
   for (let inicio = 0; inicio < linhas.length;) {
-    const limite = inicio === 0 ? 12 : 28;
+    const limite = inicio === 0 ? 14 : 28;
     const grupo = linhas.slice(inicio, inicio + limite);
     const paginasAntesDaTabela = pdf.getNumberOfPages();
     if (inicio > 0 && !tabelaAnteriorQuebrouPagina) pdf.addPage();
