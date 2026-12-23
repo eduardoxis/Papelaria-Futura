@@ -49,7 +49,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
     return imagem;
   }));
   const imagemRodape = new Image();
-  imagemRodape.src = new URL('../img/rodape-futura-pdfs.png', import.meta.url).href;
+  imagemRodape.src = new URL('../img/rodape-escolar-localizacao.png', import.meta.url).href;
   await imagemRodape.decode();
   const largura = pdf.internal.pageSize.getWidth();
   const altura = pdf.internal.pageSize.getHeight();
@@ -144,14 +144,15 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   const topoRodape = altura - alturaRodape;
   const deslocamentoRodape = 12;
   const posicaoRodape = topoRodape + deslocamentoRodape;
-  pdf.addImage(imagemRodape, 'PNG', 0, posicaoRodape, largura, alturaRodape, 'rodape-escolar-atualizado');
+  pdf.addImage(imagemRodape, 'PNG', 0, posicaoRodape, largura, alturaRodape, 'rodape-escolar-localizacao');
 
   // Links posicionados sobre os contatos e a chamada de avaliação da arte.
   const escalaRodape = largura / 2172;
-  pdf.link(455*escalaRodape,posicaoRodape+195*escalaRodape,660*escalaRodape,205*escalaRodape,{url:AVALIAR_PAPELARIA});
-  pdf.link(1140*escalaRodape,posicaoRodape+220*escalaRodape,530*escalaRodape,125*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
-  pdf.link(1695*escalaRodape,posicaoRodape+220*escalaRodape,477*escalaRodape,125*escalaRodape,{url:WHATSAPP_PAPELARIA});
-  pdf.link(455*escalaRodape,posicaoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
+  pdf.link(240*escalaRodape,posicaoRodape+185*escalaRodape,580*escalaRodape,200*escalaRodape,{url:AVALIAR_PAPELARIA});
+  pdf.link(850*escalaRodape,posicaoRodape+210*escalaRodape,425*escalaRodape,155*escalaRodape,{url:INSTAGRAM_PAPELARIA.url});
+  pdf.link(1300*escalaRodape,posicaoRodape+210*escalaRodape,405*escalaRodape,155*escalaRodape,{url:WHATSAPP_PAPELARIA});
+  pdf.link(1720*escalaRodape,posicaoRodape+205*escalaRodape,445*escalaRodape,165*escalaRodape,{url:MAPS_PAPELARIA});
+  pdf.link(75*escalaRodape,posicaoRodape+490*escalaRodape,610*escalaRodape,90*escalaRodape,{url:CREDITO_DESENVOLVIMENTO.url});
 
   // A arte traz uma paginação de exemplo; substituímos pela contagem real.
   const totalPaginas=pdf.getNumberOfPages();
