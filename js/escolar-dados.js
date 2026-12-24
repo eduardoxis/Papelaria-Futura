@@ -347,8 +347,13 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
     }
     for (let offset = 0; offset < ids.length; offset += 8) {
       const grupo = ids.slice(offset, offset + 8);
-      await runTransaction(db, async (tx) => {
+      const snapshots = await runTransaction(db, async (tx) => {
         const existentes = await Promise.all(grupo.map((id) => tx.get(preco(ref, tabela, id))));
+        const encontrados = new Map();
+        if (!forcar)
+          existentes.forEach((snap, i) => {
+            if (snap.exists()) encontrados.set(grupo[i], snap);
+          });
         const faltantes = existentes.flatMap((snap, i) =>
           forcar || !snap.exists() ? [grupo[i]] : [],
         );
@@ -357,15 +362,29 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
           if (!snap.exists())
             throw new Error("Um produto saiu do catálogo. Revise a associação para continuar.");
           const { nome, unidade, valorCentavos } = snap.data();
-          tx.set(preco(ref, tabela, snap.id), {
+          const dados = {
             produtoId: snap.id,
             tabela,
             nome,
             unidade,
             valorCentavos,
+          };
+          const refPreco = preco(ref, tabela, snap.id);
+          tx.set(refPreco, dados);
+          encontrados.set(snap.id, {
+            id: refPreco.id,
+            ref: refPreco,
+            exists: () => true,
+            data: () => dados,
           });
         }
+        return encontrados;
       });
+      for (const [id, snap] of snapshots)
+        guardarCache("historico:" + preco(ref, tabela, id).path, {
+          ate: Date.now() + 120000,
+          promessa: Promise.resolve(snap),
+        });
     }
   }
 
@@ -403,6 +422,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
         partes.push([arquivoRef(ref, arquivo.id, i), a.base64.slice(i * PARTES, (i + 1) * PARTES)]);
     }
     await registrarPrecos(ref, itens, tabela, forcar);
+    let alteracoesSalvas;
     await runTransaction(db, async (tx) => {
       versaoAtual(await tx.get(ref), corpo.versao);
       for (const [r, dados] of partes) tx.set(r, { dados });
@@ -439,7 +459,7 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
       const telefone = validarTelefoneCliente(
         !forcar && corpo.cadastro?.telefone != null ? corpo.cadastro.telefone : base.telefone || "",
       );
-      tx.update(ref, {
+      alteracoesSalvas = {
         ...cadastro,
         validade,
         observacao,
@@ -453,9 +473,15 @@ export function criarAcessoEscolar(sdk, db, sessao, { isAdmin = false, nome = ""
           : (corpo.avisos ?? []).slice(0, 40).map((v) => String(v).slice(0, 220)),
         fase: "Em revisão",
         versao: base.versao + 1,
-      });
+      };
+      tx.update(ref, alteracoesSalvas);
     });
-    return lerOrcamento(await obter(ref));
+    return lerOrcamento({
+      id: ref.id,
+      ref,
+      exists: () => true,
+      data: () => ({ ...base, ...alteracoesSalvas }),
+    });
   }
 
   async function excluirOrcamento(ref, versao) {
