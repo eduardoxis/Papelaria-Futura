@@ -1226,7 +1226,7 @@ async function prepararFinalizacaoVenda() {
     <div class="caixa-vendedor-lista" id="mCaixaListaVendedores">${listaVendedoresHTML}</div>
 
     <div style="margin-top:16px">
-      <label class="field-label">Planilha para registrar a venda (opcional)</label>
+      <label class="field-label" for="mCaixaSelectComissao">Planilha para registrar a venda (opcional)</label>
       <select class="field-input--plain" id="mCaixaSelectComissao" autocomplete="off">
         ${optsPlanilha}
       </select>

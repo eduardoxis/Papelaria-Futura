@@ -146,7 +146,7 @@ export function conferirLeitura(itens, avisos = [], sinal, arquivos = []) {
         const linha = document.createElement("section");
         linha.className = "es-conferencia-item";
         linha.innerHTML =
-          '<strong></strong><label>Descrição<textarea rows="2" maxlength="1000"></textarea></label><div class="es-conferencia-numeros"><label>Quantidade<input data-quantidade inputmode="decimal"></label><label>Unidade<select data-unidade aria-label="Unidade da lista">' +
+          '<strong></strong><label for="es-conferencia-texto-' + i + '">Descrição<textarea id="es-conferencia-texto-' + i + '" name="es-conferencia-texto-' + i + '" rows="2" maxlength="1000"></textarea></label><div class="es-conferencia-numeros"><label for="es-conferencia-quantidade-' + i + '">Quantidade<input id="es-conferencia-quantidade-' + i + '" name="es-conferencia-quantidade-' + i + '" data-quantidade inputmode="decimal"></label><label for="es-conferencia-unidade-' + i + '">Unidade<select id="es-conferencia-unidade-' + i + '" name="es-conferencia-unidade-' + i + '" data-unidade aria-label="Unidade da lista">' +
           UNIDADES.map(
             (u) => '<option value="' + u + '">' + u + "</option>",
           ).join("") +

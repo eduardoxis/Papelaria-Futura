@@ -598,7 +598,7 @@ async function formOs(o = null) {
       .join("");
   modal(
     o ? "Editar " + o.numero : "Nova Ordem de Serviço",
-    '<form id="osForm" class="os-form"><label class="os-largo">Buscar cliente cadastrado<input id="osBuscaCliente" type="search" placeholder="Digite o início do nome"><select name="clienteId" id="osCliente" aria-label="Cliente cadastrado"><option value="">Informar cliente manualmente</option>' +
+    '<form id="osForm" class="os-form"><label class="os-largo">Buscar cliente cadastrado<input id="osBuscaCliente" type="search" placeholder="Digite o início do nome"></label><select name="clienteId" id="osCliente" aria-label="Cliente cadastrado"><option value="">Informar cliente manualmente</option>' +
       op(clientes, "id", "nome", v.clienteId) +
       '</select><small id="osClienteAviso">Digite para pesquisar outros clientes.</small></label>' +
       input(

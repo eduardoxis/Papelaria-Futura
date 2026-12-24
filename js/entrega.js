@@ -360,24 +360,24 @@ function isoDeData(d) {
 function corpoModalEntrega(dados = {}) {
   return `
     <div>
-      <label class="field-label">Nome do Cliente *</label>
+      <label class="field-label" for="mEntCliente">Nome do Cliente *</label>
       <input type="text" id="mEntCliente" class="field-input--plain" placeholder="Quem vai receber a entrega" value="${escHtml(dados.cliente || "")}" autocomplete="off" />
     </div>
     <div style="margin-top:12px">
-      <label class="field-label">Local</label>
+      <label class="field-label" for="mEntLocal">Local</label>
       <input type="text" id="mEntLocal" class="field-input--plain" placeholder="Endereço ou ponto de entrega" value="${escHtml(dados.local || "")}" autocomplete="off" />
     </div>
     <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:12px">
       <div>
-        <label class="field-label">Data</label>
+        <label class="field-label" for="mEntData">Data</label>
         <input type="date" id="mEntData" class="field-input--plain" value="${escHtml(dados.data || hojeISO())}" autocomplete="off" />
       </div>
       <div>
-        <label class="field-label">Hora de Saída</label>
+        <label class="field-label" for="mEntSaida">Hora de Saída</label>
         <input type="time" id="mEntSaida" class="field-input--plain" value="${escHtml(dados.horaSaida || "")}" autocomplete="off" />
       </div>
       <div>
-        <label class="field-label">Hora de Volta</label>
+        <label class="field-label" for="mEntVolta">Hora de Volta</label>
         <input type="time" id="mEntVolta" class="field-input--plain" value="${escHtml(dados.horaVolta || "")}" autocomplete="off" />
       </div>
     </div>

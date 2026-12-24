@@ -178,21 +178,21 @@ function onTabelaClick(e) {
 function corpoModalServico(dados = {}) {
   return `
     <div>
-      <label class="field-label">Nome do serviço *</label>
+      <label class="field-label" for="mServNome">Nome do serviço *</label>
       <input type="text" id="mServNome" class="field-input--plain" placeholder="Ex: Topo de Bolo Personalizado" value="${escHtml(dados.nome || "")}" autocomplete="off" />
     </div>
     <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
       <div>
-        <label class="field-label">Código (opcional)</label>
+        <label class="field-label" for="mServCodigo">Código (opcional)</label>
         <input type="text" id="mServCodigo" class="field-input--plain" placeholder="Ex: SERV-001" value="${escHtml(dados.codigo || "")}" autocomplete="off" />
       </div>
       <div>
-        <label class="field-label">Categoria</label>
+        <label class="field-label" for="mServCategoria">Categoria</label>
         <input type="text" id="mServCategoria" class="field-input--plain" placeholder="Ex: Personalizados, Convites..." value="${escHtml(dados.categoria || "")}" autocomplete="off" />
       </div>
     </div>
     <div style="margin-top:12px">
-      <label class="field-label">Descrição / observações</label>
+      <label class="field-label" for="mServDescricao">Descrição / observações</label>
       <input type="text" id="mServDescricao" class="field-input--plain" placeholder="Detalhes do serviço (opcional)" value="${escHtml(dados.descricao || "")}" autocomplete="off" />
     </div>
     <div style="margin-top:12px;display:flex;align-items:center;gap:8px">

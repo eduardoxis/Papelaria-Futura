@@ -345,8 +345,8 @@ function abrirModalNovoUsuario() {
         <input class="field-input--plain" type="password" id="novaSenha" placeholder="Mínimo 6 caracteres" autocomplete="new-password" />
       </div>
       <div class="field">
-        <label class="field-label">Cargos * <span style="font-weight:400;color:var(--gray-500)">(pode marcar mais de um)</span></label>
-        <div class="form-usuario-cargos">
+        <span class="field-label" id="novoUsuarioCargosLabel">Cargos * <span style="font-weight:400;color:var(--gray-500)">(pode marcar mais de um)</span></span>
+        <div class="form-usuario-cargos" role="group" aria-labelledby="novoUsuarioCargosLabel">
           <label class="checkbox-cargo">
             <input type="checkbox" name="novoCargo" value="user" checked /> Usuário
           </label>
@@ -454,13 +454,13 @@ function abrirModalEditarUsuario(usuario) {
         <input class="field-input--plain" type="text" id="editNome" value="${escHtml(usuario.nome || "")}" autocomplete="off" />
       </div>
       <div class="field">
-        <label class="field-label">E-mail</label>
-        <input class="field-input--plain" type="email" value="${escHtml(usuario.email || "")}" disabled
+        <label class="field-label" for="editEmail">E-mail</label>
+        <input class="field-input--plain" type="email" id="editEmail" value="${escHtml(usuario.email || "")}" disabled
           style="opacity:0.6;cursor:not-allowed" autocomplete="off" />
       </div>
       <div class="field">
-        <label class="field-label">Cargos <span style="font-weight:400;color:var(--gray-500)">(pode marcar mais de um)</span></label>
-        <div class="form-usuario-cargos">
+        <span class="field-label" id="editUsuarioCargosLabel">Cargos <span style="font-weight:400;color:var(--gray-500)">(pode marcar mais de um)</span></span>
+        <div class="form-usuario-cargos" role="group" aria-labelledby="editUsuarioCargosLabel">
           <label class="checkbox-cargo">
             <input type="checkbox" name="editCargo" value="user" ${cargosAtuais.includes("user") ? "checked" : ""} /> Usuário
           </label>

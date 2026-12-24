@@ -1138,40 +1138,40 @@ function adicionarLinha(dados = {}) {
   tr.innerHTML = `
     <td class="col-item"><span class="item-num">${n}</span></td>
     <td class="col-desc">
-      <input class="excel-input" type="text" placeholder="Descrição do produto" style="text-transform:uppercase" ${dis}
+      <input class="excel-input" type="text" id="cotacao-${n}-descricao" name="cotacao-${n}-descricao" aria-label="Descrição do produto, linha ${n}" placeholder="Descrição do produto" style="text-transform:uppercase" ${dis}
         data-campo="descricao" value="${escHtml((dados.descricao || "").toUpperCase())}" autocomplete="off" />
     </td>
     <td class="col-marca">
-      <input class="excel-input" type="text" placeholder="Marca" style="text-transform:uppercase" ${dis}
+      <input class="excel-input" type="text" id="cotacao-${n}-marca" name="cotacao-${n}-marca" aria-label="Marca, linha ${n}" placeholder="Marca" style="text-transform:uppercase" ${dis}
         data-campo="marca" value="${escHtml((dados.marca || "").toUpperCase())}" autocomplete="off" />
     </td>
     <td class="col-unidade">
-      <input class="excel-input excel-input--center" type="text" list="listaUnidadesMedida" placeholder="UN" style="text-transform:uppercase" ${dis}
+      <input class="excel-input excel-input--center" type="text" id="cotacao-${n}-unidade" name="cotacao-${n}-unidade" aria-label="Unidade de medida, linha ${n}" list="listaUnidadesMedida" placeholder="UN" style="text-transform:uppercase" ${dis}
         data-campo="unidade" value="${escHtml((dados.unidade || "").toUpperCase())}" autocomplete="off" />
     </td>
     <td class="col-qtd">
-      <input class="excel-input excel-input--center" type="number" ${dis}
+      <input class="excel-input excel-input--center" type="number" id="cotacao-${n}-quantidade" name="cotacao-${n}-quantidade" aria-label="Quantidade, linha ${n}" ${dis}
         min="0" step="any" placeholder="0"
         data-campo="quantidade" value="${dados.quantidade ?? ""}" autocomplete="off" />
     </td>
     <td class="col-unit">
-      <input class="excel-input excel-input--right" type="text" ${dis}
+      <input class="excel-input excel-input--right" type="text" id="cotacao-${n}-valor-unitario" name="cotacao-${n}-valor-unitario" aria-label="Valor unitário, linha ${n}" ${dis}
         placeholder="R$ 0,00"
         data-campo="valorUnitario" value="${dados.valorUnitario ? formatarCampoMoeda(dados.valorUnitario) : ""}" autocomplete="off" />
     </td>
     <td class="col-desconto-item">
       <div class="cot-item-desconto">
-        <select class="excel-input" data-campo="descontoItemTipo" aria-label="Tipo de desconto por unidade" ${dis}>
+        <select class="excel-input" id="cotacao-${n}-desconto-tipo" name="cotacao-${n}-desconto-tipo" data-campo="descontoItemTipo" aria-label="Tipo de desconto por unidade, linha ${n}" ${dis}>
           <option value="real">R$</option><option value="percentual">%</option>
         </select>
-        <input class="excel-input excel-input--right" type="number" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto por unidade em reais" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
+        <input class="excel-input excel-input--right" type="number" id="cotacao-${n}-desconto-valor" name="cotacao-${n}-desconto-valor" min="0" step="0.01" inputmode="decimal" data-campo="descontoItemValor" aria-label="Desconto por unidade em reais, linha ${n}" value="${escHtml(dados.descontoItem?.valor ?? 0)}" ${dis}>
       </div>
     </td>
     <td class="col-total cell-total" data-campo="valorTotal">
       ${formatarMoeda(calcularTotal(dados.quantidade, dados.valorUnitario))}
     </td>
     <td class="col-entrega">
-      <select class="excel-input excel-input--center" data-campo="entrega" ${dis}>
+      <select class="excel-input excel-input--center" id="cotacao-${n}-entrega" name="cotacao-${n}-entrega" aria-label="Entrega, linha ${n}" data-campo="entrega" ${dis}>
         <option value="IMEDIATA" ${dados.entrega === "SOB ENCOMENDA" ? "" : "selected"}>IMEDIATA</option>
         <option value="SOB ENCOMENDA" ${dados.entrega === "SOB ENCOMENDA" ? "selected" : ""}>SOB ENCOMENDA</option>
       </select>

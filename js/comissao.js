@@ -769,32 +769,32 @@ function adicionarLinha(dados = {}) {
   if (_modoEdicao) {
     // MODO EDIÇÃO: inputs editáveis
     tr.innerHTML = `
-      <td class="col-selecao"><input class="comissao-row-select" type="checkbox" aria-label="Selecionar linha ${n}" /></td>
+      <td class="col-selecao"><input class="comissao-row-select" type="checkbox" id="comissao-${n}-selecionar" name="comissao-${n}-selecionar" aria-label="Selecionar linha ${n}" /></td>
       <td class="col-item"><span class="item-num">${n}</span></td>
       <td class="col-com-cliente">
-        <input class="excel-input" type="text" placeholder="Cliente *"
+        <input class="excel-input" type="text" id="comissao-${n}-cliente" name="comissao-${n}-cliente" aria-label="Cliente, linha ${n}" placeholder="Cliente *"
           data-campo="cliente" value="${escHtml(dados.cliente || "")}" autocomplete="off" />
       </td>
       <td class="col-com-desc">
-        <input class="excel-input" type="text" placeholder="Descrição"
+        <input class="excel-input" type="text" id="comissao-${n}-descricao" name="comissao-${n}-descricao" aria-label="Descrição, linha ${n}" placeholder="Descrição"
           data-campo="descricao" value="${escHtml(dados.descricao || "")}" autocomplete="off" />
       </td>
       <td class="col-com-folhas">
-        <input class="excel-input excel-input--center" type="number"
+        <input class="excel-input excel-input--center" type="number" id="comissao-${n}-quantidade" name="comissao-${n}-quantidade" aria-label="Quantidade, linha ${n}"
           min="0" step="1" placeholder="0"
           data-campo="qtdFolhas" value="${dados.qtdFolhas ?? ""}" autocomplete="off" />
       </td>
       <td class="col-com-valor">
-        <input class="excel-input excel-input--right" type="text"
+        <input class="excel-input excel-input--right" type="text" id="comissao-${n}-valor" name="comissao-${n}-valor" aria-label="Valor, linha ${n}"
           placeholder="R$ 0,00"
           data-campo="valor" value="${dados.valor ? formatarCampoMoeda(dados.valor) : ""}" autocomplete="off" />
       </td>
       <td class="col-com-data">
-        <input class="excel-input" type="date"
+        <input class="excel-input" type="date" id="comissao-${n}-data" name="comissao-${n}-data" aria-label="Data, linha ${n}"
           data-campo="data" value="${dados.data || hoje}" autocomplete="off" />
       </td>
       <td class="col-com-cat">
-        <select class="excel-input excel-select" data-campo="categoria" autocomplete="off">
+        <select class="excel-input excel-select" id="comissao-${n}-categoria" name="comissao-${n}-categoria" aria-label="Forma de pagamento, linha ${n}" data-campo="categoria" autocomplete="off">
           ${optsCategoria}
         </select>
       </td>
@@ -1203,6 +1203,23 @@ function _comprimirImagem(file, maxDim = 1000, qualidade = 0.72) {
   });
 }
 
+async function prepararImagemParaPDF(origem) {
+  if (typeof origem !== "string") return null;
+  if (/^data:image\//i.test(origem)) return origem;
+  if (origem.length > 128 && /^[a-z\d+/]+=*$/i.test(origem))
+    return `data:image/jpeg;base64,${origem}`;
+
+  const resposta = await fetch(origem);
+  if (!resposta.ok) throw new Error("Não foi possível carregar a foto.");
+  const arquivo = await resposta.blob();
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(leitor.result);
+    leitor.onerror = () => reject(new Error("Não foi possível ler a foto."));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
 function abrirModalFotos(tr) {
   const fotos = _fotosPorLinha.get(tr) || [];
 
@@ -1584,7 +1601,7 @@ function desenharCabecalhoPDF(doc, { vendedor, mes, etiqueta }) {
   doc.setTextColor(45, 55, 72);
 }
 
-function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
+async function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
   const servicosComFotos = registros
     .map((registro, indice) => ({ registro, linha: indice + 1 }))
     .filter(
@@ -1610,8 +1627,8 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
   doc.addPage();
   cabecalho();
 
-  servicosComFotos.forEach(({ registro, linha }) => {
-    registro.fotos.forEach((foto, indiceFoto) => {
+  for (const { registro, linha } of servicosComFotos) {
+    for (const [indiceFoto, foto] of registro.fotos.entries()) {
       // Cada página comporta dois cartões de foto, sem separar uma imagem
       // em uma página inteira quando ainda há espaço para a próxima.
       if (y + alturaBloco - 5 > pageH - 5) {
@@ -1630,14 +1647,16 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
       doc.line(xResumo - 10, y + 9, xResumo - 10, y + alturaCard - 9);
 
       try {
-        const props = doc.getImageProperties(foto);
+        const imagem = await prepararImagemParaPDF(foto);
+        if (!imagem) throw new Error("Formato de foto não compatível.");
+        const props = doc.getImageProperties(imagem);
         const proporcao = props.width / props.height;
         const maxAltura = alturaCard - 13;
         const imgLargura = Math.min(larguraFoto, maxAltura * proporcao);
         const imgAltura = imgLargura / proporcao;
         const xFoto = margem + (larguraFoto - imgLargura) / 2;
         const yFoto = y + (alturaCard - imgAltura) / 2;
-        doc.addImage(foto, "JPEG", xFoto, yFoto, imgLargura, imgAltura);
+        doc.addImage(imagem, "JPEG", xFoto, yFoto, imgLargura, imgAltura);
       } catch {
         doc.setTextColor(120, 120, 120);
         doc.setFont("helvetica", "normal");
@@ -1692,8 +1711,8 @@ function adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho) {
       doc.text(`Foto ${indiceFoto + 1}`, margem + 8, y + alturaCard - 6);
 
       y += alturaBloco;
-    });
-  });
+    }
+  }
 }
 
 async function gerarPDFComissao(id) {
@@ -1790,7 +1809,7 @@ async function gerarPDFComissao(id) {
     },
   });
 
-  adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho);
+  await adicionarFotosServicosAoPDF(doc, registros, dadosCabecalho);
 
   doc.save(`${comissao.titulo.replace(/\s+/g, "_")}.pdf`);
   window.mostrarToast?.("PDF gerado com sucesso!", "success");

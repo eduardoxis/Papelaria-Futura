@@ -354,7 +354,7 @@ async function carregarMarcas() {
 
 function campoMarcaHtml(idLista, valor = "") {
   return `<div>
-    <label class="field-label">Marca</label>
+    <label class="field-label" for="mProdMarca">Marca</label>
     <input type="text" id="mProdMarca" class="field-input--plain" value="${escHtml(valor)}" list="${idLista}" placeholder="Selecione ou digite uma marca" autocomplete="off" />
     <datalist id="${idLista}">${_marcas.map((m) => `<option value="${escHtml(m.nome)}"></option>`).join("")}</datalist>
   </div>`;
@@ -707,7 +707,7 @@ function abrirModalNovoProduto() {
       <div class="prod-foto-row">
         <div class="prod-foto-preview" id="prodFotoPreview">📦</div>
         <div class="prod-foto-actions">
-          <label class="field-label">Foto do Produto</label>
+          <label class="field-label" for="mProdFotoInput">Foto do Produto</label>
           <input type="file" id="mProdFotoInput" accept="image/*" hidden autocomplete="off" />
           <div style="display:flex;gap:8px">
             <button type="button" class="btn-ghost" id="btnEscolherFoto">Escolher imagem</button>
@@ -718,16 +718,16 @@ function abrirModalNovoProduto() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div>
-          <label class="field-label">Nome do Produto *</label>
+          <label class="field-label" for="mProdNome">Nome do Produto *</label>
           <input type="text" id="mProdNome" class="field-input--plain" placeholder="Ex: Caderno 10 matérias" autocomplete="off" />
         </div>
         <div>
-          <label class="field-label">Código / SKU</label>
+          <label class="field-label" for="mProdCodigo">Código / SKU</label>
           <input type="text" id="mProdCodigo" class="field-input--plain" placeholder="Ex: CAD-001" autocomplete="off" />
         </div>
       </div>
       <div>
-        <label class="field-label">Categoria</label>
+        <label class="field-label" for="mProdCategoria">Categoria</label>
         <input type="text" id="mProdCategoria" class="field-input--plain" placeholder="Ex: Cadernos, Canetas, Escritório..." list="listaCategorias" autocomplete="off" />
         <datalist id="listaCategorias">
           <option value="Cadernos e Blocos"/>
@@ -745,15 +745,15 @@ function abrirModalNovoProduto() {
       ${campoMarcaHtml("listaMarcasProdutoNovo")}
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
         <div>
-          <label class="field-label">Preço de Venda (R$) *</label>
+          <label class="field-label" for="mProdPreco">Preço de Venda (R$) *</label>
           <input type="number" id="mProdPreco" class="field-input--plain" placeholder="0,00" min="0" step="0.01" autocomplete="off" />
         </div>
         <div>
-          <label class="field-label">Preço de Custo (R$)</label>
+          <label class="field-label" for="mProdCusto">Preço de Custo (R$)</label>
           <input type="number" id="mProdCusto" class="field-input--plain" placeholder="0,00" min="0" step="0.01" autocomplete="off" />
         </div>
         <div>
-          <label class="field-label">Unidade</label>
+          <label class="field-label" for="mProdUnidade">Unidade</label>
           <select id="mProdUnidade" class="field-input--plain" autocomplete="off">
             <option value="un">Unidade (un)</option>
             <option value="kg">Quilograma (kg)</option>
@@ -768,29 +768,29 @@ function abrirModalNovoProduto() {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div>
-          <label class="field-label">Estoque Inicial</label>
+          <label class="field-label" for="mProdEstoque">Estoque Inicial</label>
           <input type="number" id="mProdEstoque" class="field-input--plain" placeholder="0" min="0" step="1" value="0" autocomplete="off" />
         </div>
         <div>
-          <label class="field-label">Estoque Mínimo (alerta)</label>
+          <label class="field-label" for="mProdEstoqueMin">Estoque Mínimo (alerta)</label>
           <input type="number" id="mProdEstoqueMin" class="field-input--plain" placeholder="0" min="0" step="1" value="0" autocomplete="off" />
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div>
-          <label class="field-label">Código de Barras</label>
+          <label class="field-label" for="mProdCodBarras">Código de Barras</label>
           <div style="display:flex;gap:6px">
             <input type="text" id="mProdCodBarras" class="field-input--plain" placeholder="Ex: 7891234567890" inputmode="numeric" style="flex:1" autocomplete="off" />
             <button type="button" class="btn-ghost" id="btnGerarCodBarras" title="Gerar código automaticamente">Gerar</button>
           </div>
         </div>
         <div>
-          <label class="field-label">Data de Validade</label>
+          <label class="field-label" for="mProdValidade">Data de Validade</label>
           <input type="date" id="mProdValidade" class="field-input--plain" autocomplete="off" />
         </div>
       </div>
       <div>
-        <label class="field-label">Observações</label>
+        <label class="field-label" for="mProdObs">Observações</label>
         <input type="text" id="mProdObs" class="field-input--plain" placeholder="Informações adicionais..." autocomplete="off" />
       </div>
     </div>`;
@@ -895,7 +895,7 @@ async function abrirModalEditarProduto(id) {
         <div class="prod-foto-row">
           <div class="prod-foto-preview" id="prodFotoPreview">${p.foto ? `<img src="${p.foto}" alt="Foto do produto" />` : "📦"}</div>
           <div class="prod-foto-actions">
-            <label class="field-label">Foto do Produto</label>
+            <label class="field-label" for="mProdFotoInput">Foto do Produto</label>
             <input type="file" id="mProdFotoInput" accept="image/*" hidden autocomplete="off" />
             <div style="display:flex;gap:8px">
               <button type="button" class="btn-ghost" id="btnEscolherFoto">Escolher imagem</button>
@@ -906,16 +906,16 @@ async function abrirModalEditarProduto(id) {
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div>
-            <label class="field-label">Nome do Produto *</label>
+            <label class="field-label" for="mProdNome">Nome do Produto *</label>
             <input type="text" id="mProdNome" class="field-input--plain" value="${escHtml(p.nome || "")}" autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">Código / SKU</label>
+            <label class="field-label" for="mProdCodigo">Código / SKU</label>
             <input type="text" id="mProdCodigo" class="field-input--plain" value="${escHtml(p.codigo || "")}" autocomplete="off" />
           </div>
         </div>
         <div>
-          <label class="field-label">Categoria</label>
+          <label class="field-label" for="mProdCategoria">Categoria</label>
           <input type="text" id="mProdCategoria" class="field-input--plain" value="${escHtml(p.categoria || "")}" list="listaCategorias2" autocomplete="off" />
           <datalist id="listaCategorias2">
             <option value="Cadernos e Blocos"/><option value="Canetas e Lápis"/><option value="Escritório"/>
@@ -926,15 +926,15 @@ async function abrirModalEditarProduto(id) {
         ${campoMarcaHtml("listaMarcasProdutoEditar", p.marca || "")}
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
           <div>
-            <label class="field-label">Preço de Venda (R$) *</label>
+            <label class="field-label" for="mProdPreco">Preço de Venda (R$) *</label>
             <input type="number" id="mProdPreco" class="field-input--plain" value="${p.preco || 0}" min="0" step="0.01" autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">Preço de Custo (R$)</label>
+            <label class="field-label" for="mProdCusto">Preço de Custo (R$)</label>
             <input type="number" id="mProdCusto" class="field-input--plain" value="${p.precoCusto || 0}" min="0" step="0.01" autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">Unidade</label>
+            <label class="field-label" for="mProdUnidade">Unidade</label>
             <select id="mProdUnidade" class="field-input--plain" autocomplete="off">
               ${["un", "kg", "g", "L", "ml", "cx", "pct", "dz"].map((u) => `<option value="${u}" ${p.unidade === u ? "selected" : ""}>${u}</option>`).join("")}
             </select>
@@ -943,24 +943,24 @@ async function abrirModalEditarProduto(id) {
         <div id="prodMargemInfo" style="font-size:var(--text-xs);color:var(--gray-500)"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div>
-            <label class="field-label">Código de Barras</label>
+            <label class="field-label" for="mProdCodBarras">Código de Barras</label>
             <div style="display:flex;gap:6px">
               <input type="text" id="mProdCodBarras" class="field-input--plain" value="${escHtml(p.codigoBarras || "")}" inputmode="numeric" style="flex:1" autocomplete="off" />
               <button type="button" class="btn-ghost" id="btnGerarCodBarras" title="Gerar código automaticamente">Gerar</button>
             </div>
           </div>
           <div>
-            <label class="field-label">Data de Validade</label>
+            <label class="field-label" for="mProdValidade">Data de Validade</label>
             <input type="date" id="mProdValidade" class="field-input--plain" value="${p.dataValidade?.toDate ? p.dataValidade.toDate().toISOString().split("T")[0] : ""}" autocomplete="off" />
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div>
-            <label class="field-label">Estoque Mínimo (alerta)</label>
+            <label class="field-label" for="mProdEstoqueMin">Estoque Mínimo (alerta)</label>
             <input type="number" id="mProdEstoqueMin" class="field-input--plain" value="${p.estoqueMinimo || 0}" min="0" autocomplete="off" />
           </div>
           <div>
-            <label class="field-label">Observações</label>
+            <label class="field-label" for="mProdObs">Observações</label>
             <input type="text" id="mProdObs" class="field-input--plain" value="${escHtml(p.observacoes || "")}" autocomplete="off" />
           </div>
         </div>
@@ -1093,7 +1093,7 @@ async function abrirModalAjusteEstoque(id) {
         <p style="font-weight:600;color:var(--gray-800);margin-bottom:4px">${escHtml(p.nome)}</p>
         <p style="font-size:var(--text-sm);color:var(--gray-500);margin-bottom:16px">Estoque atual: <strong>${p.estoque || 0} ${p.unidade || "un"}</strong></p>
         <div>
-          <label class="field-label">Tipo de Ajuste</label>
+          <label class="field-label" for="mAjusteTipo">Tipo de Ajuste</label>
           <select id="mAjusteTipo" class="field-input--plain" autocomplete="off">
             <option value="entrada">Entrada (adicionar ao estoque)</option>
             <option value="saida">Saída (retirar do estoque)</option>
@@ -1101,11 +1101,11 @@ async function abrirModalAjusteEstoque(id) {
           </select>
         </div>
         <div>
-          <label class="field-label">Quantidade *</label>
+          <label class="field-label" for="mAjusteQtd">Quantidade *</label>
           <input type="number" id="mAjusteQtd" class="field-input--plain" placeholder="0" min="0" step="1" autocomplete="off" />
         </div>
         <div>
-          <label class="field-label">Motivo</label>
+          <label class="field-label" for="mAjusteMotivo">Motivo</label>
           <input type="text" id="mAjusteMotivo" class="field-input--plain" placeholder="Ex: Compra de fornecedor, ajuste de inventário..." autocomplete="off" />
         </div>
       </div>`;

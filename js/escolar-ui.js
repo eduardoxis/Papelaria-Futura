@@ -435,7 +435,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     acoes.innerHTML =
       btn("Importar JSON", "importar-lista-json", "btn-secondary") +
       btn("Prompt para o GPT", "prompt-lista-json", "btn-secondary") +
-      '<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar nova lista escolar em JSON" hidden>';
+      '<input type="file" id="es-importar-lista-registros" name="es-importar-lista-registros" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar nova lista escolar em JSON" hidden>';
     acoes.append(cabecalho.lastElementChild);
     cabecalho.append(acoes);
   }
@@ -482,7 +482,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
         esc(i.unidade || "UN"),
         '<span class="es-quantidade">' + qtd(i.quantidade) + "</span>",
         !semEdicao && i.status !== "identificado"
-          ? `<input class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? "" : dinheiro(i.precoManualCentavos)}">`
+          ? `<input id="es-preco-${indice}" name="es-preco-${indice}" class="excel-input es-preco-na-linha" ${dados(i.id)} aria-label="Preço unitário de ${esc(i.texto)}" inputmode="decimal" placeholder="0,00" value="${i.precoManualCentavos == null ? "" : dinheiro(i.precoManualCentavos)}">`
           : dinheiro(i.valorCentavos),
         i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
         `<span class="es-status ${i.status}">${i.emFalta ? "Em falta" : statusItem[i.status]}</span>`,
@@ -509,11 +509,11 @@ export function iniciarEscolar(isAdmin, endpoint) {
       ]
         .map(
           ([campo, rotulo]) =>
-            `<label class="field"><span class="field-label">${rotulo}</span><input class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao ? "readonly" : ""}></label>`,
+            `<label class="field"><span class="field-label">${rotulo}</span><input id="es-cadastro-${campo}" name="es-cadastro-${campo}" class="field-input field-input--plain" maxlength="100" data-es-cadastro="${campo}" value="${esc(estado.cadastro[campo])}" ${semEdicao ? "readonly" : ""}></label>`,
         )
         .join(
           "",
-        )}<label class="field"><span class="field-label">Telefone / WhatsApp do cliente</span><input type="tel" autocomplete="tel" class="field-input field-input--plain" data-es-cadastro="telefone" maxlength="30" placeholder="(61) 99999-9999" value="${esc(estado.cadastro.telefone || "")}" ${semEdicao ? "readonly" : ""}></label><label class="field"><span class="field-label">Validade do orçamento</span><input type="date" class="field-input field-input--plain" data-es-cadastro="validade" value="${esc(estado.cadastro.validade)}" required ${semEdicao ? "readonly" : ""}></label></div></section>
+        )}<label class="field"><span class="field-label">Telefone / WhatsApp do cliente</span><input id="es-cadastro-telefone" name="es-cadastro-telefone" type="tel" autocomplete="tel" class="field-input field-input--plain" data-es-cadastro="telefone" maxlength="30" placeholder="(61) 99999-9999" value="${esc(estado.cadastro.telefone || "")}" ${semEdicao ? "readonly" : ""}></label><label class="field"><span class="field-label">Validade do orçamento</span><input id="es-cadastro-validade" name="es-cadastro-validade" type="date" class="field-input field-input--plain" data-es-cadastro="validade" value="${esc(estado.cadastro.validade)}" required ${semEdicao ? "readonly" : ""}></label></div></section>
       ${
         !estado.orcamento
           ? `<section class="es-painel">
@@ -521,9 +521,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></svg>
           <h2>Envie sua lista escolar</h2><p>Arraste os arquivos ou escolha PDF, JPG, PNG ou WEBP. Até 12 arquivos e 20 MB no total.</p>
           <div class="es-acoes">${acoesLista()}</div>
-          <input type="file" class="es-entrada" aria-label="Escolher arquivos" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple hidden>
-          <input type="file" class="es-camera" aria-label="Tirar foto" accept="image/*" capture="environment" hidden>
-          <input type="file" class="es-substituto" aria-label="Substituir arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
+          <input type="file" id="es-entrada-arquivos" name="es-entrada-arquivos" class="es-entrada" aria-label="Escolher arquivos" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple hidden>
+          <input type="file" id="es-camera-arquivo" name="es-camera-arquivo" class="es-camera" aria-label="Tirar foto" accept="image/*" capture="environment" hidden>
+          <input type="file" id="es-substituto-arquivo" name="es-substituto-arquivo" class="es-substituto" aria-label="Substituir arquivo" accept=".pdf,.jpg,.jpeg,.png,.webp" hidden>
         </div>
         ${
           estado.arquivos.length
@@ -581,9 +581,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
                 : ""
             }
             <div class="cotacao-desconto-resumo"><p><span>Subtotal dos itens</span><strong>${dinheiro(r.subtotalCentavos)}</strong></p><p><span>Desconto aplicado</span><strong>${dinheiro(r.descontoCentavos)}</strong></p><p><span>Total com desconto</span><strong>${dinheiro(r.totalCentavos)}</strong></p></div>
-          </div><label class="field es-observacao-pdf"><span class="field-label">Observações para o PDF</span><textarea class="field-input field-input--plain" data-es-cadastro="observacao" maxlength="4000" rows="4" placeholder="Digite a observação para o cliente" ${semEdicao ? "readonly" : ""}>${esc(estado.cadastro.observacao || "")}</textarea></label><p class="es-nota">Os nomes dos materiais em falta também aparecem automaticamente na caixa de observações do PDF.</p></section>
+          </div><label class="field es-observacao-pdf"><span class="field-label">Observações para o PDF</span><textarea id="es-cadastro-observacao" name="es-cadastro-observacao" class="field-input field-input--plain" data-es-cadastro="observacao" maxlength="4000" rows="4" placeholder="Digite a observação para o cliente" ${semEdicao ? "readonly" : ""}>${esc(estado.cadastro.observacao || "")}</textarea></label><p class="es-nota">Os nomes dos materiais em falta também aparecem automaticamente na caixa de observações do PDF.</p></section>
         <section class="es-painel es-final">
-          ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" class="es-arquivar" ${estado.arquivar ? "checked" : ""}> Guardar os originais com o orçamento (até 2 MB)</label>` : ""}
+          ${!semEdicao && estado.arquivos.length && !estado.orcamento?.arquivos.length ? `<label class="es-check"><input type="checkbox" id="es-arquivar-originais" name="es-arquivar-originais" class="es-arquivar" ${estado.arquivar ? "checked" : ""}> Guardar os originais com o orçamento (até 2 MB)</label>` : ""}
           ${estado.orcamento?.arquivos.length ? `<h2>Arquivos originais</h2><ul class="es-arquivos">${estado.orcamento.arquivos.map((a) => `<li><span>${esc(a.nome)}</span>${btn("Visualizar", "arquivo-salvo", "", dados(a.id))}</li>`).join("")}</ul>` : ""}
           <div class="es-acoes">
           ${pendentes.length || estado.avisos.length ? btn("Revisar pendências", "pendencias") : ""}
@@ -597,7 +597,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
             : ""
       }
       ${!estado.orcamento && !isAdmin ? `<section class="es-painel"><div class="es-cab-linha"><h2>Meus orçamentos</h2>${btn("Carregar histórico", "meus")}</div><div class="es-historico"></div></section>` : ""}
-      ${semEdicao ? "" : '<input type="file" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar itens da lista escolar em JSON" hidden>'}
+      ${semEdicao ? "" : '<input type="file" id="es-importar-itens-json" name="es-importar-itens-json" class="es-importar-lista-json" accept="application/json,.json" aria-label="Importar itens da lista escolar em JSON" hidden>'}
       <dialog class="es-dialog" aria-labelledby="es-dialog-titulo"></dialog>`;
     const corpoItens = cliente.querySelector(".excel-table tbody");
     if (corpoItens) corpoItens.dataset.paginacaoLocalPagina = String(paginaItens);
@@ -731,7 +731,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
     dialog.className = "es-dialog es-prompt-lista-json";
     dialog.setAttribute("aria-labelledby", "es-json-prompt-titulo");
     dialog.innerHTML =
-      '<header class="modal-header"><h2 class="modal-title" id="es-json-prompt-titulo">Prompt para o GPT — Lista escolar</h2><button type="button" class="modal-close" aria-label="Fechar">×</button></header><div class="modal-body"><p>Copie este prompt e envie ao GPT junto com a lista. Depois, baixe o arquivo .json e use Importar JSON aqui.</p><textarea class="field-input field-input--plain" rows="16" readonly aria-label="Prompt da lista escolar"></textarea><p role="status" class="es-nota"></p></div><footer class="modal-footer"><button type="button" class="btn-secondary" data-copiar-prompt>Copiar prompt</button><button type="button" class="btn-ghost" data-fechar-prompt>Fechar</button></footer>';
+      '<header class="modal-header"><h2 class="modal-title" id="es-json-prompt-titulo">Prompt para o GPT — Lista escolar</h2><button type="button" class="modal-close" aria-label="Fechar">×</button></header><div class="modal-body"><p>Copie este prompt e envie ao GPT junto com a lista. Depois, baixe o arquivo .json e use Importar JSON aqui.</p><textarea id="es-prompt-lista-json" name="es-prompt-lista-json" class="field-input field-input--plain" rows="16" readonly aria-label="Prompt da lista escolar"></textarea><p role="status" class="es-nota"></p></div><footer class="modal-footer"><button type="button" class="btn-secondary" data-copiar-prompt>Copiar prompt</button><button type="button" class="btn-ghost" data-fechar-prompt>Fechar</button></footer>';
     const campo = dialog.querySelector("textarea");
     campo.value = PROMPT_LISTA_ESCOLAR;
     dialog.querySelector(".modal-close").onclick = () => dialog.close();
@@ -866,7 +866,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       ${
         semEdicao
           ? ""
-          : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
+          : `<label class="field"><span class="field-label">Pesquisar no catálogo</span><input id="es-pesquisa-material" name="es-pesquisa-material" class="field-input field-input--plain es-pesquisar-material" type="search" placeholder="Digite pelo menos 3 letras do nome"></label>
       <input type="hidden" name="produto"><div class="es-acoes es-resultados-produto" aria-label="Resultados da busca"></div>
       <p class="es-nota es-unidade-venda"></p>
       <label class="field"><span class="field-label">Preço unitário neste orçamento</span><input class="field-input field-input--plain" name="precoManual" inputmode="decimal" value="${(item?.produtoId ? item.valorCentavos : item?.precoManualCentavos) != null ? ((item.produtoId ? item.valorCentavos : item.precoManualCentavos) / 100).toFixed(2).replace(".", ",") : ""}"></label>
@@ -1249,7 +1249,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       const dialog = cliente.querySelector("dialog"),
         texto = dialog.querySelector('[name="texto"]')?.value || item.texto;
       dialog.innerHTML =
-        '<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Dividir material</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Escreva um produto por linha, com sua quantidade. Exemplo: 1 Caixa de lápis de cor e, na linha seguinte, 4 Cadernos 96 folhas. Os preços e associações serão revisados para cada novo produto.</p><textarea class="field-input es-texto-divisao" rows="6" aria-label="Um produto por linha"></textarea></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>' +
+        '<header class="modal-header"><h2 class="modal-title" id="es-dialog-titulo">Dividir material</h2><button type="button" class="modal-close" data-es="fechar" aria-label="Fechar">×</button></header><div class="modal-body"><p>Escreva um produto por linha, com sua quantidade. Exemplo: 1 Caixa de lápis de cor e, na linha seguinte, 4 Cadernos 96 folhas. Os preços e associações serão revisados para cada novo produto.</p><textarea id="es-texto-divisao" name="es-texto-divisao" class="field-input es-texto-divisao" rows="6" aria-label="Um produto por linha"></textarea></div><footer class="modal-footer"><button type="button" class="btn-ghost" data-es="fechar">Cancelar</button>' +
         btn("Confirmar divisão", "confirmar-divisao", "btn-primary", dados(id)) +
         "</footer>";
       dialog.querySelector("textarea").value = texto;
@@ -1604,15 +1604,15 @@ export function iniciarEscolar(isAdmin, endpoint) {
         ${btn("Importar JSON ou CSV", "importar")}${btn("Exportar JSON", "json")}${btn("Exportar CSV", "csv")}
       </div></div>
       <div class="es-campos">
-        <label>Buscar por nome<input type="search" class="es-busca-produto" placeholder="Nome do material"></label>
-        <label>Unidade<select class="es-filtro-unidade"><option value="">Todas</option>
+          <label>Buscar por nome<input id="es-busca-produto" name="es-busca-produto" type="search" class="es-busca-produto" placeholder="Nome do material"></label>
+        <label>Unidade<select id="es-filtro-unidade" name="es-filtro-unidade" class="es-filtro-unidade"><option value="">Todas</option>
         ${[...new Set([...UNIDADES, ...estado.catalogo.map((p) => p.unidade)])]
           .sort()
           .map((v) => `<option>${esc(v)}</option>`)
           .join("")}</select></label>
       </div>
       <div class="es-acoes">${btn("Modelo JSON", "modelo-json")}${btn("Modelo CSV", "modelo-csv")}${btn("Excluir selecionados", "excluir-produtos", "es-discreto")}</div>
-      <input type="file" class="es-importar-arquivo" accept=".json,.csv" aria-label="Importar catálogo" hidden>
+      <input type="file" id="es-importar-catalogo" name="es-importar-catalogo" class="es-importar-arquivo" accept=".json,.csv" aria-label="Importar catálogo" hidden>
       <div class="es-prod-lista" id="es-produtos-pagina"></div>
     </section>
     <section class="es-painel"><div class="es-cab-linha"><h2>Associações aprendidas</h2>${btn("Carregar associações", "associacoes")}</div><div class="es-associacoes"></div></section>

@@ -1089,7 +1089,7 @@ async function abrirModalEditarMeta(chave) {
 
   const body = `
     <div class="form-usuario">
-      <label class="field-label">${labels[chave] || "Meta"} (R$)</label>
+      <label class="field-label" for="inputValorMeta">${labels[chave] || "Meta"} (R$)</label>
       <input type="number" id="inputValorMeta" class="filter-input" style="width:100%" min="0" step="0.01" value="${valorAtual || ""}" placeholder="0,00">
     </div>`;
   const footer = `
@@ -2179,24 +2179,24 @@ function linhaCompraHtml(hojeStr, vencStr) {
   return `
     <div class="compra-row" data-row-id="${rid}">
       <div class="compra-field compra-field--valor">
-        <label class="field-label">Valor (R$) *</label>
-        <input type="number" class="compra-valor field-input--plain" placeholder="0,00" min="0.01" step="0.01" autocomplete="off" />
+        <label class="field-label" for="${rid}-valor">Valor (R$) *</label>
+        <input type="number" id="${rid}-valor" name="${rid}-valor" class="compra-valor field-input--plain" placeholder="0,00" min="0.01" step="0.01" autocomplete="off" />
       </div>
       <div class="compra-field">
-        <label class="field-label">Data *</label>
-        <input type="date" class="compra-data field-input--plain" value="${hojeStr}" autocomplete="off" />
+        <label class="field-label" for="${rid}-data">Data *</label>
+        <input type="date" id="${rid}-data" name="${rid}-data" class="compra-data field-input--plain" value="${hojeStr}" autocomplete="off" />
       </div>
       <div class="compra-field">
-        <label class="field-label">1º Vencimento</label>
-        <input type="date" class="compra-venc field-input--plain" value="${vencStr}" autocomplete="off" />
+        <label class="field-label" for="${rid}-vencimento">1º Vencimento</label>
+        <input type="date" id="${rid}-vencimento" name="${rid}-vencimento" class="compra-venc field-input--plain" value="${vencStr}" autocomplete="off" />
       </div>
       <div class="compra-field compra-field--parcelas">
-        <label class="field-label">Parcelas</label>
-        <input type="number" class="compra-parcelas field-input--plain" placeholder="1" min="1" max="24" step="1" value="1" autocomplete="off" title="Número de parcelas" />
+        <label class="field-label" for="${rid}-parcelas">Parcelas</label>
+        <input type="number" id="${rid}-parcelas" name="${rid}-parcelas" class="compra-parcelas field-input--plain" placeholder="1" min="1" max="24" step="1" value="1" autocomplete="off" title="Número de parcelas" />
       </div>
       <div class="compra-field compra-field--obs">
-        <label class="field-label">Observação</label>
-        <input type="text" class="compra-obs field-input--plain" placeholder="Descrição da compra..." autocomplete="off" />
+        <label class="field-label" for="${rid}-observacao">Observação</label>
+        <input type="text" id="${rid}-observacao" name="${rid}-observacao" class="compra-obs field-input--plain" placeholder="Descrição da compra..." autocomplete="off" />
       </div>
       <button type="button" class="btn-table-action btn-table-action--delete btn-remove-compra-row" title="Remover esta compra">
         <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
@@ -2221,7 +2221,7 @@ function abrirModalNovaCompra(clienteId) {
       <button type="button" class="btn-ghost" id="btnAddCompraRow" style="font-size:var(--text-sm)">+ Adicionar outra compra</button>
       <p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:8px">Você pode lançar quantas compras quiser de uma vez. Se "Parcelas" for maior que 1, o valor é dividido igualmente e as parcelas seguintes vencem a cada 30 dias a partir do 1º vencimento. Linhas em branco são ignoradas.</p>
       <div style="margin-top:var(--space-3)">
-        <label class="field-label">Fotos da compra</label>
+        <label class="field-label" for="mCompraAnexos">Fotos da compra</label>
         <input type="file" id="mCompraAnexos" accept="image/*" multiple class="field-input--plain" />
         <p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">As fotos são comprimidas e vinculadas a todas as compras registradas nesta janela. PDF não é suportado (evita custo de armazenamento pago).</p>
       </div>
@@ -3095,11 +3095,11 @@ async function abrirModalNovoPagamento(clienteId) {
   const novoBody = `
     <div class="form-usuario">
       <div>
-        <label class="field-label">Data do Pagamento *</label>
+        <label class="field-label" for="mPagData">Data do Pagamento *</label>
         <input type="date" id="mPagData" class="field-input--plain" value="${hojeStr}" autocomplete="off" />
       </div>
       <div>
-        <label class="field-label">Forma de Pagamento</label>
+        <label class="field-label" for="mPagForma">Forma de Pagamento</label>
         <select id="mPagForma" class="field-input--plain" autocomplete="off">
           <option value="">Selecione...</option>
           <option>Dinheiro</option>
@@ -3110,16 +3110,16 @@ async function abrirModalNovoPagamento(clienteId) {
         </select>
       </div>
       <div>
-        <label class="field-label">Observações</label>
+        <label class="field-label" for="mPagObs">Observações</label>
         <input type="text" id="mPagObs" class="field-input--plain" placeholder="Informações do pagamento..." autocomplete="off" />
       </div>
       <div>
-        <label class="field-label">Foto do comprovante</label>
+        <label class="field-label" for="mPagAnexos">Foto do comprovante</label>
         <input type="file" id="mPagAnexos" accept="image/*" multiple class="field-input--plain" />
         <p style="font-size:var(--text-xs);color:var(--gray-500);margin-top:4px">PDF não é suportado (evita custo de armazenamento pago).</p>
       </div>
       <div>
-        <label class="field-label">Valor do Pagamento (R$) *</label>
+        <label class="field-label" for="mPagValorGeral">Valor do Pagamento (R$) *</label>
         <input type="number" id="mPagValorGeral" class="field-input--plain" placeholder="0,00" min="0.01" step="0.01" max="${saldoDevedorTotal}" ${saldoDevedorTotal <= 0 ? "disabled" : ""} autocomplete="off" />
         ${
           saldoDevedorTotal > 0
@@ -3644,19 +3644,19 @@ async function abrirModalEditarCompra(clienteId, compraId) {
 
   const body = `
     <div class="field">
-      <label class="field-label">Valor (R$) *</label>
+      <label class="field-label" for="mEditCompraValor">Valor (R$) *</label>
       <input type="number" id="mEditCompraValor" class="field-input--plain" min="0.01" step="0.01" value="${c.valor}" autocomplete="off" />
     </div>
     <div class="field">
-      <label class="field-label">Data da Compra *</label>
+      <label class="field-label" for="mEditCompraData">Data da Compra *</label>
       <input type="date" id="mEditCompraData" class="field-input--plain" value="${dataStr}" autocomplete="off" />
     </div>
     <div class="field">
-      <label class="field-label">Vencimento</label>
+      <label class="field-label" for="mEditCompraVenc">Vencimento</label>
       <input type="date" id="mEditCompraVenc" class="field-input--plain" value="${vencStr}" autocomplete="off" />
     </div>
     <div class="field">
-      <label class="field-label">Observações</label>
+      <label class="field-label" for="mEditCompraObs">Observações</label>
       <input type="text" id="mEditCompraObs" class="field-input--plain" value="${escHtml(c.observacoes || "")}" autocomplete="off" />
     </div>
   `;
@@ -3754,15 +3754,15 @@ async function abrirModalEditarPagamento(clienteId, pagamentoId) {
 
   const body = `
     <div class="field">
-      <label class="field-label">Valor Pago (R$) *</label>
+      <label class="field-label" for="mEditPagValor">Valor Pago (R$) *</label>
       <input type="number" id="mEditPagValor" class="field-input--plain" min="0.01" step="0.01" value="${p.valor}" autocomplete="off" />
     </div>
     <div class="field">
-      <label class="field-label">Data do Pagamento *</label>
+      <label class="field-label" for="mEditPagData">Data do Pagamento *</label>
       <input type="date" id="mEditPagData" class="field-input--plain" value="${dataStr}" autocomplete="off" />
     </div>
     <div class="field">
-      <label class="field-label">Forma de Pagamento</label>
+      <label class="field-label" for="mEditPagForma">Forma de Pagamento</label>
       <select id="mEditPagForma" class="field-input--plain">
         ${[
           "Dinheiro",
@@ -3780,7 +3780,7 @@ async function abrirModalEditarPagamento(clienteId, pagamentoId) {
       </select>
     </div>
     <div class="field">
-      <label class="field-label">Observações</label>
+      <label class="field-label" for="mEditPagObs">Observações</label>
       <input type="text" id="mEditPagObs" class="field-input--plain" value="${escHtml(p.observacoes || "")}" autocomplete="off" />
     </div>
   `;
@@ -4699,6 +4699,8 @@ function abrirModal(titulo, body, footer, opcoes) {
   );
 }
 
+let _contadorCamposDataMascarada = 0;
+
 // ── Máscara de data (digitar dd/mm/aaaa OU escolher no calendário) ─────────
 // Envolve cada <input type="date"> ainda não tratado com um campo de texto
 // mascarado + um botão de calendário (que abre o seletor nativo do próprio
@@ -4709,18 +4711,32 @@ function _aplicarMascaraData(root) {
     .querySelectorAll('input[type="date"]:not([data-mask-ok])')
     .forEach((orig) => {
       orig.dataset.maskOk = "1";
+      if (!orig.id) orig.id = `data-mascarada-${++_contadorCamposDataMascarada}`;
+      const label =
+        orig.closest("label") ||
+        (root.querySelector(`label[for="${orig.id}"]`) ?? null);
+      const labelContemOrigem = Boolean(label?.contains(orig));
 
       const wrap = document.createElement("div");
       wrap.className = "data-mask-wrap";
-      orig.parentNode.insertBefore(wrap, orig);
+      if (labelContemOrigem) label.after(wrap);
+      else orig.parentNode.insertBefore(wrap, orig);
 
       const texto = document.createElement("input");
       texto.type = "text";
+      texto.id = `${orig.id}-texto`;
       texto.className = orig.className + " data-mask-texto";
       texto.placeholder = "dd/mm/aaaa";
       texto.maxLength = 10;
       texto.inputMode = "numeric";
       texto.autocomplete = "off";
+      texto.setAttribute(
+        "aria-label",
+        (label?.textContent || orig.getAttribute("aria-label") || "Data")
+          .replace(/\s+/g, " ")
+          .trim(),
+      );
+      if (label) label.htmlFor = texto.id;
 
       const btnCal = document.createElement("button");
       btnCal.type = "button";
@@ -4729,6 +4745,7 @@ function _aplicarMascaraData(root) {
       btnCal.innerHTML = `<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm10 7H4v7h12V9z" clip-rule="evenodd"/></svg>`;
 
       orig.classList.add("data-mask-nativo");
+      orig.setAttribute("aria-hidden", "true");
       orig.tabIndex = -1;
 
       wrap.appendChild(texto);

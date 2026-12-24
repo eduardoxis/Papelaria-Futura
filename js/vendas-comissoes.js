@@ -524,7 +524,7 @@ async function conferirRetroativas() {
               selecionadas.get(v.id)?.bps ??
               cadastro.configs.get(v.vendedorId)?.percentualBps ??
               0;
-            return `<tr><td><input type="checkbox" data-retro="${esc(v.id)}" ${selecionadas.has(v.id) ? "checked" : ""}></td><td>#${esc(String(v.numero || v.id))}<br>${data(v.criadoEm)}</td><td>${esc(v.vendedorNome || v.vendedorId)}</td><td>${moeda(totalCentavos(v))}</td><td><input class="field-input--plain vc-valor" data-retropct="${esc(v.id)}" value="${bps / 100}" inputmode="decimal"></td><td data-previsto="${esc(v.id)}">${moeda(calcularComissao(v, bps, cadastro.base).valorCentavos)}</td></tr>`;
+            return `<tr><td><input type="checkbox" id="vc-retro-gerar-${esc(v.id)}" name="vc-retro-gerar-${esc(v.id)}" aria-label="Gerar comissão para venda ${esc(String(v.numero || v.id))}" data-retro="${esc(v.id)}" ${selecionadas.has(v.id) ? "checked" : ""}></td><td>#${esc(String(v.numero || v.id))}<br>${data(v.criadoEm)}</td><td>${esc(v.vendedorNome || v.vendedorId)}</td><td>${moeda(totalCentavos(v))}</td><td><input id="vc-retro-percentual-${esc(v.id)}" name="vc-retro-percentual-${esc(v.id)}" class="field-input--plain vc-valor" aria-label="Percentual histórico da venda ${esc(String(v.numero || v.id))}" data-retropct="${esc(v.id)}" value="${bps / 100}" inputmode="decimal"></td><td data-previsto="${esc(v.id)}">${moeda(calcularComissao(v, bps, cadastro.base).valorCentavos)}</td></tr>`;
           })
           .join("") ||
         '<tr><td colspan="6">Nenhuma venda elegível aguardando comissão.</td></tr>'
@@ -616,7 +616,7 @@ async function abrirPagamento(id) {
           .filter((c) => c.pendenteCentavos > 0)
           .map(
             (c) =>
-              `<tr><td><input type="checkbox" data-pagar="${esc(c.id)}" ${selecionadas.has(c.id) ? "checked" : ""}></td><td>#${esc(c.vendaId)}<br>${data(c.dataVenda)}</td><td>${moeda(c.pendenteCentavos)}</td><td><input class="field-input--plain vc-valor" data-valor="${esc(c.id)}" value="${((selecionadas.get(c.id) || c.pendenteCentavos) / 100).toFixed(2).replace(".", ",")}" inputmode="decimal"></td></tr>`,
+              `<tr><td><input type="checkbox" id="vc-pagar-${esc(c.id)}" name="vc-pagar-${esc(c.id)}" aria-label="Selecionar comissão da venda ${esc(c.vendaId)}" data-pagar="${esc(c.id)}" ${selecionadas.has(c.id) ? "checked" : ""}></td><td>#${esc(c.vendaId)}<br>${data(c.dataVenda)}</td><td>${moeda(c.pendenteCentavos)}</td><td><input id="vc-valor-${esc(c.id)}" name="vc-valor-${esc(c.id)}" class="field-input--plain vc-valor" aria-label="Valor a pagar da venda ${esc(c.vendaId)}" data-valor="${esc(c.id)}" value="${((selecionadas.get(c.id) || c.pendenteCentavos) / 100).toFixed(2).replace(".", ",")}" inputmode="decimal"></td></tr>`,
           )
           .join("") ||
         '<tr><td colspan="4">Nenhuma comissão pendente.</td></tr>'
