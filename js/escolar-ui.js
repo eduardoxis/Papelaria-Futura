@@ -261,6 +261,7 @@ async function pdfOrcamento(itens, avisos, orcamento) {
   if (orcamento?.observacao?.trim()) observacoes.push([orcamento.observacao.trim()]);
   const faltantes = linhas.filter(({ item }) => item.emFalta);
   if (faltantes.length) {
+    observacoes.push(["ITENS EM FALTA NÃO ESTÃO INCLUÍDOS NO TOTAL."]);
     observacoes.push(["ITENS EM FALTA:"]);
     for (const { item, descricao } of faltantes)
       observacoes.push([
@@ -486,6 +487,9 @@ export function iniciarEscolar(isAdmin, endpoint) {
           : dinheiro(i.valorCentavos),
         i.emFalta ? "—" : dinheiro(i.subtotalCentavos),
         `<span class="es-status ${i.status}">${i.emFalta ? "Em falta" : statusItem[i.status]}</span>`,
+        semEdicao
+          ? i.emFalta ? "Em falta" : "Disponível"
+          : `<select class="excel-input es-disponibilidade" ${dados(i.id)} aria-label="Disponibilidade de ${esc(i.nome || i.texto)}"><option value="disponivel" ${i.emFalta ? "" : "selected"}>Disponível</option><option value="em-falta" ${i.emFalta ? "selected" : ""}>Em falta</option></select>`,
         botaoRevisar(i.id, semEdicao) +
           (semEdicao ? "" : btn("Remover", "remover-item", "es-discreto", dados(i.id))),
       ]);
@@ -497,6 +501,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
       "Valor Unit.",
       "Valor Total",
       "Situação",
+      "Disponibilidade",
       "Ações",
     ];
     const pendentes = estado.itens.filter((i) => i.status !== "identificado");
@@ -565,7 +570,7 @@ export function iniciarEscolar(isAdmin, endpoint) {
             .replace(/<td /g, '<td tabindex="-1" ')
             .replace(
               "</table>",
-              '<tfoot><tr class="total-row"><td colspan="7" class="total-label es-total-lista-label">VALOR TOTAL DA LISTA</td><td class="total-value es-total-lista-value">' +
+              '<tfoot><tr class="total-row"><td colspan="8" class="total-label es-total-lista-label">VALOR TOTAL DA LISTA</td><td class="total-value es-total-lista-value">' +
                 dinheiro(r.totalCentavos) +
                 "</td></tr></tfoot></table>",
             )}</div>
@@ -1442,6 +1447,20 @@ export function iniciarEscolar(isAdmin, endpoint) {
   }
   cliente.addEventListener("change", (e) => {
     const el = e.target;
+    if (el.matches(".es-disponibilidade")) {
+      const item = estado.itens.find((i) => i.id === el.dataset.id);
+      if (!item || !podeEditar()) return;
+      item.emFalta = el.value === "em-falta";
+      item.subtotalCentavos = subtotalItemEscolar(item, item.valorCentavos);
+      const linha = el.closest("tr");
+      const total = linha?.querySelectorAll("td")[5];
+      const status = linha?.querySelectorAll("td")[6];
+      if (total) total.textContent = item.emFalta ? "—" : dinheiro(item.subtotalCentavos);
+      if (status) status.innerHTML = `<span class="es-status ${item.status}">${item.emFalta ? "Em falta" : statusItem[item.status]}</span>`;
+      atualizarTotaisDaLista();
+      avisar(cliente, "Disponibilidade atualizada. Salve o orçamento para guardar a alteração.");
+      return;
+    }
     if (el.matches(".es-importar-lista-json")) {
       const arquivo = el.files[0];
       el.value = "";

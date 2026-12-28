@@ -681,3 +681,14 @@
   resize: vertical;
   line-height: 1.5;
 }
+.es-orcamentos-tabela td:first-child strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+
+.es-lista-grade .es-disponibilidade {
+  min-width: 7.25rem;
+  width: 100%;
+  max-width: 9rem;
+}
